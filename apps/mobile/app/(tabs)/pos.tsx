@@ -14,7 +14,7 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 import { navigateOnce } from '@/lib/navigation';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { minorToMoney, moneyToMinor, type POSBarcodeItem } from '@ximo/shared';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -65,7 +65,45 @@ import { useBranchStore } from '@/store/branch';
 import { useShiftStore } from '@/store/shift';
 import { useConnectivityStore } from '@/store/connectivity';
 
-function categoryIcon(name: string): ComponentProps<typeof Feather>['name'] {
+const POS_ICONS = {
+  x: 'close',
+  menu: 'menu',
+  search: 'magnify',
+  camera: 'camera',
+  gift: 'gift',
+  droplet: 'water',
+  coffee: 'coffee',
+  package: 'package-variant-closed',
+  crosshair: 'silverware-fork-knife',
+  grid: 'view-grid',
+  'shopping-cart': 'cart',
+  plus: 'plus',
+  minus: 'minus',
+  'trash-2': 'delete',
+  'pause-circle': 'pause-circle',
+  archive: 'archive',
+  bookmark: 'bookmark',
+  'trending-up': 'trending-up',
+  'arrow-right': 'arrow-right',
+} as const satisfies Record<string, ComponentProps<typeof MaterialCommunityIcons>['name']>;
+
+type PosIconName = keyof typeof POS_ICONS;
+
+function PosIcon({
+  name,
+  size,
+  color,
+  style,
+}: {
+  name: PosIconName;
+  size: number;
+  color: string;
+  style?: ComponentProps<typeof MaterialCommunityIcons>['style'];
+}) {
+  return <MaterialCommunityIcons name={POS_ICONS[name]} size={size} color={color} style={style} />;
+}
+
+function categoryIcon(name: string): PosIconName {
   const normalized = name.toLowerCase();
   if (normalized === 'combos') return 'gift';
   if (normalized.includes('beverage') || normalized.includes('water')) return 'droplet';
@@ -75,9 +113,9 @@ function categoryIcon(name: string): ComponentProps<typeof Feather>['name'] {
   return 'grid';
 }
 
-function productIcon(name: string): ComponentProps<typeof Feather>['name'] {
+function productIcon(name: string): PosIconName {
   const normalized = name.toLowerCase();
-  if (normalized.includes('cola') || normalized.includes('pepsi') || normalized.includes('water'))
+  if (/\b(cola|pepsi|water)\b/.test(normalized))
     return 'droplet';
   if (normalized.includes('coffee') || normalized.includes('nescafe')) return 'coffee';
   return 'package';
@@ -112,7 +150,7 @@ function SellingUnitModal({
               onPress={onClose}
               className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
             >
-              <Feather name="x" size={18} color="#6B6158" />
+              <PosIcon name="x" size={18} color="#6B6158" />
             </Pressable>
           </View>
           <View className="gap-2">
@@ -687,7 +725,7 @@ export default function PosScreen() {
               onPress={sidebar.openMenu}
               className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-brand-50"
             >
-              <Feather name="menu" size={22} color="#1A593B" />
+              <PosIcon name="menu" size={22} color="#1A593B" />
             </Pressable>
           ) : null}
           <View className="w-32 lg:w-48">
@@ -697,7 +735,7 @@ export default function PosScreen() {
             </Text>
           </View>
           <View className="mx-4 max-w-xl flex-1 flex-row items-center rounded-xl bg-slate-100 px-4 border border-slate-200 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-200">
-            <Feather name="search" size={17} color="#81776E" />
+            <PosIcon name="search" size={17} color="#81776E" />
             <TextInput
               ref={inputRef}
               value={search}
@@ -723,7 +761,7 @@ export default function PosScreen() {
               onPress={() => navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })}
               className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl px-3 active:bg-brand-50"
             >
-              <Feather name="camera" size={20} color="#1A593B" />
+              <PosIcon name="camera" size={18} color="#1A593B" />
               <Text numberOfLines={1} className="text-sm font-medium leading-5 text-brand-700">
                 Use camera
               </Text>
@@ -757,7 +795,7 @@ export default function PosScreen() {
                   >
                     <View className="flex-row items-center gap-2">
                       {name !== 'All' ? (
-                        <Feather
+                        <PosIcon
                           name={categoryIcon(name)}
                           size={13}
                           color={selected ? '#FFFFFF' : '#81776E'}
@@ -830,7 +868,7 @@ export default function PosScreen() {
                           }`}
                         >
                           <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                            <Feather name="package" size={18} color="#1A593B" />
+                            <PosIcon name="package" size={18} color="#1A593B" />
                           </View>
                           <View className="flex-1">
                             <View className="flex-row items-center gap-2">
@@ -849,7 +887,7 @@ export default function PosScreen() {
                             {formatMoney(item.promo.comboPrice)}
                           </Text>
                           <View className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-brand-700">
-                            <Feather name="plus" size={16} color="#FFFFFF" />
+                            <PosIcon name="plus" size={16} color="#FFFFFF" />
                           </View>
                         </Pressable>
                       );
@@ -880,7 +918,7 @@ export default function PosScreen() {
                                 : 'bg-brand-50'
                           }`}
                         >
-                          <Feather
+                          <PosIcon
                             name={productIcon(product.name)}
                             size={18}
                             color={
@@ -906,7 +944,7 @@ export default function PosScreen() {
                           {formatMoney(product.sellingPrice)}
                         </Text>
                         <View className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-brand-700">
-                          <Feather name="plus" size={16} color="#FFFFFF" />
+                          <PosIcon name="plus" size={16} color="#FFFFFF" />
                         </View>
                       </Pressable>
                     );
@@ -918,7 +956,7 @@ export default function PosScreen() {
 
           <View className="w-[300px] border-l border-slate-200 bg-white">
             <View className="flex-row items-center border-b border-slate-100 px-4 py-4">
-              <Feather name="shopping-cart" size={18} color="#1A593B" style={{ marginRight: 8 }} />
+              <PosIcon name="shopping-cart" size={18} color="#1A593B" style={{ marginRight: 8 }} />
               <Text className="flex-1 text-base font-semibold text-slate-900">Current Order</Text>
               <View className="rounded-full bg-slate-100 px-3 py-1">
                 <Text className="text-[10px] font-medium text-slate-500">
@@ -978,7 +1016,7 @@ export default function PosScreen() {
                         }
                         className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
                       >
-                        <Feather name="minus" size={15} color="#6B6158" />
+                        <PosIcon name="minus" size={15} color="#6B6158" />
                       </Pressable>
                       <QuantityInput
                         compact
@@ -997,7 +1035,7 @@ export default function PosScreen() {
                         }
                         className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
                       >
-                        <Feather name="plus" size={15} color="#1A593B" />
+                        <PosIcon name="plus" size={15} color="#1A593B" />
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
@@ -1006,7 +1044,7 @@ export default function PosScreen() {
                         className="ml-auto px-2 py-2"
                       >
                         <View className="flex-row items-center gap-1">
-                          <Feather name="trash-2" size={12} color="#DC2626" />
+                          <PosIcon name="trash-2" size={12} color="#DC2626" />
                           <Text className="text-[10px] font-medium text-red-600">Remove</Text>
                         </View>
                       </Pressable>
@@ -1047,7 +1085,7 @@ export default function PosScreen() {
                       onPress={() => navigateOnce('/food/parked-sales')}
                       className="min-h-11 flex-1 flex-row items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-3 active:bg-amber-100"
                     >
-                      <Feather name="pause-circle" size={16} color="#B45309" />
+                      <PosIcon name="pause-circle" size={16} color="#B45309" />
                       <Text className="ml-1.5 text-xs font-bold text-amber-900">
                         Parked{heldCount > 0 ? ` (${heldCount})` : ''}
                       </Text>
@@ -1062,7 +1100,7 @@ export default function PosScreen() {
                           holdMutation.isPending ? 'opacity-50' : 'active:bg-slate-100'
                         }`}
                       >
-                        <Feather name="archive" size={15} color="#475569" />
+                        <PosIcon name="archive" size={15} color="#475569" />
                         <Text className="ml-1.5 text-xs font-semibold text-slate-700">
                           {holdMutation.isPending ? 'Holding…' : 'Hold sale'}
                         </Text>
@@ -1081,7 +1119,7 @@ export default function PosScreen() {
                   className="mt-3 min-h-10 items-center justify-center"
                 >
                   <View className="flex-row items-center gap-1">
-                    <Feather name="trash-2" size={13} color="#DC2626" />
+                    <PosIcon name="trash-2" size={13} color="#DC2626" />
                     <Text className="text-xs font-medium text-red-600">Clear order</Text>
                   </View>
                 </Pressable>
@@ -1105,7 +1143,7 @@ export default function PosScreen() {
                   onPress={() => setHoldModalVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={18} color="#475569" />
+                  <PosIcon name="x" size={18} color="#475569" />
                 </Pressable>
               </View>
               <View className="mb-5">
@@ -1172,7 +1210,7 @@ export default function PosScreen() {
             phone ? 'px-2.5 py-2' : 'px-3 py-2'
           }`}
         >
-          <Feather name="bookmark" size={14} color="#1A593B" />
+          <PosIcon name="bookmark" size={14} color="#1A593B" />
           <Text className="text-xs font-semibold text-slate-700">Held</Text>
           {heldCount > 0 ? (
             <View className="min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 py-0.5">
@@ -1222,7 +1260,7 @@ export default function PosScreen() {
               className={`${phone ? 'h-11 w-11 px-0' : 'min-h-11 px-3'} items-center justify-center rounded-xl bg-brand-50 active:bg-brand-100`}
             >
               {phone ? (
-                <Feather name="camera" size={18} color="#1A593B" />
+                <PosIcon name="camera" size={18} color="#1A593B" />
               ) : (
                 <Text className="text-sm font-medium text-brand-700">Use Camera</Text>
               )}
@@ -1254,7 +1292,7 @@ export default function PosScreen() {
               >
                 <View className="flex-row items-center gap-1.5">
                   {name !== 'All' ? (
-                    <Feather
+                    <PosIcon
                       name={categoryIcon(name)}
                       size={13}
                       color={selected ? '#FFFFFF' : '#81776E'}
@@ -1331,7 +1369,7 @@ export default function PosScreen() {
                       }`}
                     >
                       <View className={`${phone ? 'mr-2 h-9 w-9' : 'mr-3 h-10 w-10'} items-center justify-center rounded-xl bg-brand-50`}>
-                        <Feather name="package" size={18} color="#1A593B" />
+                        <PosIcon name="package" size={18} color="#1A593B" />
                       </View>
                       <View className="flex-1">
                         <View className="flex-row items-center gap-2">
@@ -1452,7 +1490,7 @@ export default function PosScreen() {
                           </Text>
                           {hasPromo && !item.product.isComboBundle ? (
                             <View className="mt-1 flex-row items-center gap-1 self-start rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5">
-                              <Feather name="trending-up" size={10} color="#047857" />
+                              <PosIcon name="trending-up" size={10} color="#047857" />
                               <Text className="text-[10px] font-bold text-emerald-800">
                                 {activePromo?.name || 'Volume Discount Applied'}
                               </Text>
@@ -1509,7 +1547,7 @@ export default function PosScreen() {
                           onPress={() => setQuantity(cartProductKey(item.product), 0)}
                           className="ml-auto px-2 py-2"
                         >
-                          <Feather name="trash-2" size={16} color="#DC2626" />
+                          <PosIcon name="trash-2" size={16} color="#DC2626" />
                         </Pressable>
                       </View>
                     </View>
@@ -1528,7 +1566,7 @@ export default function PosScreen() {
                 {activePromo ? (
                   <View className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5">
                     <View className="flex-row items-center gap-1.5">
-                      <Feather name="trending-up" size={12} color="#047857" />
+                      <PosIcon name="trending-up" size={12} color="#047857" />
                       <Text className="text-xs font-bold text-emerald-900">{activePromo.name}</Text>
                     </View>
                     <Text className="text-xs font-black text-emerald-700">
@@ -1571,7 +1609,7 @@ export default function PosScreen() {
                   className={`${phone ? 'h-11 w-11' : 'h-12 w-12'} items-center justify-center rounded-xl bg-rose-500 active:bg-rose-600`}
                   accessibilityLabel="Clear cart items"
                 >
-                  <Feather name="trash-2" size={18} color="#FFFFFF" />
+                  <PosIcon name="trash-2" size={18} color="#FFFFFF" />
                 </Pressable>
 
                 <Pressable
@@ -1582,7 +1620,7 @@ export default function PosScreen() {
                   }`}
                   accessibilityLabel="Hold sale"
                 >
-                  <Feather name="pause-circle" size={18} color="#FFFFFF" />
+                  <PosIcon name="pause-circle" size={18} color="#FFFFFF" />
                   <Text className="ml-1.5 font-bold text-white text-xs">Hold</Text>
                 </Pressable>
 
@@ -1601,7 +1639,7 @@ export default function PosScreen() {
                       {formatMoney(posTotal)}
                     </Text>
                     <View className="ml-2">
-                      <Feather name="arrow-right" size={16} color="#FFFFFF" />
+                      <PosIcon name="arrow-right" size={16} color="#FFFFFF" />
                       </View>
                     </Pressable>
                 </View>
@@ -1628,7 +1666,7 @@ export default function PosScreen() {
                 onPress={() => setHoldModalVisible(false)}
                 className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={18} color="#475569" />
+                <PosIcon name="x" size={18} color="#475569" />
               </Pressable>
             </View>
             <View className="mb-5">
