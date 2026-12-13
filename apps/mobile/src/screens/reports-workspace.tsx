@@ -4,12 +4,12 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useQuery } from '@tanstack/react-query';
@@ -252,7 +252,7 @@ const SECTIONS: Array<{
 
 /** Distinct chart hues — readable on white, not a single green wash. */
 const CHART_COLORS = [
-  '#1A593B',
+  '#1E5B3F',
   '#0F766E',
   '#2563EB',
   '#D97706',
@@ -268,12 +268,12 @@ type MetricTone = 'brand' | 'blue' | 'amber' | 'sky' | 'purple' | 'slate' | 'ros
 
 /** Pastel card fills + icon accents — same language as the Dashboard home. */
 const METRIC_TONES: Record<MetricTone, { bg: string; accent: string }> = {
-  brand: { bg: 'bg-[#E8F5EE]', accent: '#1A593B' },
+  brand: { bg: 'bg-[#E8F5EE]', accent: '#1E5B3F' },
   blue: { bg: 'bg-[#EAF4FB]', accent: '#1D6B8A' },
   amber: { bg: 'bg-[#F4F0E6]', accent: '#8A6A2F' },
   sky: { bg: 'bg-[#E8F3F7]', accent: '#1D6B8A' },
   purple: { bg: 'bg-[#EEF2FF]', accent: '#3F5B9A' },
-  slate: { bg: 'bg-[#F1F5F4]', accent: '#64748B' },
+  slate: { bg: 'bg-[#F1F5F4]', accent: '#56625A' },
   rose: { bg: 'bg-[#FCEEEE]', accent: '#A13D3D' },
   red: { bg: 'bg-[#FCEEEE]', accent: '#A13D3D' },
 };
@@ -285,7 +285,7 @@ function useChartReady(_dependencyKey: string | number) {
 }
 
 const softCardShadow = {
-  shadowColor: '#0F172A',
+  shadowColor: '#15211A',
   shadowOpacity: 0.04,
   shadowRadius: 12,
   shadowOffset: { width: 0, height: 4 },
@@ -331,7 +331,7 @@ function SoftCard({
 
 function NativeTrendChart({
   points,
-  color = '#1A593B',
+  color = '#1E5B3F',
 }: {
   points: Array<{ label: string; value: number }>;
   color?: string;
@@ -495,7 +495,7 @@ function RadialGauge({
   percentage,
   label,
   valueNote,
-  color = '#1A593B',
+  color = '#1E5B3F',
 }: {
   percentage: number;
   label: string;
@@ -585,7 +585,7 @@ function MetricCard({
             <Feather
               name={trend === 'up' ? 'arrow-up-right' : 'arrow-down-right'}
               size={14}
-              color={trend === 'up' ? '#1A593B' : '#E11D48'}
+              color={trend === 'up' ? '#1E5B3F' : '#E11D48'}
             />
           ) : null}
           <View className="h-8 w-8 items-center justify-center rounded-xl bg-white/70">
@@ -694,16 +694,16 @@ function ReportCard({
       </View>
       {collapsible ? (
         <View className="h-8 w-8 items-center justify-center rounded-full bg-slate-50">
-          <Feather name={collapsed ? 'chevron-down' : 'chevron-up'} size={15} color="#64748B" />
+          <Feather name={collapsed ? 'chevron-down' : 'chevron-up'} size={15} color="#56625A" />
         </View>
       ) : (
         action ??
         (onPress ? (
           <View className="h-8 w-8 items-center justify-center rounded-full bg-slate-50">
-            <Feather name="chevron-right" size={15} color="#64748B" />
+            <Feather name="chevron-right" size={15} color="#56625A" />
           </View>
         ) : icon ? (
-          <Feather name={icon} size={15} color="#94A3B8" />
+          <Feather name={icon} size={15} color="#7A857D" />
         ) : null)
       )}
     </View>
@@ -742,7 +742,7 @@ function ReportEmptyState({
   return (
     <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-5 py-10">
       <View className="h-12 w-12 items-center justify-center rounded-full bg-white">
-        <Feather name="inbox" size={22} color="#94A3B8" />
+        <Feather name="inbox" size={22} color="#7A857D" />
       </View>
       <Text className="mt-4 text-center text-base font-semibold text-slate-800">{title}</Text>
       <Text className="mt-2 max-w-md text-center text-sm leading-5 text-slate-500">{message}</Text>
@@ -914,12 +914,12 @@ function ChartHoverOverlay({
         y1={topPad}
         x2={point.x}
         y2={topPad + plotHeight}
-        stroke="#94A3B8"
+        stroke="#7A857D"
         strokeWidth="1"
         strokeDasharray="3 3"
       />
-      <circle cx={point.x} cy={point.y} r={4.5} fill="#1A593B" stroke="#FFFFFF" strokeWidth="2" />
-      <rect x={boxX} y={boxY} width={boxWidth} height={boxHeight} rx={7} fill="#0F172A" opacity={0.94} />
+      <circle cx={point.x} cy={point.y} r={4.5} fill="#1E5B3F" stroke="#FFFFFF" strokeWidth="2" />
+      <rect x={boxX} y={boxY} width={boxWidth} height={boxHeight} rx={7} fill="#15211A" opacity={0.94} />
       {lines.map((line, index) => (
         <text
           key={index}
@@ -1038,8 +1038,8 @@ function SalesLineChart({
         >
           <defs>
             <linearGradient id="salesAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1A593B" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#1A593B" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#1E5B3F" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#1E5B3F" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           {yTicks.map((tick, index) => {
@@ -1054,7 +1054,7 @@ function SalesLineChart({
                   stroke="#E8EDE9"
                   strokeWidth="1"
                 />
-                <text x={leftPad - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#94A3B8">
+                <text x={leftPad - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#7A857D">
                   {formatAxisMoney(tick)}
                 </text>
               </g>
@@ -1069,7 +1069,7 @@ function SalesLineChart({
           <path
             d={linePath}
             fill="none"
-            stroke="#1A593B"
+            stroke="#1E5B3F"
             strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1084,7 +1084,7 @@ function SalesLineChart({
                     cx={point.x}
                     cy={point.y}
                     r={4}
-                    fill="#1A593B"
+                    fill="#1E5B3F"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
@@ -1106,7 +1106,7 @@ function SalesLineChart({
                 y={chartHeight - 8}
                 textAnchor="middle"
                 fontSize="10"
-                fill="#94A3B8"
+                fill="#7A857D"
               >
                 {new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, {
                   month: 'short',
@@ -1217,7 +1217,7 @@ function ProductBarChart({
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#2D7D54" />
-            <stop offset="100%" stopColor="#1A593B" />
+            <stop offset="100%" stopColor="#1E5B3F" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75, 1].map((ratio) => {
@@ -1278,7 +1278,7 @@ function ProductBarChart({
                 textAnchor="middle"
                 fontSize="10"
                 fontWeight="600"
-                fill="#334155"
+                fill="#3F4A43"
                 opacity={ready ? (dimmed ? 0.4 : 1) : 0}
               >
                 {valueLabel}
@@ -1288,7 +1288,7 @@ function ProductBarChart({
                 y={chartHeight - 28}
                 textAnchor="middle"
                 fontSize="10"
-                fill="#64748B"
+                fill="#56625A"
                 opacity={dimmed ? 0.5 : 1}
               >
                 {shortLabel}
@@ -1298,7 +1298,7 @@ function ProductBarChart({
                 y={chartHeight - 12}
                 textAnchor="middle"
                 fontSize="9"
-                fill="#94A3B8"
+                fill="#7A857D"
                 opacity={dimmed ? 0.5 : 1}
               >
                 #{index + 1}
@@ -1331,7 +1331,7 @@ function ProductBarChart({
                     width={boxWidth}
                     height={boxHeight}
                     rx={7}
-                    fill="#0F172A"
+                    fill="#15211A"
                     opacity={0.94}
                   />
                   {lines.map((line, lineIndex) => (
@@ -1502,8 +1502,8 @@ function ProfitTrendChart({
         >
           <defs>
             <linearGradient id="profitAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1A593B" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#1A593B" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#1E5B3F" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#1E5B3F" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           {yTicks.map((tick, index) => {
@@ -1518,7 +1518,7 @@ function ProfitTrendChart({
                   stroke="#E8EDE9"
                   strokeWidth="1"
                 />
-                <text x={leftPad - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#94A3B8">
+                <text x={leftPad - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#7A857D">
                   {formatAxisMoney(tick)}
                 </text>
               </g>
@@ -1543,7 +1543,7 @@ function ProfitTrendChart({
           <path
             d={linePath}
             fill="none"
-            stroke="#1A593B"
+            stroke="#1E5B3F"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1558,7 +1558,7 @@ function ProfitTrendChart({
                     cx={point.x}
                     cy={point.y}
                     r={4}
-                    fill="#1A593B"
+                    fill="#1E5B3F"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
@@ -1649,7 +1649,7 @@ function RankedMoneyRows({
               <View className="mb-2 flex-row items-center">
                 <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-brand-50">
                   {item.icon ? (
-                    <Feather name={item.icon} size={14} color="#81776E" />
+                    <Feather name={item.icon} size={14} color="#56625A" />
                   ) : (
                     <Text className="text-xs font-medium text-brand-700">{index + 1}</Text>
                   )}
@@ -1667,7 +1667,7 @@ function RankedMoneyRows({
                   <Text className="text-sm font-semibold text-slate-950">
                     {formatMoney(item.value)}
                   </Text>
-                  {onRowPress ? <Feather name="chevron-right" size={16} color="#1A593B" /> : null}
+                  {onRowPress ? <Feather name="chevron-right" size={16} color="#1E5B3F" /> : null}
                 </View>
               </View>
               <View className="ml-11 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -2149,7 +2149,7 @@ function buildScopedDonutSegments(
         label: `Others (${valued.length - top.length})`,
         count: restVal,
         percentage: Math.max(1, Math.round((restVal / totalVal) * 100)),
-        color: '#94A3B8',
+        color: '#7A857D',
         note: 'Remaining share',
       });
     }
@@ -2165,7 +2165,7 @@ function buildScopedDonutSegments(
       label: 'Healthy / Complete',
       count: healthyCount,
       percentage: Math.round((healthyCount / totalCount) * 100) || 100,
-      color: '#1A593B',
+      color: '#1E5B3F',
     },
     ...(warningCount > 0
       ? [
@@ -2301,7 +2301,7 @@ function MetricDrilldownView({
   const statusMix = useMemo(() => {
     const total = totalCount || 1;
     return [
-      { label: 'Healthy', count: healthyCount, pct: (healthyCount / total) * 100, color: '#1A593B' },
+      { label: 'Healthy', count: healthyCount, pct: (healthyCount / total) * 100, color: '#1E5B3F' },
       { label: 'Attention', count: warningCount, pct: (warningCount / total) * 100, color: '#D97706' },
       { label: 'Critical', count: criticalCount, pct: (criticalCount / total) * 100, color: '#BE123C' },
     ].filter((entry) => entry.count > 0);
@@ -2432,7 +2432,7 @@ function MetricDrilldownView({
             </Pressable>
             {groupStack.map((group, index) => (
               <View key={`${group.id}-${index}`} className="flex-row items-center gap-1.5">
-                <Feather name="chevron-right" size={12} color="#94A3B8" />
+                <Feather name="chevron-right" size={12} color="#7A857D" />
                 <Pressable
                   onPress={() => jumpToStackIndex(index)}
                   className={`rounded-full px-3 py-1.5 ${
@@ -2574,17 +2574,17 @@ function MetricDrilldownView({
 
       <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
         <View className="min-h-11 min-w-[240px] flex-1 flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3">
-          <Feather name="search" size={16} color="#81776E" />
+          <Feather name="search" size={16} color="#56625A" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder={`Search ${sourceItems.length} records by name, invoice, PO, SKU…`}
-            placeholderTextColor="#81776E"
+            placeholderTextColor="#56625A"
             className="ml-2 flex-1 text-sm text-slate-900"
           />
           {search ? (
             <Pressable onPress={() => setSearch('')}>
-              <Feather name="x-circle" size={16} color="#81776E" />
+              <Feather name="x-circle" size={16} color="#56625A" />
             </Pressable>
           ) : null}
         </View>
@@ -2715,7 +2715,7 @@ function MetricDrilldownView({
                               : 'chevron-down'
                         }
                         size={16}
-                        color={hasChildren || expanded ? '#1A593B' : '#94A3B8'}
+                        color={hasChildren || expanded ? '#1E5B3F' : '#7A857D'}
                       />
                     </View>
                   </View>
@@ -3315,7 +3315,7 @@ function OverviewReport({
                 className="flex-row items-center"
               >
                 <Text className="text-xs font-medium text-brand-700">Details</Text>
-                <Feather name="chevron-right" size={14} color="#1A593B" />
+                <Feather name="chevron-right" size={14} color="#1E5B3F" />
               </Pressable>
             </View>
             {wheelSegments.length ? (
@@ -3357,7 +3357,7 @@ function OverviewReport({
                 className="flex-row items-center"
               >
                 <Text className="text-xs font-medium text-brand-700">View All</Text>
-                <Feather name="chevron-right" size={14} color="#1A593B" />
+                <Feather name="chevron-right" size={14} color="#1E5B3F" />
               </Pressable>
             </View>
             {topProductBars.length ? (
@@ -4073,7 +4073,7 @@ function ProductPerformanceReport({
                   </View>
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-semibold text-slate-950">{row.value}</Text>
-                    <Feather name="chevron-right" size={16} color="#94A3B8" />
+                    <Feather name="chevron-right" size={16} color="#7A857D" />
                   </View>
                 </View>
               </Pressable>
@@ -4107,12 +4107,12 @@ function SelectDropdown({
         onPress={() => setIsOpen((prev) => !prev)}
         className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 transition-colors hover:bg-slate-100"
       >
-        <Feather name={icon as any} size={14} color="#64748B" />
+        <Feather name={icon as any} size={14} color="#56625A" />
         <Text className="text-xs font-semibold text-slate-700">
           {label ? `${label}: ` : ''}
           {selectedOption?.label}
         </Text>
-        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={14} color="#64748B" />
+        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={14} color="#56625A" />
       </Pressable>
 
       {isOpen ? (
@@ -4498,7 +4498,7 @@ function InventoryReport({
               subTab === 'stock' ? 'bg-brand-700 shadow-xs' : 'bg-slate-50 hover:bg-slate-100'
             }`}
           >
-            <Feather name="package" size={16} color={subTab === 'stock' ? '#FFFFFF' : '#475569'} />
+            <Feather name="package" size={16} color={subTab === 'stock' ? '#FFFFFF' : '#3F4A43'} />
             <Text className={`text-xs font-semibold ${subTab === 'stock' ? 'text-white' : 'text-slate-700'}`}>
               Current Stock ({filteredStockItems.length})
             </Text>
@@ -4510,7 +4510,7 @@ function InventoryReport({
               subTab === 'movements' ? 'bg-brand-700 shadow-xs' : 'bg-slate-50 hover:bg-slate-100'
             }`}
           >
-            <Feather name="activity" size={16} color={subTab === 'movements' ? '#FFFFFF' : '#475569'} />
+            <Feather name="activity" size={16} color={subTab === 'movements' ? '#FFFFFF' : '#3F4A43'} />
             <Text className={`text-xs font-semibold ${subTab === 'movements' ? 'text-white' : 'text-slate-700'}`}>
               Stock Movement ({filteredMovements.length})
             </Text>
@@ -4522,7 +4522,7 @@ function InventoryReport({
               subTab === 'conversions' ? 'bg-brand-700 shadow-xs' : 'bg-slate-50 hover:bg-slate-100'
             }`}
           >
-            <Feather name="repeat" size={16} color={subTab === 'conversions' ? '#FFFFFF' : '#475569'} />
+            <Feather name="repeat" size={16} color={subTab === 'conversions' ? '#FFFFFF' : '#3F4A43'} />
             <Text className={`text-xs font-semibold ${subTab === 'conversions' ? 'text-white' : 'text-slate-700'}`}>
               {conversionTabLabel} ({filteredConversions.length})
             </Text>
@@ -4534,7 +4534,7 @@ function InventoryReport({
           className="flex-row items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2"
         >
           <Text className="text-xs font-semibold text-brand-700">Manage Inventory</Text>
-          <Feather name="external-link" size={14} color="#1A593B" />
+          <Feather name="external-link" size={14} color="#1E5B3F" />
         </Pressable>
       </View>
 
@@ -4543,17 +4543,17 @@ function InventoryReport({
         <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <View className={`${phone ? 'w-full' : 'flex-1 min-w-[240px]'} flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2`}>
-              <Feather name="search" size={16} color="#94A3B8" />
+              <Feather name="search" size={16} color="#7A857D" />
               <TextInput
                 value={stockSearch}
                 onChangeText={setStockSearch}
                 placeholder="Search product, SKU, category..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#7A857D"
               />
               {stockSearch ? (
                 <Pressable onPress={() => setStockSearch('')}>
-                  <Feather name="x-circle" size={14} color="#94A3B8" />
+                  <Feather name="x-circle" size={14} color="#7A857D" />
                 </Pressable>
               ) : null}
             </View>
@@ -4589,7 +4589,7 @@ function InventoryReport({
                   stockLowOnly ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'
                 }`}
               >
-                <Feather name="alert-triangle" size={14} color={stockLowOnly ? '#B45309' : '#64748B'} />
+                <Feather name="alert-triangle" size={14} color={stockLowOnly ? '#B45309' : '#56625A'} />
                 <Text className={`text-xs font-medium ${stockLowOnly ? 'text-amber-900 font-semibold' : 'text-slate-700'}`}>
                   Low Stock Only
                 </Text>
@@ -4605,7 +4605,7 @@ function InventoryReport({
                   {stockSortKey === 'name' ? (
                     <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
                   ) : (
-                    <Feather name="chevron-down" size={12} color="#94A3B8" />
+                    <Feather name="chevron-down" size={12} color="#7A857D" />
                   )}
                 </Pressable>
 
@@ -4783,7 +4783,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="package" size={24} color="#94A3B8" />
+                  <Feather name="package" size={24} color="#7A857D" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     No stock records match the selected filters.
                   </Text>
@@ -4799,13 +4799,13 @@ function InventoryReport({
         <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <View className="flex-1 min-w-[240px] flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <Feather name="search" size={16} color="#94A3B8" />
+              <Feather name="search" size={16} color="#7A857D" />
               <TextInput
                 value={movementSearch}
                 onChangeText={setMovementSearch}
                 placeholder="Search product, SKU, reason, or performed by..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#7A857D"
               />
             </View>
 
@@ -4961,7 +4961,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="activity" size={24} color="#94A3B8" />
+                  <Feather name="activity" size={24} color="#7A857D" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     No movement logs available for this branch.
                   </Text>
@@ -4977,13 +4977,13 @@ function InventoryReport({
         <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <View className="flex-1 min-w-[240px] flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <Feather name="search" size={16} color="#94A3B8" />
+              <Feather name="search" size={16} color="#7A857D" />
               <TextInput
                 value={conversionSearch}
                 onChangeText={setConversionSearch}
                 placeholder="Search raw material or repacked product..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#7A857D"
               />
             </View>
 
@@ -5106,7 +5106,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="repeat" size={24} color="#94A3B8" />
+                  <Feather name="repeat" size={24} color="#7A857D" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     {conversionEmptyMessage}
                   </Text>
@@ -5946,12 +5946,12 @@ function ReportsContent({
                       onPress={() => setPeriodPickerVisible(true)}
                       className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 active:bg-slate-100"
                     >
-                      <Feather name="calendar" size={15} color="#1A593B" />
+                      <Feather name="calendar" size={15} color="#1E5B3F" />
                       <View className="ml-2 min-w-0 flex-1">
                         <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date range</Text>
                         <Text numberOfLines={1} className="text-xs font-semibold text-slate-800">{rangeLabel}</Text>
                       </View>
-                      <Feather name="chevron-down" size={16} color="#64748B" />
+                      <Feather name="chevron-down" size={16} color="#56625A" />
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -5980,7 +5980,7 @@ function ReportsContent({
                 className="min-h-12 flex-row items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 active:bg-slate-100"
               >
                 <View className="h-8 w-8 items-center justify-center rounded-lg bg-brand-50">
-                  <Feather name={activeSection?.icon ?? 'bar-chart-2'} size={16} color="#1A593B" />
+                  <Feather name={activeSection?.icon ?? 'bar-chart-2'} size={16} color="#1E5B3F" />
                 </View>
                 <View className="ml-3 flex-1">
                   <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Report view</Text>
@@ -5988,7 +5988,7 @@ function ReportsContent({
                     {activeSection?.label ?? 'Reports'}
                   </Text>
                 </View>
-                <Feather name="chevron-down" size={18} color="#64748B" />
+                <Feather name="chevron-down" size={18} color="#56625A" />
               </Pressable>
             </View>
           ) : null}
@@ -6092,14 +6092,14 @@ function ReportsContent({
           <View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl">
             <View className="mb-2 flex-row items-center justify-between px-1 py-2">
               <View><Text className="text-base font-semibold text-slate-950">Date range</Text><Text className="mt-0.5 text-xs text-slate-500">Choose the reporting period.</Text></View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setPeriodPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#475569" /></Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setPeriodPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#3F4A43" /></Pressable>
             </View>
             <View className="gap-1">
               {PERIOD_PRESETS.filter((item) => ['today', 'yesterday', '7d', '30d', 'this_month', 'last_month'].includes(item.key)).map((item) => {
                 const selected = item.key === period;
-                return <Pressable key={item.key} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setPeriod(item.key); setActiveMetricDrilldown(null); setPeriodPickerVisible(false); }} className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}><Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{item.label}</Text>{selected ? <Feather name="check" size={17} color="#1A593B" /> : null}</Pressable>;
+                return <Pressable key={item.key} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setPeriod(item.key); setActiveMetricDrilldown(null); setPeriodPickerVisible(false); }} className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}><Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{item.label}</Text>{selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}</Pressable>;
               })}
-              <Pressable accessibilityRole="button" onPress={() => { const active = period === 'custom' ? customRange : PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange; setDraftFrom(active.from); setDraftTo(active.to); setDateRangeError(''); setCalendarSession((value) => value + 1); setPeriodPickerVisible(false); setDateRangeVisible(true); }} className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3 active:bg-slate-50"><Feather name="calendar" size={16} color="#1A593B" /><Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text><Feather name="chevron-right" size={17} color="#64748B" /></Pressable>
+              <Pressable accessibilityRole="button" onPress={() => { const active = period === 'custom' ? customRange : PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange; setDraftFrom(active.from); setDraftTo(active.to); setDateRangeError(''); setCalendarSession((value) => value + 1); setPeriodPickerVisible(false); setDateRangeVisible(true); }} className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3 active:bg-slate-50"><Feather name="calendar" size={16} color="#1E5B3F" /><Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text><Feather name="chevron-right" size={17} color="#56625A" /></Pressable>
             </View>
           </View>
         </View>
@@ -6130,7 +6130,7 @@ function ReportsContent({
                 onPress={() => setSectionPickerVisible(false)}
                 className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={18} color="#475569" />
+                <Feather name="x" size={18} color="#3F4A43" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -6151,7 +6151,7 @@ function ReportsContent({
                     }`}
                   >
                     <View className={`h-9 w-9 items-center justify-center rounded-xl ${selected ? 'bg-brand-700' : 'bg-slate-100'}`}>
-                      <Feather name={item.icon} size={17} color={selected ? '#FFFFFF' : '#64748B'} />
+                      <Feather name={item.icon} size={17} color={selected ? '#FFFFFF' : '#56625A'} />
                     </View>
                     <View className="ml-3 flex-1">
                       <Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>
@@ -6159,7 +6159,7 @@ function ReportsContent({
                       </Text>
                       <Text numberOfLines={1} className="mt-0.5 text-xs text-slate-500">{item.description}</Text>
                     </View>
-                    {selected ? <Feather name="check" size={17} color="#1A593B" /> : null}
+                    {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
                   </Pressable>
                 );
               })}
@@ -6201,7 +6201,7 @@ function ReportsContent({
                 onPress={() => setExportMenuVisible(false)}
                 className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={16} color="#64748B" />
+                <Feather name="x" size={16} color="#56625A" />
               </Pressable>
             </View>
             <View className="gap-2">
@@ -6212,7 +6212,7 @@ function ReportsContent({
                 className="min-h-12 flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-4 active:bg-slate-100"
               >
                 <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#E8F5EE]">
-                  <Feather name="file-text" size={16} color="#1A593B" />
+                  <Feather name="file-text" size={16} color="#1E5B3F" />
                 </View>
                 <View className="ml-3 min-w-0 flex-1">
                   <Text className="text-sm font-semibold text-slate-900">Excel Workbook</Text>
@@ -6220,7 +6220,7 @@ function ReportsContent({
                     Summary, Sales, Inventory, Purchasing, Profit, Cash
                   </Text>
                 </View>
-                <Feather name="download" size={16} color="#1A593B" />
+                <Feather name="download" size={16} color="#1E5B3F" />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -6268,7 +6268,7 @@ function ReportsContent({
                   onPress={() => setDateRangeVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={16} color="#81776E" />
+                  <Feather name="x" size={16} color="#56625A" />
                 </Pressable>
               </View>
 

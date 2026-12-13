@@ -57,7 +57,7 @@ export default function BranchSelectionScreen() {
       <Screen>
         <View className="flex-1 items-center justify-center gap-4 p-8">
           <View className="h-14 w-14 items-center justify-center rounded-2xl bg-brand-50">
-            <ActivityIndicator size="small" color="#1A593B" />
+            <ActivityIndicator size="small" color="#1E5B3F" />
           </View>
           <View className="items-center gap-1">
             <Text className="text-lg font-semibold text-slate-900">Signing you out…</Text>

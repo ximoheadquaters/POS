@@ -1,5 +1,6 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import Feather from '@expo/vector-icons/Feather';
 import type { FeatureAvailability } from '@/lib/feature-lock';
 import { router } from 'expo-router';
@@ -70,7 +71,7 @@ export function LockedFeatureModal({
                 onPress={onClose}
                 className="h-10 w-10 items-center justify-center rounded-full bg-slate-100 active:bg-slate-200"
               >
-                <Feather name="x" size={18} color="#64748B" />
+                <Feather name="x" size={18} color="#56625A" />
               </Pressable>
             </View>
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -8,6 +8,7 @@ import { api } from '@/lib/api';
 import { navigateOnce } from '@/lib/navigation';
 import { Button, Field, Header, Screen } from '@/components/ui';
 import Feather from '@expo/vector-icons/Feather';
+import { useAppSidebar } from '@/components/app-sidebar';
 import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
 import { useShiftStore } from '@/store/shift';
@@ -22,27 +23,27 @@ const links: Array<{
   permission?: Permission;
 }> = [
   {
-    title: 'Reports',
-    subtitle: 'Sales, inventory, purchasing, profit and cash reports',
-    icon: 'file-text',
-    href: '/reports',
-    module: 'reports',
+    title: 'Today',
+    subtitle: 'Sales, stock alerts and best sellers today',
+    icon: 'sun',
+    href: '/(tabs)' as Href,
+    module: 'dashboard',
     permission: 'reports:read',
+  },
+  {
+    title: 'Stock',
+    subtitle: 'Stock levels, low stock and counts',
+    icon: 'archive',
+    href: '/(tabs)/inventory',
+    module: 'inventory',
   },
   {
     title: 'Analytics',
     subtitle: 'Charts and business trends',
-    icon: 'bar-chart-2',
+    icon: 'activity',
     href: '/analytics' as Href,
     module: 'reports',
     permission: 'reports:read',
-  },
-  {
-    title: 'Products',
-    subtitle: 'Catalog, categories and prices',
-    icon: 'box',
-    href: '/products',
-    module: 'products',
   },
   {
     title: 'Customers',
@@ -52,7 +53,7 @@ const links: Array<{
     module: 'customers',
   },
   {
-    title: 'Registers & shifts',
+    title: 'Shift & cash',
     subtitle: 'Open, close and count cash',
     icon: 'credit-card',
     href: '/registers',
@@ -81,21 +82,21 @@ const links: Array<{
     module: 'stock_transfers',
   },
   {
-    title: 'Promotions & Combos',
+    title: 'Promotions',
     subtitle: 'Combo deals, BOGO offers, and discounts',
     icon: 'tag',
     href: '/promotions' as Href,
     module: 'promotions',
   },
   {
-    title: 'Users & roles',
+    title: 'Staff & roles',
     subtitle: 'Access and branch assignments',
     icon: 'user-check',
     href: '/users',
     permission: 'users:read',
   },
   {
-    title: 'Audit Logs',
+    title: 'Activity log',
     subtitle: 'Security activity trail of sales, returns, shifts, and access',
     icon: 'shield',
     href: '/audit' as Href,
@@ -123,14 +124,14 @@ const links: Array<{
     permission: 'settings:manage',
   },
   {
-    title: 'Hardware devices',
+    title: 'Printer & scanner',
     subtitle: 'Scanners, printers, drawers and terminals',
     icon: 'cpu',
     href: '/hardware' as Href,
     permission: 'settings:manage',
   },
   {
-    title: 'Offline synchronization',
+    title: 'Offline sync',
     subtitle: 'Saved data, pending sales and sync errors',
     icon: 'wifi-off',
     href: '/offline-sync' as Href,
@@ -140,12 +141,14 @@ const links: Array<{
 export default function MoreScreen() {
   const { currentUser, refreshUser, signOut } = useSession();
   const { showAlert } = useIosAlert();
+  const sidebar = useAppSidebar();
   const [refreshingAccess, setRefreshingAccess] = useState(false);
   const branch = useBranchStore((state) => state.activeBranch);
   const clearBranch = useBranchStore((state) => state.clear);
   const shift = useShiftStore((state) => state.activeShift);
   const [pinModalVisible, setPinModalVisible] = useState(false);
   const [newPin, setNewPin] = useState('');
+  const { width } = useWindowDimensions();
 
   const visibleLinks = useMemo(() => {
     return links.filter((item) => {
@@ -178,58 +181,67 @@ export default function MoreScreen() {
       }),
   });
 
+  const initials =
+    currentUser?.displayName
+      ?.split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0])
+      .join('')
+      .toUpperCase() || 'U';
+  const columns = width >= 1024 ? 4 : width >= 640 ? 3 : 2;
+
   return (
     <Screen>
-      <Header title="More" subtitle={`${currentUser?.displayName} · ${currentUser?.role}`} />
+      <Header title="More" />
       <FlatList
+        key={`more-${columns}`}
         data={visibleLinks}
+        numColumns={columns}
         keyExtractor={(item) => item.title}
-        contentContainerClassName="p-4 gap-3 pb-10"
+        columnWrapperClassName="gap-3"
+        contentContainerClassName="px-4 pb-10 pt-1 gap-3"
         ListHeaderComponent={
-          <View className="mb-2 rounded-2xl bg-brand-700 p-5">
-            <Text className="text-xs font-bold uppercase tracking-wider text-brand-100">
-              Current Branch
-            </Text>
-            <Text className="mt-1 text-xl font-black text-white">{branch?.name}</Text>
-            <Text className="mt-1 text-sm text-brand-100">
-              {shift ? `Active shift · ${shift.registerName}` : 'No active shift'}
-            </Text>
-            <View className="mt-4 flex-row gap-3">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  if (shift) {
-                    appAlert(
-                      'Close your shift first',
-                      'Finish and close the active register shift before changing branches.',
-                    );
-                    return;
-                  }
-                  void clearBranch().then(() => router.replace('/branch-select'));
-                }}
-                className="flex-1 min-h-11 items-center justify-center rounded-xl bg-white px-4 active:opacity-80"
-              >
-                <Text className="font-bold text-brand-700">Switch Branch</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setPinModalVisible(true)}
-                className="flex-1 min-h-11 items-center justify-center rounded-xl bg-brand-800 px-4 active:opacity-80 border border-brand-500"
-              >
-                <Text className="font-bold text-white">Change PIN</Text>
-              </Pressable>
+          <View className="mb-1 flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+            <View className="h-12 w-12 items-center justify-center rounded-full bg-brand-50">
+              <Text className="text-base font-black text-brand-700">{initials}</Text>
             </View>
+            <View className="min-w-0 flex-1">
+              <Text numberOfLines={1} className="text-base font-black text-slate-900">
+                {currentUser?.displayName}
+              </Text>
+              <Text numberOfLines={1} className="text-[13px] text-slate-500">
+                {branch?.name}
+                {shift ? ` · ${shift.registerName} open` : ' · No open shift'}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                if (shift) {
+                  appAlert(
+                    'Close your shift first',
+                    'Finish and close the active register shift before changing branches.',
+                  );
+                  return;
+                }
+                void clearBranch().then(() => router.replace('/branch-select'));
+              }}
+              className="min-h-11 items-center justify-center rounded-xl px-2 active:bg-slate-100"
+            >
+              <Text className="text-sm font-bold text-brand-700">Switch</Text>
+            </Pressable>
           </View>
         }
         ListFooterComponent={
           <View className="mt-3 gap-3">
+            <Button title="All pages" variant="secondary" onPress={() => sidebar?.openMenu()} />
             <Button
-              title="Change Security PIN"
+              title="Change security PIN"
               variant="secondary"
               onPress={() => setPinModalVisible(true)}
             />
             <Button
-              title={refreshingAccess ? 'Refreshing Access…' : 'Refresh Modules & Access'}
+              title={refreshingAccess ? 'Refreshing access…' : 'Refresh access'}
               variant="secondary"
               disabled={refreshingAccess}
               onPress={() => {
@@ -241,8 +253,8 @@ export default function MoreScreen() {
               }}
             />
             <Button
-              title="Sign Out"
-              variant="secondary"
+              title="Sign out"
+              variant="danger"
               onPress={() =>
                 appAlert('Sign out?', 'You will need your password to sign in again.', [
                   { text: 'Cancel', style: 'cancel' },
@@ -258,33 +270,22 @@ export default function MoreScreen() {
             />
           </View>
         }
-        renderItem={({ item }) => {
-          const isDisabled = Boolean(item.module && !currentUser?.modules.includes(item.module));
-          return (
-            <Pressable
-              accessibilityRole="button"
-              className="min-h-16 flex-row items-center rounded-2xl border border-slate-100 bg-white p-3.5 mb-2 active:bg-slate-50 shadow-xs"
-              onPress={() => navigateOnce(item.href)}
-            >
-              <View className="mr-3.5 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                <Feather name={item.icon as any} size={18} color="#1A593B" />
-              </View>
-              <View className="flex-1">
-                <View className="flex-row items-center gap-2">
-                  <Text className="text-sm font-bold text-slate-900">{item.title}</Text>
-                  {isDisabled ? (
-                    <View className="flex-row items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 border border-amber-200/80">
-                      <Feather name="lock" size={10} color="#B45309" />
-                      <Text className="text-[10px] font-semibold text-amber-800">Locked</Text>
-                    </View>
-                  ) : null}
-                </View>
-                <Text className="mt-0.5 text-xs text-slate-500">{item.subtitle}</Text>
-              </View>
-              <Feather name="chevron-right" size={18} color="#94A3B8" />
-            </Pressable>
-          );
-        }}
+        renderItem={({ item }) => (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={item.title}
+            accessibilityHint={item.subtitle}
+            className="min-h-[104px] flex-1 justify-between rounded-2xl border border-slate-200 bg-white p-3.5 active:bg-slate-100"
+            onPress={() => navigateOnce(item.href)}
+          >
+            <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
+              <Feather name={item.icon as any} size={19} color="#1E5B3F" />
+            </View>
+            <Text numberOfLines={2} className="mt-3 text-[15px] font-bold text-slate-900">
+              {item.title}
+            </Text>
+          </Pressable>
+        )}
       />
       <Modal
         visible={pinModalVisible}
@@ -309,7 +310,7 @@ export default function MoreScreen() {
                 keyboardType="number-pad"
                 maxLength={8}
                 placeholder="New PIN (e.g. 1234)"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#7A857D"
                 autoFocus
                 className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest bg-slate-50 text-slate-900"
               />

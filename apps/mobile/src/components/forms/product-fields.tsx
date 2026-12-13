@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { PREPARATION_BEHAVIORS, PreparationBehavior } from '@ximo/shared';
 
 export interface ProductIdentityFieldsProps {

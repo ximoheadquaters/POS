@@ -3,11 +3,11 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useQuery } from '@tanstack/react-query';
@@ -241,7 +241,7 @@ function InventoryReportTables({
             className="min-h-10 flex-row items-center rounded-xl bg-brand-50 px-3"
           >
             <Text className="text-xs font-medium text-brand-700">Open Inventory</Text>
-            <Feather name="chevron-right" size={14} color="#1A593B" />
+            <Feather name="chevron-right" size={14} color="#1E5B3F" />
           </Pressable>
         }
       >
@@ -636,7 +636,7 @@ function InventoryReportContent() {
                 <Feather
                   name="calendar"
                   size={15}
-                  color={period === 'custom' ? '#FFFFFF' : '#1A593B'}
+                  color={period === 'custom' ? '#FFFFFF' : '#1E5B3F'}
                 />
                 <Text
                   className={`ml-2 text-[13px] font-medium ${

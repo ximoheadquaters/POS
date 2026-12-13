@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { BrandLogo } from '@/components/brand';

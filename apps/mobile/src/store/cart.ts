@@ -54,6 +54,8 @@ export interface CartItem {
 interface CartState {
   items: CartItem[];
   customerId: string | null;
+  /** Display only; not saved with the cart. */
+  customerName: string | null;
   hydrated: boolean;
   hydrate(): Promise<void>;
   add(product: CartProduct): void;
@@ -62,7 +64,7 @@ interface CartState {
   setQuantity(productId: string, quantity: number): void;
   syncProducts(products: CartProduct[]): void;
   remove(productId: string): void;
-  setCustomer(customerId: string | null): void;
+  setCustomer(customerId: string | null, name?: string): void;
   replaceCart(items: CartItem[], customerId?: string | null): void;
   clear(): void;
 }
@@ -160,6 +162,7 @@ async function saveCart(state: Pick<CartState, 'items' | 'customerId'>): Promise
 export const useCartStore = create<CartState>((set, get) => ({
   items: [],
   customerId: null,
+  customerName: null,
   hydrated: false,
   async hydrate() {
     const stored = await appStorage.getItem(CART_KEY);
@@ -279,16 +282,16 @@ export const useCartStore = create<CartState>((set, get) => ({
     }));
     void saveCart(get());
   },
-  setCustomer(customerId) {
-    set({ customerId });
+  setCustomer(customerId, name) {
+    set({ customerId, customerName: name ?? null });
     void saveCart(get());
   },
   replaceCart(items, customerId) {
-    set({ items, customerId: customerId ?? null });
+    set({ items, customerId: customerId ?? null, customerName: null });
     void saveCart(get());
   },
   clear() {
-    set({ items: [], customerId: null });
+    set({ items: [], customerId: null, customerName: null });
     void appStorage.removeItem(CART_KEY);
   },
 }));

@@ -11,7 +11,7 @@ export default function Root({ children }: PropsWithChildren) {
           name="viewport"
           content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover"
         />
-        <meta name="theme-color" content="#1A593B" />
+        <meta name="theme-color" content="#1E5B3F" />
         <meta
           name="description"
           content="Ximo POS — cross-platform point of sale with offline support."

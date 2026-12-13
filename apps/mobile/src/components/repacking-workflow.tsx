@@ -2,7 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { convertRecipeQuantity } from '@ximo/shared';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
@@ -251,7 +252,7 @@ export function RepackingWorkflow({ isRetailProfile = true }: RepackingWorkflowP
             <View className="gap-2">
               {productsList.length === 0 ? (
                 <View className="items-center justify-center py-6">
-                  <Feather name="package" size={28} color="#94A3B8" />
+                  <Feather name="package" size={28} color="#7A857D" />
                   <Text className="mt-2 text-center text-xs font-medium text-slate-500">
                     No repacking recipe products found in this branch.
                   </Text>
@@ -327,8 +328,8 @@ export function RepackingWorkflow({ isRetailProfile = true }: RepackingWorkflowP
                   onChangeText={setOutputQuantity}
                   keyboardType="numeric"
                   placeholder="10"
-                  placeholderTextColor="#94A3B8"
-                  selectionColor="#1A593B"
+                  placeholderTextColor="#7A857D"
+                  selectionColor="#1E5B3F"
                   accessibilityLabel="Packs To Produce"
                   className="h-12 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3 text-center text-base font-bold text-slate-900 focus:border-brand-600"
                 />

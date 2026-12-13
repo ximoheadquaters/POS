@@ -1,5 +1,6 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';

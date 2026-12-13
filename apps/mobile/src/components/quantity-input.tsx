@@ -8,6 +8,8 @@ interface QuantityInputProps {
   quantity: number;
   onChange(quantity: number): void;
   compact?: boolean;
+  /** Looks like text between the minus and plus buttons, but can still be typed in. */
+  plain?: boolean;
 }
 
 export function QuantityInput({
@@ -15,6 +17,7 @@ export function QuantityInput({
   quantity,
   onChange,
   compact = false,
+  plain = false,
 }: QuantityInputProps) {
   const [draft, setDraft] = useState(String(quantity));
 
@@ -53,8 +56,10 @@ export function QuantityInput({
       keyboardType="decimal-pad"
       returnKeyType="done"
       style={{ textAlignVertical: 'center', paddingVertical: 0 }}
-      className={`rounded-lg border border-slate-300 bg-white text-center font-bold text-slate-900 ${
-        compact ? 'h-10 w-20 text-lg' : 'h-12 w-24 text-lg'
+      className={`rounded-lg text-center font-bold text-slate-900 ${
+        plain
+          ? `h-9 text-base ${draft.length > 3 ? 'w-14' : 'w-9'}`
+          : `border border-slate-300 bg-white text-lg ${compact ? 'h-10 w-20' : 'h-12 w-24'}`
       }`}
     />
   );

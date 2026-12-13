@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { appAlert, confirmAppAction } from '@/providers/ios-alert';
-import { Image, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
@@ -75,7 +76,7 @@ function Metric({
     <View className="min-w-40 flex-1 rounded-2xl border border-slate-200 bg-white p-4">
       <View className="flex-row items-center gap-2">
         <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-          <Feather name={icon} size={17} color="#1A593B" />
+          <Feather name={icon} size={17} color="#1E5B3F" />
         </View>
         <Text className="flex-1 text-xs font-medium uppercase tracking-wider text-slate-500">
           {label}
@@ -284,7 +285,7 @@ function OrganizationContent() {
           <View className="w-full max-w-5xl gap-5">
             <View className="flex-row items-start rounded-2xl border border-brand-100 bg-brand-50 p-4">
               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                <Feather name="shield" size={18} color="#1A593B" />
+                <Feather name="shield" size={18} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="font-semibold text-brand-950">
@@ -327,7 +328,7 @@ function OrganizationContent() {
             <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
               <View className="flex-row items-start border-b border-slate-100 p-5">
                 <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                  <Feather name="briefcase" size={18} color="#1A593B" />
+                  <Feather name="briefcase" size={18} color="#1E5B3F" />
                 </View>
                 <View className="flex-1">
                   <Text className="font-semibold text-slate-950">Organization Identity</Text>
@@ -430,7 +431,7 @@ function OrganizationContent() {
                                     {profile.label}
                                   </Text>
                                   {selected && (
-                                    <Feather name="check-circle" size={18} color="#1A593B" />
+                                    <Feather name="check-circle" size={18} color="#1E5B3F" />
                                   )}
                                 </View>
                                 <Text className="mt-1 text-xs text-slate-500">{profile.desc}</Text>
@@ -464,7 +465,7 @@ function OrganizationContent() {
                           className="h-full w-full"
                         />
                       ) : (
-                        <Feather name="image" size={26} color="#94A3B8" />
+                        <Feather name="image" size={26} color="#7A857D" />
                       )}
                     </Pressable>
                     <View className="ml-4 flex-1">
@@ -599,7 +600,7 @@ function OrganizationContent() {
                     className={`flex-row items-center p-4 ${index ? 'border-t border-slate-100' : ''}`}
                   >
                     <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                      <Feather name="map-pin" size={16} color="#64748B" />
+                      <Feather name="map-pin" size={16} color="#56625A" />
                     </View>
                     <View className="flex-1">
                       <Text className="font-medium text-slate-900">{branch.name}</Text>
@@ -632,7 +633,7 @@ function OrganizationContent() {
                   onPress={() => navigateOnce('/users')}
                   className="min-h-14 flex-1 flex-row items-center justify-center rounded-xl border border-slate-200 bg-white px-4"
                 >
-                  <Feather name="users" size={16} color="#1A593B" />
+                  <Feather name="users" size={16} color="#1E5B3F" />
                   <Text className="ml-2 font-medium text-brand-700">Manage Users And Roles</Text>
                 </Pressable>
               ) : null}
@@ -641,7 +642,7 @@ function OrganizationContent() {
                   onPress={() => navigateOnce('/settings')}
                   className="min-h-14 flex-1 flex-row items-center justify-center rounded-xl border border-slate-200 bg-white px-4"
                 >
-                  <Feather name="settings" size={16} color="#1A593B" />
+                  <Feather name="settings" size={16} color="#1E5B3F" />
                   <Text className="ml-2 font-medium text-brand-700">Business Settings</Text>
                 </Pressable>
               ) : null}

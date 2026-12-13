@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import Feather from '@expo/vector-icons/Feather';
@@ -126,6 +127,8 @@ export default function LoginScreen() {
                     autoComplete="email"
                     autoCorrect={false}
                     keyboardType="email-address"
+                    returnKeyType="next"
+                    onSubmitEditing={handleSubmit(submit)}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -144,6 +147,8 @@ export default function LoginScreen() {
                     className="min-h-12"
                     autoComplete="current-password"
                     secureTextEntry={!passwordVisible}
+                    returnKeyType="go"
+                    onSubmitEditing={handleSubmit(submit)}
                     value={value}
                     onChangeText={onChange}
                     onBlur={onBlur}
@@ -157,7 +162,7 @@ export default function LoginScreen() {
                         onPress={() => setPasswordVisible((visible) => !visible)}
                         className="h-9 w-9 items-center justify-center rounded-lg active:bg-slate-100"
                       >
-                        <Feather name={passwordVisible ? 'eye-off' : 'eye'} size={18} color="#64748B" />
+                        <Feather name={passwordVisible ? 'eye-off' : 'eye'} size={18} color="#56625A" />
                       </Pressable>
                     }
                   />

@@ -2,21 +2,35 @@ import { useState, type PropsWithChildren, type ReactNode } from 'react';
 import { type Href } from 'expo-router';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
+  Switch,
   Text,
   TextInput,
   View,
   useWindowDimensions,
   type PressableProps,
+  type SwitchProps,
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
-import { useAppSidebar } from './app-sidebar';
 import { goBackOnce, navigateOnce } from '@/lib/navigation';
 
 export function Screen({ children }: PropsWithChildren) {
-  return <SafeAreaView className="flex-1 bg-[#F8F9FA]">{children}</SafeAreaView>;
+  return (
+    <SafeAreaView className="flex-1 bg-slate-50">
+      <KeyboardAvoidingView
+        className="flex-1"
+        // Android uses the activity-level `adjustResize` setting. iOS needs
+        // an explicit padding adjustment in addition to the shared scroll view.
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        {children}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
 
 export function Header({
@@ -26,6 +40,7 @@ export function Header({
   showBack = false,
   backLabel = 'Back',
   fallbackHref = '/(tabs)',
+  onBack,
 }: {
   title: string;
   subtitle?: string;
@@ -33,46 +48,36 @@ export function Header({
   showBack?: boolean;
   backLabel?: string;
   fallbackHref?: Href;
+  /** Replaces navigation when the back button closes a step inside the screen. */
+  onBack?(): void;
 }) {
-  const sidebar = useAppSidebar();
   const { width } = useWindowDimensions();
   const phone = width < 640;
-  const goBack = () => goBackOnce(fallbackHref);
+  const goBack = () => (onBack ? onBack() : goBackOnce(fallbackHref));
   return (
     <View
-      className={`flex-row flex-wrap items-center gap-y-2 border-b border-slate-200 bg-white ${
-        phone ? 'px-3 py-2.5' : 'px-4 py-3'
+      className={`flex-row flex-wrap items-center gap-y-2 bg-slate-50 ${
+        phone ? 'px-4 pb-2 pt-3' : 'px-5 pb-3 pt-4'
       }`}
     >
-      {sidebar?.compact ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open Navigation Menu"
-          hitSlop={8}
-          onPress={sidebar.openMenu}
-          className="mr-2 h-10 w-10 items-center justify-center rounded-xl bg-slate-100 active:bg-slate-200"
-        >
-          <Feather name="menu" size={19} color="#1A593B" />
-        </Pressable>
-      ) : null}
       {showBack ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Go back to ${backLabel}`}
           hitSlop={8}
           onPress={goBack}
-          className="mr-2 min-h-10 flex-row items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 px-3 active:bg-slate-100"
+          className="-ml-2 mr-1 min-h-11 min-w-11 flex-row items-center justify-center rounded-xl px-2 active:bg-slate-200"
         >
-          <Feather name="chevron-left" size={18} color="#1A593B" />
-          {!phone ? <Text className="ml-1 text-xs font-bold text-brand-800">{backLabel}</Text> : null}
+          <Feather name="chevron-left" size={24} color="#15211A" />
+          {!phone ? <Text className="text-sm font-semibold text-slate-900">{backLabel}</Text> : null}
         </Pressable>
       ) : null}
       <View className="min-w-[110px] flex-1">
-        <Text numberOfLines={1} className={`${phone ? 'text-lg' : 'text-xl'} font-bold tracking-tight text-slate-900`}>
+        <Text numberOfLines={1} className={`${phone ? 'text-[22px]' : 'text-2xl'} font-black tracking-tight text-slate-900`}>
           {title}
         </Text>
         {subtitle ? (
-          <Text numberOfLines={1} className="mt-0.5 text-xs font-medium text-slate-500">
+          <Text numberOfLines={1} className="mt-0.5 text-[13px] text-slate-500">
             {subtitle}
           </Text>
         ) : null}
@@ -92,21 +97,26 @@ export function Button({
     variant === 'primary'
       ? 'bg-brand-700 active:bg-brand-800'
       : variant === 'danger'
-        ? 'bg-red-600 active:bg-red-700'
-        : 'bg-slate-100 border border-slate-200/80 active:bg-slate-200';
-  const textStyle = variant === 'secondary' ? 'text-slate-800 font-bold' : 'text-white font-bold';
+        ? 'bg-white border border-red-200 active:bg-red-50'
+        : 'bg-white border border-slate-300 active:bg-slate-100';
+  const textStyle =
+    variant === 'secondary'
+      ? 'text-slate-900 font-bold'
+      : variant === 'danger'
+        ? 'text-red-700 font-bold'
+        : 'text-white font-bold';
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
-      className={`min-h-11 items-center justify-center rounded-xl px-4 ${bgStyle} ${
+      className={`min-h-12 items-center justify-center rounded-2xl px-5 ${bgStyle} ${
         disabled ? 'opacity-40' : ''
       }`}
       {...props}
     >
-      <Text className={`text-sm ${textStyle}`}>{title}</Text>
+      <Text className={`text-[15px] ${textStyle}`}>{title}</Text>
     </Pressable>
   );
 }
@@ -123,14 +133,14 @@ export function Field({
 
   return (
     <View className="mb-3">
-      {label ? <Text className="mb-1.5 text-sm font-medium text-slate-600">{label}</Text> : null}
+      {label ? <Text className="mb-1.5 text-[13px] font-bold text-slate-900">{label}</Text> : null}
       <View className="relative">
         <TextInput
-          className={`min-h-11 rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 focus:border-brand-600 focus:bg-white ${
+          className={`min-h-12 rounded-2xl border-[1.5px] border-slate-300 bg-white px-3.5 text-[15px] text-slate-900 focus:border-brand-700 focus:bg-white ${
             isParagraph ? 'pt-4 pb-3' : ''
           } ${rightAccessory ? 'pr-12' : ''} ${className ?? ''}`}
-          placeholderTextColor="#94A3B8"
-          selectionColor="#1A593B"
+          placeholderTextColor="#7A857D"
+          selectionColor="#1E5B3F"
           textAlignVertical={textAlignVertical ?? (isParagraph ? 'top' : undefined)}
           {...props}
         />
@@ -145,10 +155,24 @@ export function Field({
   );
 }
 
+/** On/off switch in the app's green on every platform. */
+export function Toggle(props: Omit<SwitchProps, 'trackColor' | 'thumbColor'>) {
+  // react-native-web ignores thumbColor while the switch is on.
+  const webProps = Platform.OS === 'web' ? { activeThumbColor: '#1E5B3F' } : {};
+  return (
+    <Switch
+      {...props}
+      {...webProps}
+      trackColor={{ false: '#D5DDD4', true: '#A7D2BC' }}
+      thumbColor={props.value ? '#1E5B3F' : '#FFFFFF'}
+    />
+  );
+}
+
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
     <View className="flex-1 items-center justify-center gap-3 p-8">
-      <ActivityIndicator color="#1A593B" size="small" />
+      <ActivityIndicator color="#1E5B3F" size="small" />
       <Text className="text-xs font-medium text-slate-500">{label}</Text>
     </View>
   );
@@ -158,7 +182,7 @@ export function EmptyState({ title, message }: { title: string; message: string 
   return (
     <View className="flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6">
       <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-        <Feather name="inbox" size={22} color="#64748B" />
+        <Feather name="inbox" size={22} color="#56625A" />
       </View>
       <Text className="text-base font-bold text-slate-900">{title}</Text>
       <Text className="mt-1 max-w-xs text-center text-xs text-slate-500 leading-relaxed">
@@ -193,7 +217,7 @@ export function OfflineState({
     <View className="flex-1 items-center justify-center p-6">
       <View className="w-full max-w-sm items-center rounded-2xl border border-slate-200 bg-white p-6">
         <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-          <Feather name="wifi-off" size={22} color="#64748B" />
+          <Feather name="wifi-off" size={22} color="#56625A" />
         </View>
         <Text className="text-center text-base font-semibold text-slate-900">{title}</Text>
         <Text className="mt-1 max-w-xs text-center text-sm leading-5 text-slate-500">{message}</Text>
@@ -237,7 +261,7 @@ export function ExpandableSection({
           <Text className="text-sm font-semibold text-slate-900">{title}</Text>
           {summary ? <Text className="mt-1 text-xs text-slate-600">{summary}</Text> : null}
         </View>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#637169" />
+        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#56625A" />
       </Pressable>
       <View
         style={{ display: expanded ? 'flex' : 'none' }}

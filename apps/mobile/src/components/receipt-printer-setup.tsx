@@ -36,7 +36,7 @@ function ToggleCard({
         value={value}
         onValueChange={onChange}
         trackColor={{ false: '#CBD5E1', true: '#A7D7C5' }}
-        thumbColor={value ? '#1A593B' : '#FFFFFF'}
+        thumbColor={value ? '#1E5B3F' : '#FFFFFF'}
       />
     </View>
   );
@@ -90,7 +90,7 @@ export function ReceiptPrinterSetup({
         </Text>
         <View className="flex-row items-center rounded-xl border border-brand-200 bg-brand-50/80 p-3.5">
           <View className="h-9 w-9 items-center justify-center rounded-lg bg-brand-100">
-            <Feather name={isAndroid ? 'bluetooth' : 'monitor'} size={16} color="#1A593B" />
+            <Feather name={isAndroid ? 'bluetooth' : 'monitor'} size={16} color="#1E5B3F" />
           </View>
           <View className="ml-3 flex-1">
             <Text className="text-xs font-bold text-brand-950">{isAndroid ? 'Bluetooth Thermal Printer' : 'System Print Dialog'}</Text>
@@ -101,7 +101,7 @@ export function ReceiptPrinterSetup({
             </Text>
           </View>
           <View className="flex-row items-center gap-1 rounded-full bg-brand-100 px-2 py-0.5">
-            <Feather name="check" size={12} color="#1A593B" />
+            <Feather name="check" size={12} color="#1E5B3F" />
             <Text className="text-[10px] font-bold text-brand-900">Active</Text>
           </View>
         </View>
@@ -166,7 +166,7 @@ export function ReceiptPrinterSetup({
                   >
                     {option.label}
                   </Text>
-                  {selected ? <Feather name="check-circle" size={14} color="#1A593B" /> : null}
+                  {selected ? <Feather name="check-circle" size={14} color="#1E5B3F" /> : null}
                 </View>
                 <Text className="mt-1 text-[11px] text-slate-500">{option.detail}</Text>
               </Pressable>
@@ -226,7 +226,7 @@ export function ReceiptPrinterSetup({
             testing ? 'opacity-50' : ''
           }`}
         >
-          <Feather name="printer" size={15} color="#1A593B" />
+          <Feather name="printer" size={15} color="#1E5B3F" />
           <Text className="ml-2 text-xs font-bold text-brand-800">
             {testing ? 'Printing…' : 'Print Test Receipt'}
           </Text>

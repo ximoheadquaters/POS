@@ -2,7 +2,8 @@ import Feather from '@expo/vector-icons/Feather';
 import { appAlert } from '@/providers/ios-alert';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
@@ -199,7 +200,7 @@ function CatalogueContent() {
                       active ? 'bg-brand-700' : 'active:bg-slate-100'
                     }`}
                   >
-                    <Feather name={item.icon} size={15} color={active ? '#FFFFFF' : '#64748B'} />
+                    <Feather name={item.icon} size={15} color={active ? '#FFFFFF' : '#56625A'} />
                     <Text
                       numberOfLines={1}
                       className={`ml-2 text-xs font-semibold sm:text-sm ${
@@ -218,7 +219,7 @@ function CatalogueContent() {
             <View className="gap-4 md:flex-row md:items-center">
               <View className="flex-row items-center md:flex-1">
                 <View className="h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                  <Feather name={selected.icon} size={21} color="#1A593B" />
+                  <Feather name={selected.icon} size={21} color="#1E5B3F" />
                 </View>
                 <View className="ml-3 flex-1">
                   <Text className="text-lg font-semibold text-slate-900">{selected.label}</Text>
@@ -289,7 +290,7 @@ function CatalogueContent() {
                       <Feather
                         name={selected.icon}
                         size={18}
-                        color={item.isActive ? '#1A593B' : '#94A3B8'}
+                        color={item.isActive ? '#1E5B3F' : '#7A857D'}
                       />
                     </View>
                     <View className="ml-3 flex-1 pr-2">
@@ -325,7 +326,7 @@ function CatalogueContent() {
                           disabled={toggle.isPending}
                           onValueChange={() => toggle.mutate(item)}
                           trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                          thumbColor={item.isActive ? '#1A593B' : '#FFFFFF'}
+                          thumbColor={item.isActive ? '#1E5B3F' : '#FFFFFF'}
                         />
                         <Text className="ml-2 text-xs font-medium text-slate-500">
                           {item.isActive ? 'Enabled for products' : 'Hidden from selection'}
@@ -337,7 +338,7 @@ function CatalogueContent() {
                         onPress={() => openEdit(item)}
                         className="min-h-10 flex-row items-center rounded-xl bg-slate-100 px-3 active:bg-slate-200"
                       >
-                        <Feather name="edit-2" size={14} color="#334155" />
+                        <Feather name="edit-2" size={14} color="#3F4A43" />
                         <Text className="ml-2 text-xs font-semibold text-slate-700">Edit</Text>
                       </Pressable>
                     </View>
@@ -348,7 +349,7 @@ function CatalogueContent() {
           ) : (
             <View className="min-h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white p-8">
               <View className="h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-                <Feather name={search ? 'search' : selected.icon} size={24} color="#94A3B8" />
+                <Feather name={search ? 'search' : selected.icon} size={24} color="#7A857D" />
               </View>
               <Text className="mt-4 text-base font-semibold text-slate-900">
                 {search ? `No ${selected.label.toLowerCase()} found` : `No ${selected.label.toLowerCase()} yet`}
@@ -384,7 +385,7 @@ function CatalogueContent() {
           <View style={{ maxHeight: Math.min(windowHeight * 0.86, 680) }} className="w-full max-w-lg overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl">
             <View className="flex-row items-center border-b border-slate-100 p-5">
               <View className="h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name={selected.icon} size={19} color="#1A593B" />
+                <Feather name={selected.icon} size={19} color="#1E5B3F" />
               </View>
               <View className="ml-3 flex-1">
                 <Text className="text-lg font-semibold text-slate-900">
@@ -400,7 +401,7 @@ function CatalogueContent() {
                 onPress={closeForm}
                 className="h-10 w-10 items-center justify-center rounded-xl bg-slate-100 active:bg-slate-200"
               >
-                <Feather name="x" size={18} color="#475569" />
+                <Feather name="x" size={18} color="#3F4A43" />
               </Pressable>
             </View>
 

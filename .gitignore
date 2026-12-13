@@ -4,6 +4,7 @@ dist-web/
 .expo/
 .env
 .env.local
+.env.payments-deploy.local
 coverage/
 *.log
 .DS_Store

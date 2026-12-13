@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Platform, ScrollView, Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
@@ -111,7 +112,7 @@ function SaleDetailsContent() {
           currentUser?.modules.includes('returns') &&
           ['completed', 'partially_refunded'].includes(sale.status) ? (
             <Button
-              title="Return Items"
+              title="Return items"
               variant="danger"
               onPress={() => {
                 if (Platform.OS === 'web' || typeof window !== 'undefined') {

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { FlatList, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -223,7 +224,7 @@ function StockTransfersContent() {
           value={search}
           onChangeText={setSearch}
           placeholder="Search transfer # or branch name"
-          placeholderTextColor="#81776E"
+          placeholderTextColor="#56625A"
           className="min-h-12 rounded-xl bg-slate-100 px-4 text-sm"
         />
 
@@ -294,7 +295,7 @@ function StockTransfersContent() {
 
               <View className="mt-2 flex-row items-center gap-2">
                 <Text className="text-sm font-semibold text-slate-800">{item.fromBranchName}</Text>
-                <Feather name="arrow-right" size={14} color="#64748B" />
+                <Feather name="arrow-right" size={14} color="#56625A" />
                 <Text className="text-sm font-semibold text-brand-700">{item.toBranchName}</Text>
               </View>
 
@@ -367,7 +368,7 @@ function StockTransfersContent() {
             <View className="flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-lg font-bold text-slate-900">New Stock Transfer</Text>
               <Pressable onPress={() => setModalVisible(false)} className="p-2">
-                <Feather name="x" size={20} color="#64748B" />
+                <Feather name="x" size={20} color="#56625A" />
               </Pressable>
             </View>
 

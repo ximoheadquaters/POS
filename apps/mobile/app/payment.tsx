@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { router } from 'expo-router';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
 import { minorToMoney, moneyToMinor } from '@ximo/shared';
 import { api } from '@/lib/api';
 import { enqueueOfflineSale, getOfflineSales } from '@/lib/offline-sales';
-import { confirmAction } from '@/lib/confirm';
 import { formatMoney } from '@/lib/format';
+import { navigateOnce } from '@/lib/navigation';
+import { billSuggestions, cartVat, paymentLabel, shortPrice } from '@/lib/sell-display';
+import { CustomerPicker } from '@/components/customer-picker';
 import { Button, Field, Header, Screen } from '@/components/ui';
 import { getHardwareDriver } from '@/hardware/registry';
 import { ApiError } from '@/lib/api';
@@ -18,8 +21,14 @@ import { useBranchStore } from '@/store/branch';
 import { useShiftStore } from '@/store/shift';
 import { useConnectivityStore } from '@/store/connectivity';
 
-import { evaluateCartPromotions, getQualifyingPromotions, type PromotionRule } from '@/lib/promo-evaluator';
+import {
+  evaluateCartPromotions,
+  getQualifyingPromotions,
+  type PromotionRule,
+} from '@/lib/promo-evaluator';
 import { expandCartItemsForApi } from '@/lib/combo-cart';
+
+type PaymentMethod = 'cash' | 'card' | 'ewallet';
 
 interface Receipt {
   id: string;
@@ -34,13 +43,6 @@ interface RegisterStatus {
   name: string;
   activeShiftId?: string;
   activeCashierId?: string;
-}
-
-interface Customer {
-  id: string;
-  name: string;
-  phone?: string | null;
-  email?: string | null;
 }
 
 function safeMoney(value: string): string | null {
@@ -58,7 +60,7 @@ export default function PaymentScreen() {
   const { currentUser } = useSession();
   const items = useCartStore((state) => state.items);
   const customerId = useCartStore((state) => state.customerId);
-  const setCustomer = useCartStore((state) => state.setCustomer);
+  const customerName = useCartStore((state) => state.customerName);
   const clear = useCartStore((state) => state.clear);
   const branch = useBranchStore((state) => state.activeBranch);
   const shift = useShiftStore((state) => state.activeShift);
@@ -71,20 +73,38 @@ export default function PaymentScreen() {
   const { showAlert } = useIosAlert();
   const [discount, setDiscount] = useState('0.00');
   const [cashReceived, setCashReceived] = useState('');
-  const [discountMode, setDiscountMode] = useState<'fixed' | 'percent'>('fixed');
   const [percentValue, setPercentValue] = useState('');
   const [selectedPromoId, setSelectedPromoId] = useState<string | null>(null);
   const [manualClear, setManualClear] = useState(false);
   const [customerPickerVisible, setCustomerPickerVisible] = useState(false);
-  const [customerSearch, setCustomerSearch] = useState('');
-  const trimmedCustomerSearch = customerSearch.trim();
+  // Opened from "Add discount" on the Sell screen.
+  const { discount: openDiscount } = useLocalSearchParams<{ discount?: string }>();
+  const [discountVisible, setDiscountVisible] = useState(openDiscount === '1');
+  const [method, setMethod] = useState<PaymentMethod>('cash');
+  const [reference, setReference] = useState('');
+  const [tender, setTender] = useState<'exact' | 'bill' | 'other'>('exact');
+  const settingsQuery = useQuery({
+    queryKey: ['settings'],
+    queryFn: () => api<{ paymentMethods?: PaymentMethod[] }>('/settings'),
+    staleTime: 300_000,
+  });
+  const methods = useMemo(() => {
+    const enabled = settingsQuery.data?.paymentMethods ?? [];
+    const ordered = (['cash', 'ewallet', 'card'] as const).filter((name) => enabled.includes(name));
+    return ordered.length ? ordered : (['cash'] as const);
+  }, [settingsQuery.data?.paymentMethods]);
+  useEffect(() => {
+    if (!methods.some((name) => name === method)) setMethod(methods[0]);
+  }, [methods, method]);
 
   const promotionsQuery = useQuery({
     queryKey: ['pos-checkout-promotions', branch?.id],
     queryFn: async () => {
       if (!branch?.id) return [];
       const res = await api<any[]>(`/promotions?branchId=${branch.id}&pageSize=50`);
-      const list = Array.isArray(res) ? res : (res as any)?.pages?.flat() ?? (res as any)?.data ?? [];
+      const list = Array.isArray(res)
+        ? res
+        : ((res as any)?.pages?.flat() ?? (res as any)?.data ?? []);
       return list.filter(
         (p: any) =>
           p.isActive &&
@@ -97,21 +117,6 @@ export default function PaymentScreen() {
     },
     enabled: Boolean(branch?.id),
   });
-  const customersQuery = useQuery({
-    queryKey: ['payment-customers', branch?.id, trimmedCustomerSearch],
-    queryFn: async () => {
-      if (!branch?.id) return [];
-      return api<Customer[]>(
-        `/customers?branchId=${branch.id}&page=1&pageSize=20&search=${encodeURIComponent(trimmedCustomerSearch)}`,
-      );
-    },
-    enabled: Boolean(branch?.id) && customerPickerVisible,
-  });
-  const selectedCustomer = useMemo(
-    () => customersQuery.data?.find((customer) => customer.id === customerId) ?? null,
-    [customerId, customersQuery.data],
-  );
-
   const subtotal = useMemo(() => cartSubtotal(items), [items]);
 
   const qualifyingPromos = useMemo(() => {
@@ -167,7 +172,9 @@ export default function PaymentScreen() {
 
   const total = useMemo(() => cartTotal(items, discount || '0.00'), [discount, items]);
 
+  // A new total makes the earlier cash amount wrong, so start again from the exact amount.
   useEffect(() => {
+    setTender('exact');
     setCashReceived(total);
   }, [total]);
 
@@ -182,16 +189,22 @@ export default function PaymentScreen() {
   }, [tendered, total]);
   const canComplete = useMemo(() => {
     try {
-      return Boolean(items.length) && moneyToMinor(tendered) >= moneyToMinor(total);
+      return (
+        Boolean(items.length) &&
+        (method !== 'cash' || moneyToMinor(tendered) >= moneyToMinor(total))
+      );
     } catch {
       return false;
     }
-  }, [items.length, tendered, total]);
+  }, [items.length, method, tendered, total]);
 
   const checkout = useMutation({
     mutationFn: async () => {
       if (!branch || !currentUser) throw new Error('An active branch and account are required');
-      const payments = [{ method: 'cash' as const, amount: total, tendered }];
+      const payments =
+        method === 'cash'
+          ? [{ method, amount: total, tendered }]
+          : [{ method, amount: total, reference: reference.trim() || undefined }];
       const idempotencyKey = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const checkoutItems = expandCartItemsForApi(items);
       const checkoutDiscount =
@@ -224,7 +237,7 @@ export default function PaymentScreen() {
           id: offlineId,
           receiptNumber: `OFFLINE-${Date.now().toString().slice(-6)}`,
           total,
-          changeDue,
+          changeDue: method === 'cash' ? changeDue : '0.00',
           offline: true,
         };
       }
@@ -276,7 +289,7 @@ export default function PaymentScreen() {
         queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
         queryClient.invalidateQueries({ queryKey: ['reports'] }),
       ]);
-      if (currentUser?.modules.includes('cash_drawer')) {
+      if (method === 'cash' && currentUser?.modules.includes('cash_drawer')) {
         const drawer = getHardwareDriver('cash_drawer');
         void drawer
           .status()
@@ -300,6 +313,7 @@ export default function PaymentScreen() {
           total: receipt.total,
           change: receipt.changeDue,
           offline: receipt.offline ? '1' : '0',
+          method,
         },
       });
     },
@@ -331,176 +345,353 @@ export default function PaymentScreen() {
       });
       return;
     }
-    const confirmed = await confirmAction(
-      'Complete sale?',
-      'Inventory and register totals will be updated.',
-      'Complete',
-    );
-    if (confirmed) checkout.mutate();
+    // The Pay button itself is the confirmation: an extra dialog on every sale slows the line.
+    if (!checkout.isPending) checkout.mutate();
   };
+
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const vat = cartVat(items);
+  const hasDiscount = Number(discount) > 0;
+  const customerLabel = customerId ? (customerName ?? 'Customer linked') : 'Walk-in';
+  const undoAvailable =
+    isOnline &&
+    Boolean(currentUser?.modules.includes('returns')) &&
+    Boolean(currentUser?.permissions.includes('returns:create'));
+  const payLabel = checkout.isPending
+    ? 'Saving sale…'
+    : method === 'cash'
+      ? `Complete sale · ${formatMoney(total)}`
+      : `Paid via ${paymentLabel(method)} · ${formatMoney(total)}`;
+  const changeTitle = canComplete
+    ? 'Change'
+    : tender === 'other' && !cashReceived.trim()
+      ? 'Enter amount'
+      : 'Not enough';
+  const tenderOptions: Array<{ key: string; label: string; selected: boolean; pick(): void }> = [
+    {
+      key: 'exact',
+      label: 'Exact',
+      selected: tender === 'exact',
+      pick: () => {
+        setTender('exact');
+        setCashReceived(total);
+      },
+    },
+    ...billSuggestions(total).map((amount) => ({
+      key: String(amount),
+      label: shortPrice(amount),
+      selected: tender === 'bill' && Number(cashReceived) === amount,
+      pick: () => {
+        setTender('bill');
+        setCashReceived(`${amount}.00`);
+      },
+    })),
+    {
+      key: 'other',
+      label: 'Other',
+      selected: tender === 'other',
+      pick: () => {
+        setTender('other');
+        setCashReceived('');
+      },
+    },
+  ];
 
   return (
     <Screen>
-      <Header
-        title="Payment"
-        subtitle="Cash checkout"
-        showBack
-        backLabel="Cart"
-        fallbackHref="/cart"
-      />
+      <Header title="Payment" showBack backLabel="Sell" fallbackHref="/(tabs)/pos" />
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        contentContainerClassName="grow px-4 py-4 pb-10"
+        contentContainerClassName="grow px-[18px] pb-6 pt-1"
       >
-        <View className="mx-auto w-full max-w-md gap-4">
-          <View className="rounded-2xl bg-brand-700 px-5 py-5">
-            <Text className="text-sm font-medium text-brand-100">Amount Due</Text>
-            <Text className="mt-1 text-4xl font-black text-white">{formatMoney(total)}</Text>
-            {discount !== '0.00' && discount.trim() ? (
-              <Text className="mt-2 text-xs text-brand-100">
-                Subtotal {formatMoney(subtotal)} · Discount {formatMoney(discount)}
-              </Text>
-            ) : (
-              <Text className="mt-2 text-xs text-brand-100">
-                {items.length} Item{items.length === 1 ? '' : 's'} · Cash Only
-              </Text>
-            )}
-          </View>
-
-          <View className="rounded-2xl border border-slate-200 bg-white p-4">
-            <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-              Customer
+        <View className="mx-auto w-full max-w-md gap-3.5">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Amount due ${formatMoney(total)}. View the items`}
+            onPress={() => navigateOnce('/cart')}
+            className="items-center rounded-[18px] border border-slate-200 bg-white p-[18px] active:bg-slate-50"
+          >
+            <Text className="text-[13px] font-semibold text-slate-500">
+              Amount due · {itemCount} {itemCount === 1 ? 'item' : 'items'}
             </Text>
-            <View className="flex-row items-center gap-2">
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setCustomerPickerVisible(true)}
-                className="min-h-12 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 active:bg-slate-100"
-              >
-                <Feather name="user" size={16} color="#1A593B" />
-                <View className="ml-2 min-w-0 flex-1">
-                  <Text className="text-sm font-semibold text-slate-900" numberOfLines={1}>
-                    {selectedCustomer?.name ?? (customerId ? 'Selected Customer' : 'Walk-In Customer')}
-                  </Text>
-                  <Text className="mt-0.5 text-xs text-slate-500" numberOfLines={1}>
-                    {selectedCustomer?.phone || selectedCustomer?.email || 'Tap to link a customer'}
-                  </Text>
-                </View>
-                <Feather name="chevron-down" size={16} color="#64748B" />
-              </Pressable>
-              {customerId ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear Customer"
-                  onPress={() => setCustomer(null)}
-                  className="h-12 w-12 items-center justify-center rounded-xl border border-slate-200 bg-white active:bg-slate-50"
-                >
-                  <Feather name="x" size={16} color="#64748B" />
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-
-          <View className="rounded-2xl border border-slate-200 bg-white p-4 gap-3">
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-1.5">
-                <Feather name="tag" size={16} color="#1A593B" />
-                <Text className="text-sm font-bold text-slate-900">Promotions & Discounts</Text>
-              </View>
-              {discount !== '0.00' && discount.trim() ? (
-                <Pressable
-                  onPress={clearDiscount}
-                  className="flex-row items-center gap-1 rounded-lg bg-red-50 px-2.5 py-1 active:bg-red-100"
-                >
-                  <Feather name="x" size={12} color="#DC2626" />
-                  <Text className="text-xs font-semibold text-red-700">Clear Discount</Text>
-                </Pressable>
-              ) : null}
-            </View>
-
-            {(() => {
-              if (!qualifyingPromos.length) return null;
-              // Build a lookup from the raw promo data for labels
-              const promoMap = new Map<string, any>();
-              for (const p of promotionsQuery.data ?? []) promoMap.set(p.id, p);
-              return (
-                <View className="gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase text-slate-500">
-                    Qualifying Promotions
-                  </Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
-                    {qualifyingPromos.map((qp) => {
-                      const raw = promoMap.get(qp.id);
-                      const isSelected = selectedPromoId === qp.id;
-                      const discountLabel = raw?.discountPercentage
-                        ? `${raw.discountPercentage}% OFF`
-                        : raw?.discountAmount
-                          ? `\u20b1${raw.discountAmount} OFF`
-                          : qp.name;
-                      const volumeLabel = raw?.type === 'tiered_quantity' && raw?.minOrderQuantity
-                        ? `Min ${raw.minOrderQuantity}+ \u00b7 `
-                        : '';
-                      return (
-                        <Pressable
-                          key={qp.id}
-                          onPress={() => {
-                            if (raw?.discountPercentage) {
-                              applyPercentDiscount(Number(raw.discountPercentage), qp.id);
-                            } else if (raw?.discountAmount) {
-                              applyFixedDiscount(raw.discountAmount, qp.id);
-                            }
-                          }}
-                          className={`flex-row items-center gap-1.5 rounded-xl border px-3 py-2 ${
-                            isSelected
-                              ? 'border-brand-600 bg-brand-50'
-                              : 'border-slate-200 bg-slate-50 active:bg-slate-100'
-                          }`}
-                        >
-                          <Feather
-                            name={raw?.type === 'tiered_quantity' ? 'trending-up' : 'gift'}
-                            size={13}
-                            color={isSelected ? '#1A593B' : '#64748B'}
-                          />
-                          <Text
-                            className={`text-xs font-bold ${
-                              isSelected ? 'text-brand-900' : 'text-slate-700'
-                            }`}
-                          >
-                            {qp.name} ({volumeLabel}{discountLabel})
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              );
-            })()}
-
-            <View className="gap-1.5">
-              <Text className="text-[11px] font-semibold uppercase text-slate-500">
-                Quick Discount Presets
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              className="mt-0.5 text-[44px] font-extrabold leading-[52px] tracking-tighter text-slate-900"
+            >
+              {formatMoney(total)}
+            </Text>
+            {vat ? (
+              <Text className="mt-0.5 text-xs text-slate-500">
+                {vat.included
+                  ? `${vat.label.replace('incl. ', '')} included`
+                  : `${vat.label} added`}{' '}
+                · {formatMoney(vat.amount)}
               </Text>
-              <View className="flex-row flex-wrap gap-2">
-                {[
-                  { label: '5% OFF', percent: 5 },
-                  { label: '10% OFF', percent: 10 },
-                  { label: '15% OFF', percent: 15 },
-                  { label: '20% Senior / PWD', percent: 20 },
-                ].map((preset) => {
-                  const isSelected = percentValue === String(preset.percent);
-                  return (
+            ) : null}
+          </Pressable>
+
+          {methods.length > 1 ? (
+            <View
+              accessibilityRole="radiogroup"
+              accessibilityLabel="Payment method"
+              className="flex-row gap-2 rounded-[14px] bg-[#E6EBE5] p-1"
+            >
+              {methods.map((name) => {
+                const selected = name === method;
+                return (
+                  <Pressable
+                    key={name}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: selected }}
+                    onPress={() => setMethod(name)}
+                    className={`h-11 flex-1 items-center justify-center rounded-[11px] ${
+                      selected ? 'bg-white shadow-sm' : ''
+                    }`}
+                  >
+                    <Text
+                      className={`text-[15px] ${
+                        selected ? 'font-bold text-slate-900' : 'font-semibold text-slate-600'
+                      }`}
+                    >
+                      {paymentLabel(name)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {method === 'cash' ? (
+            <View className="gap-2.5">
+              <Text className="text-[13px] font-bold text-slate-500">Cash received</Text>
+              {[0, 3].map((start) => (
+                <View key={start} className="flex-row gap-2">
+                  {tenderOptions.slice(start, start + 3).map((option) => (
                     <Pressable
-                      key={preset.label}
-                      onPress={() => applyPercentDiscount(preset.percent)}
-                      className={`rounded-xl border px-3 py-1.5 ${
-                        isSelected
-                          ? 'border-brand-600 bg-brand-50'
-                          : 'border-slate-200 bg-slate-50 active:bg-slate-100'
+                      key={option.key}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Cash received: ${option.label}`}
+                      accessibilityState={{ selected: option.selected }}
+                      onPress={option.pick}
+                      className={`h-[52px] flex-1 items-center justify-center rounded-xl ${
+                        option.selected
+                          ? 'border-2 border-brand-700 bg-brand-50'
+                          : 'border border-slate-300 bg-white active:bg-slate-100'
                       }`}
                     >
                       <Text
-                        className={`text-xs font-semibold ${
-                          isSelected ? 'text-brand-900' : 'text-slate-700'
+                        className={`text-[17px] ${
+                          option.selected
+                            ? 'font-extrabold text-brand-700'
+                            : 'font-bold text-slate-900'
+                        }`}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+              {tender === 'other' ? (
+                <TextInput
+                  autoFocus
+                  value={cashReceived}
+                  onChangeText={setCashReceived}
+                  accessibilityLabel="Cash received amount"
+                  keyboardType="decimal-pad"
+                  placeholder="0.00"
+                  placeholderTextColor="#7A857D"
+                  selectionColor="#1E5B3F"
+                  className="h-14 rounded-xl border-[1.5px] border-slate-300 bg-white px-4 text-xl font-bold text-slate-900 focus:border-brand-700"
+                />
+              ) : null}
+              <View
+                accessibilityLiveRegion="polite"
+                className={`flex-row items-center justify-between rounded-2xl px-[18px] py-4 ${
+                  canComplete ? 'bg-brand-50' : 'bg-[#FDECEA]'
+                }`}
+              >
+                <Text
+                  className={`text-[15px] font-bold ${
+                    canComplete ? 'text-brand-700' : 'text-[#B42318]'
+                  }`}
+                >
+                  {changeTitle}
+                </Text>
+                <Text
+                  className={`text-[30px] font-extrabold tracking-tight ${
+                    canComplete ? 'text-brand-700' : 'text-[#B42318]'
+                  }`}
+                >
+                  {formatMoney(changeDue)}
+                </Text>
+              </View>
+            </View>
+          ) : (
+            <View className="rounded-2xl border border-slate-200 bg-white p-4">
+              <Text className="mb-2 text-[13px] font-bold text-slate-500">
+                Reference number (optional)
+              </Text>
+              <TextInput
+                value={reference}
+                onChangeText={setReference}
+                accessibilityLabel="Reference number"
+                maxLength={120}
+                placeholder="e.g. 1029 3847 5566"
+                placeholderTextColor="#7A857D"
+                selectionColor="#1E5B3F"
+                className="h-12 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-brand-700"
+              />
+              <Text className="mt-2 text-xs text-slate-500">
+                Check that the payment arrived before you finish the sale.
+              </Text>
+            </View>
+          )}
+
+          <View className="rounded-2xl border border-slate-200 bg-white">
+            {[
+              {
+                label: 'Discount',
+                value: hasDiscount ? `-${formatMoney(discount)}` : 'None',
+                open: () => setDiscountVisible(true),
+              },
+              {
+                label: 'Customer',
+                value: customerLabel,
+                open: () => setCustomerPickerVisible(true),
+              },
+            ].map((row, index) => (
+              <Pressable
+                key={row.label}
+                accessibilityRole="button"
+                accessibilityLabel={`${row.label}: ${row.value}. Change`}
+                onPress={row.open}
+                className={`h-[52px] flex-row items-center justify-between gap-3 px-4 active:bg-slate-50 ${
+                  index ? 'border-t border-slate-100' : ''
+                }`}
+              >
+                <Text className="text-[15px] font-semibold text-slate-900">{row.label}</Text>
+                <View className="min-w-0 shrink flex-row items-center gap-1">
+                  <Text numberOfLines={1} className="shrink text-[15px] text-slate-500">
+                    {row.value}
+                  </Text>
+                  <Feather name="chevron-right" size={16} color="#56625A" />
+                </View>
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      </ScrollView>
+
+      <View className="px-[18px] pb-5 pt-3">
+        <View className="mx-auto w-full max-w-md">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: checkout.isPending || !canComplete }}
+            disabled={checkout.isPending || !canComplete}
+            onPress={() => void completeSale()}
+            className={`h-16 items-center justify-center rounded-[18px] active:bg-brand-800 ${
+              canComplete ? 'bg-brand-700' : 'bg-[#9AA79F]'
+            }`}
+          >
+            <Text className="text-[19px] font-extrabold text-white">{payLabel}</Text>
+          </Pressable>
+          {undoAvailable ? (
+            <Text className="mt-2 text-center text-xs text-slate-500">
+              No extra confirm step. Undo is on the next screen.
+            </Text>
+          ) : null}
+        </View>
+      </View>
+
+      <CustomerPicker
+        visible={customerPickerVisible}
+        onClose={() => setCustomerPickerVisible(false)}
+      />
+
+      <Modal
+        visible={discountVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDiscountVisible(false)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/40 p-4">
+          <Pressable className="absolute inset-0" onPress={() => setDiscountVisible(false)} />
+          <View className="max-h-[86%] w-full max-w-md rounded-3xl bg-white p-5">
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="text-lg font-extrabold text-slate-900">Discount</Text>
+              {hasDiscount ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={clearDiscount}
+                  className="min-h-11 justify-center px-2"
+                >
+                  <Text className="text-sm font-semibold text-[#9A3412]">Remove</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {qualifyingPromos.length ? (
+                <View className="mb-4 gap-2">
+                  <Text className="text-[13px] font-bold text-slate-500">Promotions</Text>
+                  {qualifyingPromos.map((promo) => {
+                    const raw = (promotionsQuery.data ?? []).find(
+                      (row: any) => row.id === promo.id,
+                    );
+                    const selected = selectedPromoId === promo.id;
+                    return (
+                      <Pressable
+                        key={promo.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        onPress={() => {
+                          if (raw?.discountPercentage) {
+                            applyPercentDiscount(Number(raw.discountPercentage), promo.id);
+                          } else if (raw?.discountAmount) {
+                            applyFixedDiscount(raw.discountAmount, promo.id);
+                          }
+                        }}
+                        className={`min-h-12 flex-row items-center justify-between gap-3 rounded-xl border px-4 py-2 ${
+                          selected ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'
+                        }`}
+                      >
+                        <Text className="shrink text-[15px] font-semibold text-slate-900">
+                          {promo.name}
+                        </Text>
+                        <Text className="text-[15px] font-semibold text-brand-700">
+                          {raw?.discountPercentage
+                            ? `${raw.discountPercentage}%`
+                            : raw?.discountAmount
+                              ? formatMoney(raw.discountAmount)
+                              : ''}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+              <View className="mb-4 flex-row flex-wrap gap-2">
+                {[
+                  { label: '20% Senior / PWD', percent: 20 },
+                  { label: '5%', percent: 5 },
+                  { label: '10%', percent: 10 },
+                  { label: '15%', percent: 15 },
+                ].map((preset) => {
+                  const selected = !selectedPromoId && percentValue === String(preset.percent);
+                  return (
+                    <Pressable
+                      key={preset.label}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      onPress={() => applyPercentDiscount(preset.percent)}
+                      className={`min-h-12 grow items-center justify-center rounded-xl border px-4 ${
+                        selected ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'
+                      }`}
+                    >
+                      <Text
+                        className={`text-[15px] font-semibold ${
+                          selected ? 'text-brand-700' : 'text-slate-900'
                         }`}
                       >
                         {preset.label}
@@ -509,188 +700,24 @@ export default function PaymentScreen() {
                   );
                 })}
               </View>
-            </View>
-
-            <Field
-              label="Custom Discount Amount (₱)"
-              value={discount}
-              onChangeText={(val) => {
-                setDiscount(val);
-                setPercentValue('');
-                setSelectedPromoId(null);
-              }}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-            />
-          </View>
-
-          <View className="rounded-2xl border border-slate-200 bg-white p-4">
-            <View className="mb-1 flex-row items-center justify-between">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Cash Received
-              </Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Use Exact Amount"
-                onPress={() => setCashReceived(total)}
-                className="rounded-lg bg-brand-50 px-2.5 py-1 active:bg-brand-100"
-              >
-                <Text className="text-xs font-semibold text-brand-800">Exact</Text>
-              </Pressable>
-            </View>
-            <Field
-              label=""
-              value={cashReceived}
-              onChangeText={setCashReceived}
-              keyboardType="decimal-pad"
-              placeholder={total}
-            />
-
-            <View className="mt-1 flex-row flex-wrap gap-2">
-              {['50', '100', '200', '500', '1000'].map((amount) => (
-                <Pressable
-                  key={amount}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Tender ${amount}`}
-                  onPress={() => setCashReceived(`${amount}.00`)}
-                  className="min-h-10 flex-1 basis-[30%] items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-2 active:bg-slate-100"
-                >
-                  <Text className="text-sm font-semibold text-slate-800">₱{amount}</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-
-          <View
-            className={`flex-row items-center justify-between rounded-2xl border px-4 py-3.5 ${
-              canComplete
-                ? 'border-brand-200 bg-brand-50'
-                : 'border-amber-200 bg-amber-50'
-            }`}
-          >
-            <View>
-              <Text
-                className={`text-xs font-semibold uppercase tracking-wide ${
-                  canComplete ? 'text-brand-700' : 'text-amber-800'
-                }`}
-              >
-                Change
-              </Text>
-              <Text
-                className={`mt-0.5 text-xl font-black ${
-                  canComplete ? 'text-brand-900' : 'text-amber-900'
-                }`}
-              >
-                {formatMoney(changeDue)}
-              </Text>
-            </View>
-            <Text
-              className={`text-sm font-semibold ${
-                canComplete ? 'text-brand-800' : 'text-amber-800'
-              }`}
-            >
-              {canComplete ? 'Ready' : 'Need more cash'}
-            </Text>
-          </View>
-
-          <Button
-            title={
-              checkout.isPending ? 'Completing Sale…' : `Complete · ${formatMoney(total)}`
-            }
-            disabled={checkout.isPending || !canComplete}
-            onPress={() => void completeSale()}
-          />
-        </View>
-      </ScrollView>
-
-      <Modal
-        visible={customerPickerVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setCustomerPickerVisible(false)}
-      >
-        <View className="flex-1 items-center justify-center bg-black/40 p-4">
-          <Pressable className="absolute inset-0" onPress={() => setCustomerPickerVisible(false)} />
-          <View className="max-h-[82%] w-full max-w-md rounded-3xl bg-white p-5">
-            <View className="mb-4 flex-row items-start justify-between gap-3">
-              <View className="min-w-0 flex-1">
-                <Text className="text-lg font-bold text-slate-950">Select Customer</Text>
-                <Text className="mt-1 text-sm text-slate-500">
-                  Link this sale to an existing customer record.
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Close Customer Picker"
-                onPress={() => setCustomerPickerVisible(false)}
-                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
-              >
-                <Feather name="x" size={18} color="#475569" />
-              </Pressable>
-            </View>
-
-            <TextInput
-              value={customerSearch}
-              onChangeText={setCustomerSearch}
-              placeholder="Search Customers"
-              placeholderTextColor="#81776E"
-              selectionColor="#1A593B"
-              style={{ outline: 'none' }}
-              className="mb-3 min-h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-sm text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
-            />
-
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  setCustomer(null);
-                  setCustomerPickerVisible(false);
+              <Field
+                label="Amount off (₱)"
+                value={discount === '0.00' ? '' : discount}
+                onChangeText={(value) => {
+                  setDiscount(value || '0.00');
+                  setPercentValue('');
+                  setSelectedPromoId(null);
+                  setManualClear(true);
                 }}
-                className={`mb-2 rounded-xl border px-4 py-3 ${
-                  !customerId ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'
-                }`}
-              >
-                <Text className="text-sm font-bold text-slate-900">Walk-In Customer</Text>
-                <Text className="mt-1 text-xs text-slate-500">Do not link this transaction.</Text>
-              </Pressable>
-
-              {customersQuery.isLoading ? (
-                <Text className="px-1 py-4 text-center text-sm text-slate-500">
-                  Loading Customers…
-                </Text>
-              ) : customersQuery.isError ? (
-                <Text className="rounded-xl bg-red-50 px-3 py-3 text-sm text-red-700">
-                  Could Not Load Customers
-                </Text>
-              ) : customersQuery.data?.length ? (
-                customersQuery.data.map((customer) => {
-                  const selected = customer.id === customerId;
-                  return (
-                    <Pressable
-                      key={customer.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => {
-                        setCustomer(customer.id);
-                        setCustomerPickerVisible(false);
-                      }}
-                      className={`mb-2 rounded-xl border px-4 py-3 ${
-                        selected ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'
-                      }`}
-                    >
-                      <Text className="text-sm font-bold text-slate-900">{customer.name}</Text>
-                      <Text className="mt-1 text-xs text-slate-500" numberOfLines={1}>
-                        {customer.phone || customer.email || 'No Contact Details'}
-                      </Text>
-                    </Pressable>
-                  );
-                })
-              ) : (
-                <Text className="px-1 py-4 text-center text-sm text-slate-500">
-                  No customers found.
-                </Text>
-              )}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
             </ScrollView>
+            <View className="mt-2 flex-row items-center justify-between pb-3">
+              <Text className="text-[15px] font-semibold text-slate-500">New total</Text>
+              <Text className="text-xl font-extrabold text-slate-900">{formatMoney(total)}</Text>
+            </View>
+            <Button title="Done" onPress={() => setDiscountVisible(false)} />
           </View>
         </View>
       </Modal>

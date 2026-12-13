@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useFocusEffect } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -222,9 +223,12 @@ function RegistersContent() {
     },
     onSuccess: (opened) => {
       void refreshShiftData();
-      appAlert('Shift opened', opened.cashierId === currentUser?.id
-        ? 'You can now start accepting sales.'
-        : 'The assigned cashier can open Registers & Shifts to use this counter.');
+      if (opened.cashierId === currentUser?.id) {
+        // Opening your own shift means you are about to sell: go straight back to Sell.
+        navigateOnce('/(tabs)/pos');
+        return;
+      }
+      appAlert('Shift opened', 'The assigned cashier can open Shift & cash to use this counter.');
     },
     onError: (error) => appAlert('Could not open shift', error.message),
   });
@@ -280,7 +284,7 @@ function RegistersContent() {
   if (!isModuleEnabled) {
     return (
       <Screen>
-        <Header title="Registers & Shifts" showBack backLabel="Back" />
+        <Header title="Shift & cash" showBack backLabel="Back" />
         <View className="flex-1 items-center justify-center p-8">
           <View className="mb-4 h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 border border-amber-200">
             <Feather name="lock" size={26} color="#B45309" />
@@ -321,7 +325,7 @@ function RegistersContent() {
       return (
         <Screen>
           <Header
-            title="Registers & Shifts"
+            title="Shift & cash"
             subtitle="Loading…"
             backLabel="More"
             fallbackHref="/(tabs)/more"
@@ -333,7 +337,7 @@ function RegistersContent() {
     return (
       <Screen>
         <Header
-          title="Registers & Shifts"
+          title="Shift & cash"
           subtitle="Branch required"
           backLabel="More"
           fallbackHref="/(tabs)/more"
@@ -351,7 +355,7 @@ function RegistersContent() {
   return (
     <Screen>
       <Header
-        title="Registers & Shifts"
+        title="Shift & cash"
         subtitle={branch.name}
         backLabel="More"
         fallbackHref="/(tabs)/more"
@@ -367,7 +371,7 @@ function RegistersContent() {
                 <View className="flex-row items-start justify-between p-5">
                   <View className="mr-4 flex-1 flex-row items-center">
                     <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-brand-50">
-                      <Feather name="briefcase" size={20} color="#1A593B" />
+                      <Feather name="briefcase" size={20} color="#1E5B3F" />
                     </View>
                     <View className="flex-1">
                       <Text className="text-lg font-semibold text-slate-950">
@@ -429,7 +433,7 @@ function RegistersContent() {
 
                 {canMoveCash ? <View className="border-t border-slate-100 p-5">
                   <View className="mb-3 flex-row items-center">
-                    <Feather name="repeat" size={15} color="#64748B" />
+                    <Feather name="repeat" size={15} color="#56625A" />
                     <Text className="ml-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
                       Cash Movement
                     </Text>
@@ -455,7 +459,7 @@ function RegistersContent() {
                           <Feather
                             name={cashIn ? 'arrow-down-left' : 'arrow-up-right'}
                             size={16}
-                            color={selected ? '#FFFFFF' : '#64748B'}
+                            color={selected ? '#FFFFFF' : '#56625A'}
                           />
                           <Text
                             className={`ml-2 text-sm font-medium ${
@@ -514,7 +518,7 @@ function RegistersContent() {
               <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
                 <View className="mb-4 flex-row items-start">
                   <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                    <Feather name="archive" size={18} color="#64748B" />
+                    <Feather name="archive" size={18} color="#56625A" />
                   </View>
                   <View className="flex-1">
                     <Text className="font-medium text-slate-900">Count The Physical Drawer</Text>
@@ -564,7 +568,7 @@ function RegistersContent() {
               <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
                 <View className="mb-4 flex-row items-start">
                   <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                    <Feather name="inbox" size={18} color="#1A593B" />
+                    <Feather name="inbox" size={18} color="#1E5B3F" />
                   </View>
                   <View className="flex-1">
                     <Text className="font-medium text-slate-900">Count The Opening Drawer</Text>
@@ -632,7 +636,7 @@ function RegistersContent() {
                 }}
                 className="flex-row items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 active:bg-brand-100"
               >
-                <Feather name="plus-circle" size={14} color="#1A593B" />
+                <Feather name="plus-circle" size={14} color="#1E5B3F" />
                 <Text className="text-xs font-semibold text-brand-800">+ Add Counter</Text>
               </Pressable>
             ) : null}
@@ -686,7 +690,7 @@ function RegistersContent() {
                       <Feather
                         name="credit-card"
                         size={19}
-                        color={current ? '#1A593B' : '#64748B'}
+                        color={current ? '#1E5B3F' : '#56625A'}
                       />
                     </View>
                     <View className="flex-1">
@@ -704,7 +708,7 @@ function RegistersContent() {
                         {register.code} · {status}
                       </Text>
                     </View>
-                    {!disabled ? <Feather name="chevron-right" size={20} color="#1A593B" /> : null}
+                    {!disabled ? <Feather name="chevron-right" size={20} color="#1E5B3F" /> : null}
                   </Pressable>
                 );
               })}
@@ -748,7 +752,7 @@ function RegistersContent() {
                 onPress={() => setCloseReviewOpen(false)}
                 className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={20} color="#475569" />
+                <Feather name="x" size={20} color="#3F4A43" />
               </Pressable>
             </View>
             <View className="mb-5 rounded-2xl bg-slate-50 p-4">
@@ -812,7 +816,7 @@ function RegistersContent() {
                 onPress={() => setAddCounterOpen(false)}
                 className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={20} color="#475569" />
+                <Feather name="x" size={20} color="#3F4A43" />
               </Pressable>
             </View>
 

@@ -1,4 +1,5 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import Feather from '@expo/vector-icons/Feather';
 import { router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';

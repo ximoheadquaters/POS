@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import { Pressable, Switch, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import Feather from '@expo/vector-icons/Feather';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -194,7 +195,7 @@ function UserDetailContent() {
 
           {!canManage ? (
             <View className="mb-6 flex-row items-start rounded-2xl bg-slate-100 p-4">
-              <Feather name="lock" size={17} color="#64748B" />
+              <Feather name="lock" size={17} color="#56625A" />
               <Text className="ml-2 flex-1 text-sm leading-5 text-slate-600">
                 {isSelf
                   ? 'For safety, another administrator must change your account access.'
@@ -305,7 +306,7 @@ function UserDetailContent() {
                     keyboardType="number-pad"
                     maxLength={8}
                     placeholder="Enter new 4-digit PIN (e.g. 1234)"
-                    placeholderTextColor="#94A3B8"
+                    placeholderTextColor="#7A857D"
                     style={{ outline: 'none' }}
                     className="min-h-12 rounded-xl border border-slate-200 bg-slate-50 px-4 text-base font-bold tracking-widest text-slate-900 focus:border-brand-600 focus:ring-2 focus:ring-brand-200"
                   />
@@ -347,7 +348,7 @@ function UserDetailContent() {
                 setDirty(true);
               }}
               trackColor={{ false: '#FECACA', true: '#A7D2BC' }}
-              thumbColor={isActive ? '#1A593B' : '#B91C1C'}
+              thumbColor={isActive ? '#1E5B3F' : '#B91C1C'}
             />
           </View>
 

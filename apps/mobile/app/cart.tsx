@@ -60,6 +60,12 @@ export default function CartScreen() {
     [items, activePromo],
   );
   const hasStockConflict = hasCartStockConflict(items);
+  // VAT added on top of prices that are not tax-inclusive; shown so the total is never a surprise.
+  const vat = useMemo(() => {
+    const before = Number(cartSubtotal(items));
+    const after = Number(cartTotal(items));
+    return Math.max(0, after - before).toFixed(2);
+  }, [items]);
 
   const heldSalesQuery = useQuery({
     queryKey: ['pos-held-sales-count', branch?.id],
@@ -280,7 +286,7 @@ export default function CartScreen() {
         ) : null}
         <View className="gap-1 px-1">
           <View className="flex-row items-center justify-between">
-            <Text className="text-xs text-slate-500">Subtotal: {formatMoney(subtotal)}</Text>
+            <Text className="text-sm text-slate-500">Subtotal {formatMoney(subtotal)}</Text>
             {activePromo ? (
               <View className="flex-row items-center gap-1">
                 <Feather name="trending-up" size={11} color="#047857" />
@@ -290,9 +296,15 @@ export default function CartScreen() {
               </View>
             ) : null}
           </View>
-          <View className="flex-row items-center justify-between border-t border-slate-100 pt-1">
-            <Text className="text-xs font-semibold text-slate-600">Total:</Text>
-            <Text className="text-base font-black text-brand-700">{formatMoney(total)}</Text>
+          {Number(vat) > 0 ? (
+            <View className="flex-row items-center justify-between">
+              <Text className="text-sm text-slate-500">VAT</Text>
+              <Text className="text-sm text-slate-600">{formatMoney(vat)}</Text>
+            </View>
+          ) : null}
+          <View className="flex-row items-center justify-between border-t border-slate-200 pt-2">
+            <Text className="text-base font-bold text-slate-900">Total</Text>
+            <Text className="text-2xl font-black text-slate-900">{formatMoney(total)}</Text>
           </View>
         </View>
 
@@ -338,7 +350,7 @@ export default function CartScreen() {
                 </Text>
               </View>
               <Pressable onPress={() => setHoldModalVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">
-                <Feather name="x" size={18} color="#475569" />
+                <Feather name="x" size={18} color="#3F4A43" />
               </Pressable>
             </View>
             <View className="mb-5">

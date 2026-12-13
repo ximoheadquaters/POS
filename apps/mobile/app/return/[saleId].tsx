@@ -1,6 +1,7 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -230,7 +231,7 @@ function ReturnFormContent() {
                         onPress={() => handleQuantityChange(item.id, currentQtyNum - 1, remaining)}
                         className="h-10 w-10 items-center justify-center rounded-xl bg-slate-100 active:bg-slate-200 disabled:opacity-30"
                       >
-                        <Feather name="minus" size={16} color="#334155" />
+                        <Feather name="minus" size={16} color="#3F4A43" />
                       </Pressable>
 
                       <TextInput
@@ -251,7 +252,7 @@ function ReturnFormContent() {
                         onPress={() => handleQuantityChange(item.id, currentQtyNum + 1, remaining)}
                         className="h-10 w-10 items-center justify-center rounded-xl bg-brand-100 active:bg-brand-200 disabled:opacity-30"
                       >
-                        <Feather name="plus" size={16} color="#1A593B" />
+                        <Feather name="plus" size={16} color="#1E5B3F" />
                       </Pressable>
 
                       <Pressable
@@ -286,7 +287,7 @@ function ReturnFormContent() {
                 {restock ? 'Restock to Inventory (Sellable)' : 'Mark as Damaged / Defective (Dispose)'}
               </Text>
             </View>
-            <Feather name="chevron-down" size={18} color="#64748B" />
+            <Feather name="chevron-down" size={18} color="#56625A" />
           </Pressable>
           <Text className="mt-2 text-xs text-slate-500">
             {restock
@@ -377,7 +378,7 @@ function ReturnFormContent() {
                 secureTextEntry
                 keyboardType="number-pad"
                 placeholder="Manager PIN (e.g. 1234)"
-                placeholderTextColor="#94A3B8"
+                placeholderTextColor="#7A857D"
                 autoFocus
                 className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest bg-slate-50"
               />

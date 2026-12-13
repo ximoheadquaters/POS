@@ -174,7 +174,7 @@ export function IosAlertProvider({ children }: { children: ReactNode }) {
     success: { name: 'check-circle' as const, bg: 'bg-emerald-100', color: '#059669' },
     error: { name: 'alert-circle' as const, bg: 'bg-rose-100', color: '#E11D48' },
     warning: { name: 'alert-triangle' as const, bg: 'bg-amber-100', color: '#D97706' },
-    info: { name: 'info' as const, bg: 'bg-brand-100', color: '#1A593B' },
+    info: { name: 'info' as const, bg: 'bg-brand-100', color: '#1E5B3F' },
   }[type];
 
   return (
@@ -212,7 +212,7 @@ export function IosAlertProvider({ children }: { children: ReactNode }) {
               onPress={dismissAlert}
               className="absolute right-3 top-3 z-10 h-9 w-9 items-center justify-center rounded-full bg-slate-100"
             >
-              <Feather name="x" size={18} color="#475569" />
+              <Feather name="x" size={18} color="#3F4A43" />
             </Pressable>
             <View className="items-center px-6 pb-5 pt-6">
               <View

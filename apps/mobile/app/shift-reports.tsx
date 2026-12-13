@@ -4,11 +4,11 @@ import {
   FlatList,
   Modal,
   Pressable,
-  ScrollView,
   Text,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -230,7 +230,7 @@ function ShiftReportsContent() {
               Tap to pick dates on the calendar
             </Text>
           </View>
-          <Feather name="chevron-right" size={18} color="#1A593B" />
+          <Feather name="chevron-right" size={18} color="#1E5B3F" />
         </Pressable>
         <View className="mt-3 flex-row flex-wrap gap-1.5">
           {PERIOD_PRESETS.map((item) => {
@@ -297,7 +297,7 @@ function ShiftReportsContent() {
                 <Feather
                   name="monitor"
                   size={18}
-                  color={item.status === 'open' ? '#92400E' : '#1A593B'}
+                  color={item.status === 'open' ? '#92400E' : '#1E5B3F'}
                 />
               </View>
               <View className="flex-1">
@@ -350,7 +350,7 @@ function ShiftReportsContent() {
                   onPress={() => setDateRangeVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={16} color="#81776E" />
+                  <Feather name="x" size={16} color="#56625A" />
                 </Pressable>
               </View>
 

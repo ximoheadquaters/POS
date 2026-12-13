@@ -3,12 +3,12 @@ import { useMemo, useState, type ComponentProps } from 'react';
 import {
   Modal,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useQuery } from '@tanstack/react-query';
@@ -309,7 +309,7 @@ function AuditContent() {
 
       <View className="gap-2 border-b border-slate-100 bg-white px-4 py-3">
         <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#81776E" />
+          <Feather name="search" size={17} color="#56625A" />
           <TextInput
             value={search}
             onChangeText={(text) => {
@@ -317,8 +317,8 @@ function AuditContent() {
               setPage(1);
             }}
             placeholder="Search staff, action, or details"
-            placeholderTextColor="#81776E"
-            selectionColor="#1A593B"
+            placeholderTextColor="#56625A"
+            selectionColor="#1E5B3F"
             style={{ outline: 'none' } as object}
             className="ml-2 min-h-11 flex-1 bg-transparent text-sm text-slate-900"
           />
@@ -331,7 +331,7 @@ function AuditContent() {
                 setPage(1);
               }}
             >
-              <Feather name="x" size={16} color="#81776E" />
+              <Feather name="x" size={16} color="#56625A" />
             </Pressable>
           ) : null}
         </View>
@@ -343,12 +343,12 @@ function AuditContent() {
             className="min-h-11 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2">
-              <Feather name={activeCategory.icon} size={15} color="#1A593B" />
+              <Feather name={activeCategory.icon} size={15} color="#1E5B3F" />
               <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-slate-900">
                 {activeCategory.label}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#64748B" />
+            <Feather name="chevron-down" size={16} color="#56625A" />
           </Pressable>
 
           <Pressable
@@ -357,12 +357,12 @@ function AuditContent() {
             className="min-h-11 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2">
-              <Feather name="user" size={15} color="#1A593B" />
+              <Feather name="user" size={15} color="#1E5B3F" />
               <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-slate-900">
                 {activeRole.label}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#64748B" />
+            <Feather name="chevron-down" size={16} color="#56625A" />
           </Pressable>
 
           <Pressable
@@ -371,7 +371,7 @@ function AuditContent() {
             onPress={() => void query.refetch()}
             className="h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white active:bg-slate-50"
           >
-            <Feather name="refresh-cw" size={16} color="#475569" />
+            <Feather name="refresh-cw" size={16} color="#3F4A43" />
           </Pressable>
         </View>
 
@@ -391,7 +391,7 @@ function AuditContent() {
         ) : null}
       </View>
 
-      <ScrollView className="flex-1 bg-[#F8F9FA]" contentContainerClassName="grow px-3 py-3 sm:px-4 sm:py-4">
+      <ScrollView className="flex-1 bg-[#F4F6F3]" contentContainerClassName="grow px-3 py-3 sm:px-4 sm:py-4">
         <View className="mx-auto w-full max-w-6xl">
           {query.isLoading ? (
             <LoadingState label="Loading Activity…" />
@@ -474,7 +474,7 @@ function AuditContent() {
                             <Feather
                               name={negative ? 'x' : 'check'}
                               size={12}
-                              color={negative ? '#B91C1C' : '#1A593B'}
+                              color={negative ? '#B91C1C' : '#1E5B3F'}
                             />
                           </View>
                           <Text
@@ -492,7 +492,7 @@ function AuditContent() {
                           className="min-h-9 w-[88px] flex-row items-center justify-center gap-1 rounded-lg border border-brand-300 bg-white px-2 active:bg-brand-50"
                         >
                           <Text className="text-xs font-semibold text-brand-800">View</Text>
-                          <Feather name="arrow-right" size={13} color="#1A593B" />
+                          <Feather name="arrow-right" size={13} color="#1E5B3F" />
                         </Pressable>
                       </Pressable>
                     );
@@ -553,7 +553,7 @@ function AuditContent() {
                           <Feather
                             name={negative ? 'x' : 'check'}
                             size={12}
-                            color={negative ? '#B91C1C' : '#1A593B'}
+                            color={negative ? '#B91C1C' : '#1E5B3F'}
                           />
                         </View>
                         <Text
@@ -574,7 +574,7 @@ function AuditContent() {
                       </Text>
                       <View className="flex-row items-center gap-1 rounded-lg border border-brand-300 px-2.5 py-1.5">
                         <Text className="text-xs font-semibold text-brand-800">View</Text>
-                        <Feather name="arrow-right" size={12} color="#1A593B" />
+                        <Feather name="arrow-right" size={12} color="#1E5B3F" />
                       </View>
                     </View>
                   </Pressable>
@@ -635,7 +635,7 @@ function AuditContent() {
                     onPress={() => setSelectedLog(null)}
                     className="h-9 w-9 items-center justify-center rounded-xl bg-slate-100"
                   >
-                    <Feather name="x" size={18} color="#475569" />
+                    <Feather name="x" size={18} color="#3F4A43" />
                   </Pressable>
                 </View>
                 <ScrollView contentContainerClassName="gap-0 px-5 py-3 pb-6">
@@ -674,7 +674,7 @@ function AuditContent() {
             <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-base font-bold text-slate-900">Category</Text>
               <Pressable onPress={() => setCategoryDropdownOpen(false)}>
-                <Feather name="x" size={20} color="#64748B" />
+                <Feather name="x" size={20} color="#56625A" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -696,7 +696,7 @@ function AuditContent() {
                       <Feather
                         name={opt.icon}
                         size={17}
-                        color={selected ? '#1A593B' : '#64748B'}
+                        color={selected ? '#1E5B3F' : '#56625A'}
                       />
                       <Text
                         className={`text-sm ${
@@ -706,7 +706,7 @@ function AuditContent() {
                         {opt.label}
                       </Text>
                     </View>
-                    {selected ? <Feather name="check" size={16} color="#1A593B" /> : null}
+                    {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
                   </Pressable>
                 );
               })}
@@ -730,7 +730,7 @@ function AuditContent() {
             <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-base font-bold text-slate-900">Staff Role</Text>
               <Pressable onPress={() => setRoleDropdownOpen(false)}>
-                <Feather name="x" size={20} color="#64748B" />
+                <Feather name="x" size={20} color="#56625A" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -755,7 +755,7 @@ function AuditContent() {
                     >
                       {opt.label}
                     </Text>
-                    {selected ? <Feather name="check" size={16} color="#1A593B" /> : null}
+                    {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
                   </Pressable>
                 );
               })}

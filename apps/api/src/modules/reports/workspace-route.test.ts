@@ -61,6 +61,31 @@ describe('Reports workspace route', () => {
     expect(response.body.success).toBe(true);
   });
 
+  it('limits every summary query to the selected branch', async () => {
+    const database = new ParameterCheckingDatabase();
+    const authUser = testUser({
+      role: 'owner',
+      modules: ['dashboard', 'reports'],
+      permissions: ['reports:read', 'reports:view_all_branches'],
+    });
+    const app = express();
+    app.use((request_, _response, next) => {
+      request_.authUser = authUser;
+      next();
+    });
+    app.use('/reports', reportsRouter(database));
+    app.use(errorHandler);
+
+    const response = await request(app).get(
+      `/reports/summary?from=2026-08-13T00:00:00Z&to=2026-08-14T00:00:00Z&branchId=${authUser.branches[0]!.id}`,
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toMatchObject({ salesByHour: [], cashShort: [] });
+    expect(database.statements).toHaveLength(7);
+    for (const statement of database.statements) expect(statement).toMatch(/::uuid is null or/);
+  });
+
   it('groups historical sales by the product’s current category', async () => {
     const database = new ParameterCheckingDatabase();
     const authUser = testUser({

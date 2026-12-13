@@ -1,8 +1,8 @@
 import { renderHook, render, fireEvent } from '@testing-library/react-native';
-import { TextInput } from 'react-native';
+import { Button, TextInput } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { useVisibleNavigation, AppSidebarProvider } from './app-sidebar';
-import { ExpandableSection, Header } from './ui';
+import { useAppSidebar, useVisibleNavigation, AppSidebarProvider } from './app-sidebar';
+import { ExpandableSection } from './ui';
 import { QuickAccess, QuickActionBar } from './quick-access';
 import { navigateOnce } from '@/lib/navigation';
 import { router } from 'expo-router';
@@ -24,6 +24,12 @@ jest.mock(
 );
 jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() }, usePathname: () => '/products' }));
 jest.mock('@expo/vector-icons/Feather', () => 'Feather');
+
+// The More screen opens the full page list this way.
+function AllPagesButton() {
+  const sidebar = useAppSidebar();
+  return <Button title="All pages" onPress={() => sidebar?.openMenu()} />;
+}
 
 const destinations = (sections: ReturnType<typeof useVisibleNavigation>) =>
   sections.flatMap((section) =>
@@ -94,7 +100,8 @@ it('mounts the quick-action bar on Android without browser keyboard events', asy
         <QuickActionBar />
       </SafeAreaProvider>,
     );
-    expect(screen.getByText('New sale')).toBeTruthy();
+    expect(screen.getByText('Sell')).toBeTruthy();
+    expect(screen.getByText('More')).toBeTruthy();
   } finally {
     Object.defineProperty(window, 'addEventListener', {
       configurable: true,
@@ -122,26 +129,26 @@ it('expands the active catalog and closes it when inventory opens', async () => 
   mockUser = { ...mockUser, role: 'owner', modules: ['products', 'inventory'] };
   const screen = await render(
     <AppSidebarProvider>
-      <Header title="Products" />
+      <AllPagesButton />
     </AppSidebarProvider>,
   );
-  await fireEvent.press(screen.getByRole('button', { name: 'Open Navigation Menu' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'All pages' }));
   expect(screen.getByRole('button', { name: 'Go to Categories' })).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: 'Toggle Inventory group' }));
   expect(screen.queryByRole('button', { name: 'Go to Categories' })).toBeNull();
   expect(screen.getByRole('button', { name: 'Go to Stock Overview' })).toBeTruthy();
 });
 
-it('opens the reports overview from the compact sidebar', async () => {
+it('opens the reports overview from the all pages menu', async () => {
   mockUser = { ...mockUser, role: 'owner', modules: ['reports'] };
   const navigate = router.navigate as jest.Mock;
   navigate.mockClear();
   const screen = await render(
     <AppSidebarProvider>
-      <Header title="Reports" />
+      <AllPagesButton />
     </AppSidebarProvider>,
   );
-  await fireEvent.press(screen.getByRole('button', { name: 'Open Navigation Menu' }));
+  await fireEvent.press(screen.getByRole('button', { name: 'All pages' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Toggle Reports group' }));
   await fireEvent.press(screen.getByRole('button', { name: 'Go to Reports overview' }));
   expect(navigate).toHaveBeenCalledWith('/reports/overview');

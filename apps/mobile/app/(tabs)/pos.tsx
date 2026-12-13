@@ -1,21 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Keyboard,
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useFocusEffect } from 'expo-router';
 import { navigateOnce } from '@/lib/navigation';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
-import { minorToMoney, moneyToMinor, type POSBarcodeItem } from '@ximo/shared';
+import { type POSBarcodeItem } from '@ximo/shared';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { useIosAlert, appAlert } from '@/providers/ios-alert';
@@ -32,16 +32,10 @@ import { evaluateCartPromotions, type PromotionRule } from '@/lib/promo-evaluato
 import { fetchPosCombos } from '@/lib/pos-combos';
 import { findExactScannedProduct, normalizeBarcode } from '@/lib/product-scan';
 import { useBarcodeScanner } from '@/hooks/use-barcode-scanner';
-import { useAppSidebar } from '@/components/app-sidebar';
-import {
-  Button,
-  EmptyState,
-  ErrorState,
-  Field,
-  Header,
-  LoadingState,
-  Screen,
-} from '@/components/ui';
+import { CustomerPicker } from '@/components/customer-picker';
+import { ProductTile } from '@/components/product-tile';
+import { cartVat } from '@/lib/sell-display';
+import { Button, EmptyState, ErrorState, Field, LoadingState, Screen } from '@/components/ui';
 import { QuantityInput } from '@/components/quantity-input';
 import { getHardwareDriver } from '@/hardware/registry';
 import { useSession } from '@/providers/session';
@@ -64,24 +58,6 @@ type PosRow =
 import { useBranchStore } from '@/store/branch';
 import { useShiftStore } from '@/store/shift';
 import { useConnectivityStore } from '@/store/connectivity';
-
-function categoryIcon(name: string): ComponentProps<typeof Feather>['name'] {
-  const normalized = name.toLowerCase();
-  if (normalized === 'combos') return 'gift';
-  if (normalized.includes('beverage') || normalized.includes('water')) return 'droplet';
-  if (normalized.includes('coffee')) return 'coffee';
-  if (normalized.includes('snack')) return 'package';
-  if (normalized.includes('noodle') || normalized.includes('food')) return 'crosshair';
-  return 'grid';
-}
-
-function productIcon(name: string): ComponentProps<typeof Feather>['name'] {
-  const normalized = name.toLowerCase();
-  if (normalized.includes('cola') || normalized.includes('pepsi') || normalized.includes('water'))
-    return 'droplet';
-  if (normalized.includes('coffee') || normalized.includes('nescafe')) return 'coffee';
-  return 'package';
-}
 
 function SellingUnitModal({
   product,
@@ -163,9 +139,8 @@ export default function PosScreen() {
   // The cart panel needs enough room for both the product list and checkout controls.
   // Portrait tablets use the focused mobile flow instead of a cramped split view.
   const isTablet = width >= 1024;
-  const phone = width < 640;
+  const productColumns = width >= 1600 ? 5 : width >= 1200 ? 4 : width >= 700 ? 3 : 2;
   const { currentUser } = useSession();
-  const sidebar = useAppSidebar();
   const inputRef = useRef<TextInput>(null);
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [search, setSearch] = useState('');
@@ -175,6 +150,8 @@ export default function PosScreen() {
   const [unitProduct, setUnitProduct] = useState<CartProduct | null>(null);
   const queryClient = useQueryClient();
   const items = useCartStore((state) => state.items);
+  const customerId = useCartStore((state) => state.customerId);
+  const customerName = useCartStore((state) => state.customerName);
   const add = useCartStore((state) => state.add);
   const addQuantity = useCartStore((state) => state.addQuantity);
   const setQuantity = useCartStore((state) => state.setQuantity);
@@ -187,38 +164,60 @@ export default function PosScreen() {
   const setActiveShift = useShiftStore((state) => state.setActive);
   const clearActiveShift = useShiftStore((state) => state.clear);
 
-  useFocusEffect(useCallback(() => {
-    const canReadRegisters = currentUser?.permissions.some((permission) =>
-      ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission)) &&
-      currentUser.modules.some((module) => module === 'registers' || module === 'pos');
-    if (!branch?.id || !currentUser?.id || !canReadRegisters) return;
-    let cancelled = false;
-    void (async () => {
-      await hydrateShift();
-      const registers = await api<Array<{
-        id: string;
-        name: string;
-        activeShiftId?: string;
-        activeCashierId?: string;
-      }>>(`/registers?branchId=${branch.id}`);
-      if (cancelled) return;
-      const mine = registers.find((register) => register.activeCashierId === currentUser.id);
-      const stored = useShiftStore.getState().activeShift;
-      if (mine?.activeShiftId && stored?.id !== mine.activeShiftId) {
-        await setActiveShift({
-          id: mine.activeShiftId,
-          registerId: mine.id,
-          registerName: mine.name,
-          branchId: branch.id,
-        });
-      } else if (!mine && stored?.branchId === branch.id) {
-        await clearActiveShift();
-      }
-    })().catch(() => undefined);
-    return () => { cancelled = true; };
-  }, [branch?.id, currentUser?.id, currentUser?.permissions, currentUser?.modules,
-    hydrateShift, setActiveShift, clearActiveShift]));
+  useFocusEffect(
+    useCallback(() => {
+      const canReadRegisters =
+        currentUser?.permissions.some((permission) =>
+          ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission),
+        ) && currentUser.modules.some((module) => module === 'registers' || module === 'pos');
+      if (!branch?.id || !currentUser?.id || !canReadRegisters) return;
+      let cancelled = false;
+      void (async () => {
+        await hydrateShift();
+        const registers = await api<
+          Array<{
+            id: string;
+            name: string;
+            activeShiftId?: string;
+            activeCashierId?: string;
+            shiftOpenedAt?: string;
+          }>
+        >(`/registers?branchId=${branch.id}`);
+        if (cancelled) return;
+        const mine = registers.find((register) => register.activeCashierId === currentUser.id);
+        const stored = useShiftStore.getState().activeShift;
+        if (
+          mine?.activeShiftId &&
+          (stored?.id !== mine.activeShiftId || stored.openedAt !== mine.shiftOpenedAt)
+        ) {
+          await setActiveShift({
+            id: mine.activeShiftId,
+            registerId: mine.id,
+            registerName: mine.name,
+            branchId: branch.id,
+            openedAt: mine.shiftOpenedAt,
+          });
+        } else if (!mine && stored?.branchId === branch.id) {
+          await clearActiveShift();
+        }
+      })().catch(() => undefined);
+      return () => {
+        cancelled = true;
+      };
+    }, [
+      branch?.id,
+      currentUser?.id,
+      currentUser?.permissions,
+      currentUser?.modules,
+      hydrateShift,
+      setActiveShift,
+      clearActiveShift,
+    ]),
+  );
   const reservedByProduct = useConnectivityStore((state) => state.reservedByProduct);
+  const isOnline = useConnectivityStore((state) => state.isOnline);
+  const pendingSales = useConnectivityStore((state) => state.pendingSales);
+  const [customerPickerVisible, setCustomerPickerVisible] = useState(false);
   const { showAlert } = useIosAlert();
   const [holdModalVisible, setHoldModalVisible] = useState(false);
   const [holdNote, setHoldNote] = useState('');
@@ -229,7 +228,9 @@ export default function PosScreen() {
       if (!branch?.id) return [];
       return api<PromotionRule[]>(`/promotions/active-rules?branchId=${branch.id}`);
     },
-    enabled: Boolean(branch?.id && promotionsEnabled && currentUser?.permissions.includes('sales:create')),
+    enabled: Boolean(
+      branch?.id && promotionsEnabled && currentUser?.permissions.includes('sales:create'),
+    ),
     staleTime: 30_000,
   });
 
@@ -348,7 +349,6 @@ export default function PosScreen() {
       setDebounced(text.trim());
     }, 300);
   };
-
 
   // Do not focus search on arrival; scanner input still focuses it through the global key listener below.
   useEffect(() => {
@@ -658,488 +658,63 @@ export default function PosScreen() {
     }
   };
 
-  if (isTablet) {
-    const subtotal = cartSubtotal(items);
-    const total = cartTotal(items);
-    const tax = minorToMoney(moneyToMinor(total) - moneyToMinor(subtotal));
-    const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+  const vat = cartVat(items);
+  const customerLabel = customerId ? (customerName ?? 'Customer linked') : 'Walk-in';
+  const synced = isOnline && !pendingSales;
+  const syncLabel = !isOnline ? 'Offline' : pendingSales ? `${pendingSales} to sync` : 'Online';
+  const shiftLabel = [
+    branch?.name,
+    activeShift?.registerName,
+    !activeShift
+      ? 'No open shift'
+      : activeShift.openedAt && isTablet
+        ? `Shift open since ${new Date(activeShift.openedAt).toLocaleTimeString('en-US', {
+            hour: 'numeric',
+            minute: '2-digit',
+          })}`
+        : 'Shift open',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
-    return (
-      <Screen>
-        <SellingUnitModal
-          product={unitProduct}
-          onClose={() => {
-            setUnitProduct(null);
-            focusInput();
-          }}
-          onSelect={(unit) => {
-            if (!unitProduct) return;
-            add(selectSellingUnit(unitProduct, unit));
-            setUnitProduct(null);
-            focusInput();
-          }}
+  const renderTile = (item: PosRow) => {
+    if (item.kind === 'combo') {
+      return (
+        <ProductTile
+          name={item.promo.name}
+          price={item.promo.comboPrice}
+          note="Bundle"
+          quantity={items
+            .filter((line) => line.product.isComboBundle && line.product.promoId === item.promo.id)
+            .reduce((sum, line) => sum + line.quantity, 0)}
+          disabled={comboSoldOut(item.promo, cartQuantities)}
+          large={isTablet}
+          accessibilityLabel={`Add combo ${item.promo.name} to sale`}
+          onPress={() => addCombo(item.promo)}
         />
-        <View className="flex-row items-center border-b border-slate-200 bg-white px-4 py-2">
-          {sidebar?.compact ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open navigation menu"
-              onPress={sidebar.openMenu}
-              className="mr-3 h-11 w-11 items-center justify-center rounded-xl bg-brand-50"
-            >
-              <Feather name="menu" size={22} color="#1A593B" />
-            </Pressable>
-          ) : null}
-          <View className="w-32 lg:w-48">
-            <Text className="text-lg font-semibold text-slate-900">Point of Sale</Text>
-            <Text className="text-xs text-slate-500">
-              {activeShift ? activeShift.registerName : branch?.name}
-            </Text>
-          </View>
-          <View className="mx-4 max-w-xl flex-1 flex-row items-center rounded-xl bg-slate-100 px-4 border border-slate-200 focus-within:border-brand-600 focus-within:ring-2 focus-within:ring-brand-200">
-            <Feather name="search" size={17} color="#81776E" />
-            <TextInput
-              ref={inputRef}
-              value={search}
-              onChangeText={handleSearchChange}
-              autoCapitalize="none"
-              placeholder="Search name, SKU, or scan barcode"
-              placeholderTextColor="#81776E"
-              selectionColor="#1A593B"
-              returnKeyType={scannerEnabled ? 'done' : 'search'}
-              onSubmitEditing={(e: any) => {
-                if (e && e.preventDefault) e.preventDefault();
-                void submitBarcode();
-              }}
-              blurOnSubmit={false}
-              style={{ outline: 'none' }}
-              className="ml-2 min-h-11 flex-1 text-sm text-slate-900 bg-transparent"
-            />
-          </View>
-          {scannerEnabled ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Scan product with camera"
-              onPress={() => navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })}
-              className="min-h-11 flex-row items-center rounded-xl px-3 active:bg-brand-50"
-            >
-              <Feather name="camera" size={17} color="#1A593B" />
-              <Text className="text-sm font-medium text-brand-700">Use camera</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View className="flex-1 flex-row bg-[#F5F6F8]">
-          <View className="flex-1 px-4 py-3">
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              className="mb-2 max-h-11"
-              contentContainerClassName="gap-2"
-            >
-              {categories.map((name) => {
-                const selected = name === category;
-                return (
-                  <Pressable
-                    key={name}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected }}
-                    onPress={() => {
-                      setCategory(name);
-                      focusInput();
-                    }}
-                    style={{ flexShrink: 0 }}
-                    className={`min-h-9 items-center justify-center rounded-full px-4 ${
-                      selected ? 'bg-brand-700' : 'border border-slate-200 bg-white'
-                    }`}
-                  >
-                    <View className="flex-row items-center gap-2">
-                      {name !== 'All' ? (
-                        <Feather
-                          name={categoryIcon(name)}
-                          size={13}
-                          color={selected ? '#FFFFFF' : '#81776E'}
-                        />
-                      ) : null}
-                      <Text
-                        numberOfLines={1}
-                        className={`text-xs font-medium ${
-                          selected ? 'text-white' : 'text-slate-600'
-                        }`}
-                      >
-                        {name}
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-            <Text className="mb-2 text-xs text-slate-400">
-              Scanner ready — scan a barcode or type it, then press Enter
-            </Text>
-            <View className="flex-1 overflow-hidden rounded-2xl border border-slate-200 bg-white">
-              {query.isLoading ? (
-                <LoadingState label="Loading products…" />
-              ) : query.isError ? (
-                <ErrorState message={query.error.message} retry={() => void query.refetch()} />
-              ) : (
-                <FlatList
-                  data={visibleRows}
-                  keyExtractor={(item) => item.key}
-                  onEndReached={() =>
-                    category !== 'Combos' && query.hasNextPage && void query.fetchNextPage()
-                  }
-                  contentContainerClassName="pb-2"
-                  ListEmptyComponent={
-                    promotionsQuery.isError && (category === 'All' || category === 'Combos') ? (
-                      <ErrorState
-                        message={promotionsQuery.error.message}
-                        retry={() => void promotionsQuery.refetch()}
-                      />
-                    ) : (
-                      <EmptyState
-                        title={category === 'Combos' ? 'No combos' : 'No products'}
-                        message={
-                          category === 'Combos'
-                            ? 'Create an active combo bundle with products in Promotions, then refresh POS.'
-                            : 'Try a different search or category.'
-                        }
-                      />
-                    )
-                  }
-                  renderItem={({ item, index }) => {
-                    if (item.kind === 'combo') {
-                      const soldOut = comboSoldOut(item.promo, cartQuantities);
-                      const summary = item.promo.components
-                        .map((component) =>
-                          component.requiredQuantity > 1
-                            ? `${component.requiredQuantity}× ${component.name}`
-                            : component.name,
-                        )
-                        .join(' + ');
-                      return (
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Add combo ${item.promo.name} to cart`}
-                          disabled={soldOut}
-                          onPress={() => addCombo(item.promo)}
-                          className={`min-h-16 flex-row items-center border-b border-slate-100 px-4 ${
-                            soldOut ? 'opacity-50' : 'active:bg-brand-50'
-                          }`}
-                        >
-                          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                            <Feather name="package" size={18} color="#1A593B" />
-                          </View>
-                          <View className="flex-1">
-                            <View className="flex-row items-center gap-2">
-                              <Text className="font-medium text-slate-900">{item.promo.name}</Text>
-                              <View className="rounded-full bg-brand-50 px-2 py-0.5">
-                                <Text className="text-[9px] font-semibold uppercase text-brand-800">
-                                  Bundle
-                                </Text>
-                              </View>
-                            </View>
-                            <Text className="mt-0.5 text-[10px] text-slate-400" numberOfLines={1}>
-                              {item.promo.components.length} items · {summary}
-                            </Text>
-                          </View>
-                          <Text className="w-24 text-right text-base font-semibold text-slate-900">
-                            {formatMoney(item.promo.comboPrice)}
-                          </Text>
-                          <View className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-brand-700">
-                            <Feather name="plus" size={16} color="#FFFFFF" />
-                          </View>
-                        </Pressable>
-                      );
-                    }
-
-                    const product = item.product;
-                    const quantity = cartQuantities.get(product.id) ?? 0;
-                    const soldOut =
-                      product.availableQuantity !== null &&
-                      product.availableQuantity !== undefined &&
-                      (product.availableQuantity <= 0 || quantity >= product.availableQuantity);
-                    return (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Add ${product.name} to cart`}
-                        disabled={soldOut}
-                        onPress={() => addProduct(product)}
-                        className={`min-h-16 flex-row items-center border-b border-slate-100 px-4 ${
-                          soldOut ? 'opacity-50' : 'active:bg-brand-50'
-                        }`}
-                      >
-                        <View
-                          className={`mr-3 h-10 w-10 items-center justify-center rounded-xl ${
-                            index % 3 === 0
-                              ? 'bg-blue-50'
-                              : index % 3 === 1
-                                ? 'bg-amber-50'
-                                : 'bg-brand-50'
-                          }`}
-                        >
-                          <Feather
-                            name={productIcon(product.name)}
-                            size={18}
-                            color={
-                              index % 3 === 0 ? '#3867F4' : index % 3 === 1 ? '#B45309' : '#1A593B'
-                            }
-                          />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="font-medium text-slate-900">{product.name}</Text>
-                          <Text className="mt-0.5 text-[10px] uppercase text-slate-400">
-                            {product.sku}
-                          </Text>
-                        </View>
-                        <Text className="w-28 text-right text-xs text-slate-400">
-                          {product.availableQuantity === null ||
-                          product.availableQuantity === undefined
-                            ? quantity
-                              ? `${quantity} in order`
-                              : ''
-                            : `${product.availableQuantity} ${product.unit ?? 'piece'} in stock`}
-                        </Text>
-                        <Text className="w-24 text-right text-base font-semibold text-slate-900">
-                          {formatMoney(product.sellingPrice)}
-                        </Text>
-                        <View className="ml-3 h-8 w-8 items-center justify-center rounded-full bg-brand-700">
-                          <Feather name="plus" size={16} color="#FFFFFF" />
-                        </View>
-                      </Pressable>
-                    );
-                  }}
-                />
-              )}
-            </View>
-          </View>
-
-          <View className="w-[300px] border-l border-slate-200 bg-white">
-            <View className="flex-row items-center border-b border-slate-100 px-4 py-4">
-              <Feather name="shopping-cart" size={18} color="#1A593B" style={{ marginRight: 8 }} />
-              <Text className="flex-1 text-base font-semibold text-slate-900">Current Order</Text>
-              <View className="rounded-full bg-slate-100 px-3 py-1">
-                <Text className="text-[10px] font-medium text-slate-500">
-                  {itemCount} {itemCount === 1 ? 'item' : 'items'}
-                </Text>
-              </View>
-            </View>
-            <ScrollView className="flex-1" contentContainerClassName="p-3 gap-2">
-              {!items.length ? (
-                <View className="items-center p-8">
-                  <Text className="font-medium text-slate-700">No items yet</Text>
-                  <Text className="mt-2 text-center text-xs text-slate-400">
-                    Choose a product from the list to start an order.
-                  </Text>
-                </View>
-              ) : (
-                items.map((item) => (
-                  <View
-                    key={cartProductKey(item.product)}
-                    className="rounded-2xl border border-slate-100 bg-white p-3.5"
-                  >
-                    <View className="flex-row">
-                      <View className="flex-1 pr-2">
-                        <View className="flex-row items-center gap-1.5">
-                          {item.product.isComboBundle ? (
-                            <View className="rounded-md bg-brand-50 px-1.5 py-0.5">
-                              <Text className="text-[9px] font-bold uppercase text-brand-800">
-                                Combo
-                              </Text>
-                            </View>
-                          ) : null}
-                          <Text className="flex-1 font-semibold text-slate-900" numberOfLines={2}>
-                            {item.product.isComboBundle
-                              ? item.product.promoName || item.product.name
-                              : item.product.name}
-                          </Text>
-                        </View>
-                        <Text className="mt-1 text-[11px] text-slate-500" numberOfLines={2}>
-                          {item.product.isComboBundle
-                            ? comboIncludesLabel(item.product.comboComponents)
-                            : item.product.sku}
-                        </Text>
-                      </View>
-                      <Text className="font-semibold text-slate-900">
-                        {formatMoney(minorToMoney(moneyToMinor(cartLineTotal(item))))}
-                      </Text>
-                    </View>
-                    <View className="mt-3 flex-row items-center gap-2">
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Decrease ${item.product.name}`}
-                        onPress={() =>
-                          setQuantity(
-                            cartProductKey(item.product),
-                            item.quantity - quantityStep(item.product),
-                          )
-                        }
-                        className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
-                      >
-                        <Feather name="minus" size={15} color="#6B6158" />
-                      </Pressable>
-                      <QuantityInput
-                        compact
-                        product={item.product}
-                        quantity={item.quantity}
-                        onChange={(quantity) => setQuantity(cartProductKey(item.product), quantity)}
-                      />
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Increase ${item.product.name}`}
-                        onPress={() =>
-                          setQuantity(
-                            cartProductKey(item.product),
-                            item.quantity + quantityStep(item.product),
-                          )
-                        }
-                        className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
-                      >
-                        <Feather name="plus" size={15} color="#1A593B" />
-                      </Pressable>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Remove ${item.product.name}`}
-                        onPress={() => setQuantity(cartProductKey(item.product), 0)}
-                        className="ml-auto px-2 py-2"
-                      >
-                        <View className="flex-row items-center gap-1">
-                          <Feather name="trash-2" size={12} color="#DC2626" />
-                          <Text className="text-[10px] font-medium text-red-600">Remove</Text>
-                        </View>
-                      </Pressable>
-                    </View>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-            <View className="border-t border-slate-100 p-4">
-              <View className="mb-2 flex-row justify-between">
-                <Text className="text-xs text-slate-500">Subtotal</Text>
-                <Text className="text-xs font-medium">{formatMoney(subtotal)}</Text>
-              </View>
-              <View className="mb-3 flex-row justify-between">
-                <Text className="text-xs text-slate-500">Tax</Text>
-                <Text className="text-xs font-medium">{formatMoney(tax)}</Text>
-              </View>
-              <View className="mb-4 flex-row justify-between border-t border-slate-100 pt-3">
-                <Text className="font-semibold text-slate-900">Total</Text>
-                <Text className="text-lg font-semibold text-slate-900">{formatMoney(total)}</Text>
-              </View>
-              {hasStockConflict ? (
-                <Text className="mb-3 rounded-xl bg-red-50 p-2 text-xs text-red-700">
-                  Piece and pack quantities exceed the shared stock.
-                </Text>
-              ) : null}
-              {activeShift ? (
-                <View className="gap-2">
-                  <Button
-                    title="Continue to Payment"
-                    disabled={!items.length || hasStockConflict}
-                    onPress={() => navigateOnce('/payment')}
-                  />
-                  <View className="flex-row gap-2">
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Open parked sales${heldCount ? `, ${heldCount} parked` : ''}`}
-                      onPress={() => navigateOnce('/food/parked-sales')}
-                      className="min-h-11 flex-1 flex-row items-center justify-center rounded-xl border border-amber-200 bg-amber-50 px-3 active:bg-amber-100"
-                    >
-                      <Feather name="pause-circle" size={16} color="#B45309" />
-                      <Text className="ml-1.5 text-xs font-bold text-amber-900">
-                        Parked{heldCount > 0 ? ` (${heldCount})` : ''}
-                      </Text>
-                    </Pressable>
-                    {items.length ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Hold sale"
-                        disabled={holdMutation.isPending}
-                        onPress={() => setHoldModalVisible(true)}
-                        className={`min-h-11 flex-1 flex-row items-center justify-center rounded-xl border border-slate-200 bg-slate-50 px-3 ${
-                          holdMutation.isPending ? 'opacity-50' : 'active:bg-slate-100'
-                        }`}
-                      >
-                        <Feather name="archive" size={15} color="#475569" />
-                        <Text className="ml-1.5 text-xs font-semibold text-slate-700">
-                          {holdMutation.isPending ? 'Holding…' : 'Hold sale'}
-                        </Text>
-                      </Pressable>
-                    ) : null}
-                  </View>
-                </View>
-              ) : (
-                <Button title="Open a shift to sell" onPress={() => navigateOnce('/registers')} />
-              )}
-              {items.length ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Clear order"
-                  onPress={handleClearCart}
-                  className="mt-3 min-h-10 items-center justify-center"
-                >
-                  <View className="flex-row items-center gap-1">
-                    <Feather name="trash-2" size={13} color="#DC2626" />
-                    <Text className="text-xs font-medium text-red-600">Clear order</Text>
-                  </View>
-                </Pressable>
-              ) : null}
-            </View>
-          </View>
-        </View>
-
-        <Modal visible={holdModalVisible} transparent animationType="fade">
-          <View className="flex-1 items-center justify-center bg-black/40 p-5">
-            <View className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-              <View className="mb-4 flex-row items-start justify-between">
-                <View className="mr-4 flex-1">
-                  <Text className="text-lg font-bold text-slate-950">Hold Current Sale?</Text>
-                  <Text className="mt-1 text-sm text-slate-500">
-                    Park this order to free up checkout for other customers. You can resume it
-                    anytime from Sales & Orders.
-                  </Text>
-                </View>
-                <Pressable
-                  onPress={() => setHoldModalVisible(false)}
-                  className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
-                >
-                  <Feather name="x" size={18} color="#475569" />
-                </Pressable>
-              </View>
-              <View className="mb-5">
-                <Field
-                  label="Optional Customer Tag / Reason"
-                  value={holdNote}
-                  onChangeText={setHoldNote}
-                  placeholder="e.g. Customer stepped out for cash"
-                />
-              </View>
-              <View className="flex-row gap-3">
-                <Pressable
-                  disabled={holdMutation.isPending}
-                  onPress={() => setHoldModalVisible(false)}
-                  className="min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white"
-                >
-                  <Text className="font-semibold text-slate-700">Cancel</Text>
-                </Pressable>
-                <Pressable
-                  disabled={holdMutation.isPending}
-                  onPress={() => holdMutation.mutate()}
-                  className={`min-h-12 flex-[2] items-center justify-center rounded-xl bg-amber-600 ${
-                    holdMutation.isPending ? 'opacity-50' : 'active:bg-amber-700'
-                  }`}
-                >
-                  <Text className="font-bold text-white">
-                    {holdMutation.isPending ? 'Holding…' : 'Confirm & Park Cart'}
-                  </Text>
-                </Pressable>
-              </View>
-            </View>
-          </View>
-        </Modal>
-      </Screen>
+      );
+    }
+    const product = item.product;
+    const quantity = cartQuantities.get(product.id) ?? 0;
+    const available = product.availableQuantity;
+    return (
+      <ProductTile
+        name={product.name}
+        price={product.sellingPrice}
+        available={available}
+        quantity={quantity}
+        disabled={typeof available === 'number' && (available <= 0 || quantity >= available)}
+        large={isTablet}
+        accessibilityLabel={`Add ${product.name} to sale`}
+        onPress={() => addProduct(product)}
+      />
     );
-  }
+  };
+
+  // Empty cells keep the last row's tiles the same width as the others.
+  const tiles: Array<PosRow | null> = [...visibleRows];
+  while (tiles.length % productColumns) tiles.push(null);
 
   return (
     <Screen>
@@ -1156,506 +731,467 @@ export default function PosScreen() {
           focusInput();
         }}
       />
-      <View className={`flex-row items-center justify-between bg-white ${phone ? 'pr-3' : 'pr-4'}`}>
-        <View className="flex-1">
-          <Header
-            title="Point of sale"
-            subtitle={activeShift ? activeShift.registerName : 'No open shift'}
-          />
-        </View>
-        <Pressable
-          onPress={() => navigateOnce('/food/parked-sales')}
-          accessibilityLabel={`Open held carts${heldCount ? `, ${heldCount} saved` : ''}`}
-          className={`flex-row items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 active:bg-slate-100 ${
-            phone ? 'px-2.5 py-2' : 'px-3 py-2'
-          }`}
-        >
-          <Feather name="bookmark" size={14} color="#1A593B" />
-          <Text className="text-xs font-semibold text-slate-700">Held</Text>
-          {heldCount > 0 ? (
-            <View className="min-w-4 items-center justify-center rounded-full bg-brand-700 px-1 py-0.5">
-              <Text className="text-[10px] font-bold text-white">{heldCount}</Text>
+      <CustomerPicker
+        visible={customerPickerVisible}
+        onClose={() => setCustomerPickerVisible(false)}
+      />
+      <View className="flex-1 flex-row bg-slate-50">
+        <View className="min-w-0 flex-1">
+          <View
+            className={`flex-row items-center gap-2.5 ${isTablet ? 'px-6 pt-5' : 'px-[18px] pt-4'}`}
+          >
+            <View className="min-w-0 flex-1">
+              <Text className="text-[22px] font-extrabold tracking-tight text-slate-900">Sell</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${shiftLabel}. Open registers and shifts`}
+                hitSlop={8}
+                onPress={() => navigateOnce('/registers')}
+              >
+                <Text
+                  numberOfLines={1}
+                  className={`mt-0.5 text-slate-500 ${isTablet ? 'text-[13px]' : 'text-xs'}`}
+                >
+                  {shiftLabel}
+                </Text>
+              </Pressable>
             </View>
-          ) : null}
-        </Pressable>
-      </View>
-      <View className={`border-b border-slate-200 bg-white ${phone ? 'p-3' : 'p-4'}`}>
-        {!activeShift ? (
-          <View className={`mb-3 rounded-xl bg-brand-50 ${phone ? 'p-2.5' : 'p-3'}`}>
-            <Text className="font-medium text-brand-900">
-              A shift is required to complete a sale
-            </Text>
-            <Text className="mt-1 text-sm text-slate-600">
-              You can browse products now, then open a register shift before checkout.
-            </Text>
-          </View>
-        ) : null}
-        <TextInput
-          ref={inputRef}
-          value={search}
-          onChangeText={handleSearchChange}
-          autoCapitalize="none"
-          placeholder="Search name, SKU, or scan barcode"
-          className={`${phone ? 'min-h-11 px-3 text-sm' : 'min-h-12 px-4 text-base'} rounded-xl bg-slate-100`}
-          placeholderTextColor="#81776E"
-          selectionColor="#1A593B"
-          returnKeyType={scannerEnabled ? 'done' : 'search'}
-          onSubmitEditing={() => void submitBarcode()}
-          blurOnSubmit={false}
-        />
-        {scannerEnabled ? (
-          <View className="mt-2 flex-row items-center justify-between gap-3">
-            <Text className="flex-1 text-xs text-brand-700">
-              {phone ? 'Scanner ready' : 'Scanner ready · scan a barcode or type it, then press Enter.'}
-            </Text>
+            {heldCount > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Open held sales, ${heldCount} saved`}
+                hitSlop={8}
+                onPress={() => navigateOnce('/food/parked-sales')}
+                className="h-9 flex-row items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 active:bg-slate-100"
+              >
+                <Feather name="bookmark" size={14} color="#1E5B3F" />
+                <Text className="text-[13px] font-semibold text-brand-700">{heldCount} held</Text>
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Scan product with camera"
-              onPress={() =>
-                navigateOnce({
-                  pathname: '/product-scan',
-                  params: { addToCart: '1' },
-                })
-              }
-              className={`${phone ? 'h-11 w-11 px-0' : 'min-h-11 px-3'} items-center justify-center rounded-xl bg-brand-50 active:bg-brand-100`}
+              accessibilityLabel={`Connection: ${syncLabel}`}
+              hitSlop={8}
+              onPress={() => navigateOnce('/offline-sync')}
+              className={`flex-row items-center rounded-full ${
+                isTablet ? 'h-9 gap-2 px-3.5' : 'h-[30px] gap-1.5 px-2.5'
+              } ${synced ? 'bg-brand-50' : 'bg-amber-50'}`}
             >
-              {phone ? (
-                <Feather name="camera" size={18} color="#1A593B" />
-              ) : (
-                <Text className="text-sm font-medium text-brand-700">Use Camera</Text>
-              )}
-            </Pressable>
-          </View>
-        ) : null}
-      </View>
-      <View className={`border-b border-slate-100 bg-white ${phone ? 'px-3 py-2' : 'px-4 py-2.5'}`}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerClassName="gap-2 items-center"
-        >
-          {categories.map((name) => {
-            const selected = name === category;
-            return (
-              <Pressable
-                key={name}
-                accessibilityRole="button"
-                accessibilityState={{ selected }}
-                onPress={() => {
-                  setCategory(name);
-                  focusInput();
-                }}
-                style={{ flexShrink: 0 }}
-                className={`h-9 items-center justify-center rounded-full px-4 ${
-                  selected ? 'bg-brand-700' : 'border border-slate-200 bg-slate-50'
+              <View
+                className={`h-2 w-2 rounded-full ${synced ? 'bg-[#2E8B57]' : 'bg-[#B45309]'}`}
+              />
+              <Text
+                className={`font-semibold ${isTablet ? 'text-[13px]' : 'text-xs'} ${
+                  synced ? 'text-brand-700' : 'text-amber-900'
                 }`}
               >
-                <View className="flex-row items-center gap-1.5">
-                  {name !== 'All' ? (
-                    <Feather
-                      name={categoryIcon(name)}
-                      size={13}
-                      color={selected ? '#FFFFFF' : '#81776E'}
-                    />
-                  ) : null}
-                  <Text
-                    numberOfLines={1}
-                    className={`text-xs font-semibold ${
-                      selected ? 'text-white' : 'text-slate-600'
-                    }`}
-                  >
-                    {name}
-                  </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-      <View className="flex-1 flex-row">
-        <View className="flex-1">
-          {query.isLoading ? (
-            <LoadingState label="Loading products…" />
-          ) : query.isError ? (
-            <ErrorState message={query.error.message} retry={() => void query.refetch()} />
-          ) : (
-            <FlatList
-              key={isTablet ? 'tablet-products' : 'phone-products'}
-              data={visibleRows}
-              numColumns={1}
-              keyExtractor={(item) => item.key}
-              onEndReached={() =>
-                category !== 'Combos' && query.hasNextPage && void query.fetchNextPage()
-              }
-              onEndReachedThreshold={0.4}
-              contentContainerClassName={phone ? 'gap-2 p-3 pb-20' : 'gap-3 p-4 pb-24'}
-              ListEmptyComponent={
-                promotionsQuery.isError && (category === 'All' || category === 'Combos') ? (
-                  <ErrorState
-                    message={promotionsQuery.error.message}
-                    retry={() => void promotionsQuery.refetch()}
-                  />
-                ) : (
-                  <EmptyState
-                    title={category === 'Combos' ? 'No combos' : 'No products'}
-                    message={
-                      category === 'Combos'
-                        ? 'Create an active combo bundle in Promotions, then it will appear here.'
-                        : 'Try a different search or category.'
-                    }
-                  />
-                )
-              }
-              renderItem={({ item, index }) => {
-                if (item.kind === 'combo') {
-                  const soldOut = comboSoldOut(item.promo, cartQuantities);
-                  const summary = item.promo.components
-                    .map((component) =>
-                      component.requiredQuantity > 1
-                        ? `${component.requiredQuantity}× ${component.name}`
-                        : component.name,
-                    )
-                    .join(' + ');
-                  return (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add combo ${item.promo.name} to cart`}
-                      disabled={soldOut}
-                      onPress={() => addCombo(item.promo)}
-                      className={`min-h-16 flex-row items-center rounded-xl border border-slate-100 bg-white active:border-brand-300 active:bg-brand-50 ${
-                        phone ? 'px-3 py-2.5' : 'px-4 py-3'
-                      } ${
-                        soldOut ? 'opacity-50' : ''
-                      }`}
-                    >
-                      <View className={`${phone ? 'mr-2 h-9 w-9' : 'mr-3 h-10 w-10'} items-center justify-center rounded-xl bg-brand-50`}>
-                        <Feather name="package" size={18} color="#1A593B" />
-                      </View>
-                      <View className="flex-1">
-                        <View className="flex-row items-center gap-2">
-                          <Text className="font-semibold text-slate-900">{item.promo.name}</Text>
-                          <View className="rounded-full bg-brand-50 px-2 py-0.5">
-                            <Text className="text-[9px] font-bold uppercase text-brand-800">
-                              Bundle
-                            </Text>
-                          </View>
-                        </View>
-                        <Text className="mt-0.5 text-xs text-slate-500" numberOfLines={1}>
-                          {item.promo.components.length} items · {summary}
-                        </Text>
-                      </View>
-                      <View className="items-end pl-2">
-                        <Text className={`${phone ? 'text-sm' : 'text-base'} font-semibold text-slate-900`}>
-                          {formatMoney(item.promo.comboPrice)}
-                        </Text>
-                      <Text className="mt-0.5 text-xs font-medium text-brand-700">Add bundle</Text>
-                      </View>
-                    </Pressable>
-                  );
-                }
+                {isTablet && synced ? 'Online · synced' : syncLabel}
+              </Text>
+            </Pressable>
+          </View>
 
-                const product = item.product;
-                const quantity = cartQuantities.get(product.id) ?? 0;
-                const soldOut =
-                  product.availableQuantity !== null &&
-                  product.availableQuantity !== undefined &&
-                  (product.availableQuantity <= 0 || quantity >= product.availableQuantity);
+          <View className={`${isTablet ? 'gap-4 px-6 pt-4' : 'gap-2.5 px-[18px] pt-2.5'}`}>
+            <View
+              className={`flex-row items-center border-[1.5px] border-slate-300 bg-white focus-within:border-brand-700 ${
+                isTablet
+                  ? 'h-14 rounded-2xl pl-[18px] pr-3'
+                  : 'h-[50px] rounded-[14px] pl-3.5 pr-1.5'
+              }`}
+            >
+              <Feather name="search" size={isTablet ? 20 : 18} color="#56625A" />
+              <TextInput
+                ref={inputRef}
+                value={search}
+                onChangeText={handleSearchChange}
+                autoCapitalize="none"
+                accessibilityLabel="Search item or scan barcode"
+                placeholder={
+                  !scannerEnabled
+                    ? 'Search item'
+                    : isTablet
+                      ? 'Search item or scan barcode'
+                      : 'Search or scan'
+                }
+                placeholderTextColor="#7A857D"
+                selectionColor="#1E5B3F"
+                returnKeyType={scannerEnabled ? 'done' : 'search'}
+                onSubmitEditing={() => void submitBarcode()}
+                blurOnSubmit={false}
+                style={{ outline: 'none' } as any}
+                className="ml-2.5 h-full min-w-0 flex-1 bg-transparent text-base text-slate-900"
+              />
+              {scannerEnabled ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Scan product with camera"
+                  hitSlop={6}
+                  onPress={() =>
+                    navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })
+                  }
+                  className="h-9 min-w-9 flex-row items-center justify-center gap-1.5 rounded-[10px] bg-slate-100 px-2.5 active:bg-slate-200"
+                >
+                  <Feather name="maximize" size={16} color="#3F4A43" />
+                  {isTablet ? (
+                    <Text className="text-xs font-semibold text-slate-500">
+                      {scanPending ? 'Looking up…' : 'Scanner ready'}
+                    </Text>
+                  ) : null}
+                </Pressable>
+              ) : null}
+            </View>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              className="grow-0"
+              contentContainerClassName="gap-2"
+            >
+              {categories.map((name) => {
+                const selected = name === category;
                 return (
                   <Pressable
+                    key={name}
                     accessibilityRole="button"
-                    accessibilityLabel={`Add ${product.name} to cart`}
-                    disabled={soldOut}
-                    className={`min-h-16 flex-row items-center rounded-xl border border-slate-100 bg-white active:border-brand-300 active:bg-brand-50 ${
-                      phone ? 'px-3 py-2.5' : 'px-4 py-3'
-                    } ${
-                      soldOut ? 'opacity-50' : ''
-                    }`}
-                    onPress={() => addProduct(product)}
-                  >
-                    <View className="flex-1">
-                      <Text className={`${phone ? 'text-sm' : 'text-base'} font-medium text-slate-900`}>
-                        {product.name}
-                      </Text>
-                      <Text className={`${phone ? 'mt-0.5' : 'mt-1'} text-xs text-slate-500`} numberOfLines={1}>
-                        {product.sku}
-                      </Text>
-                    </View>
-                    <View className="items-end">
-                      <Text className={`${phone ? 'text-base' : 'text-lg'} font-semibold text-brand-700`}>
-                        {formatMoney(product.sellingPrice)}
-                      </Text>
-                      <Text className={`${phone ? 'mt-0.5 text-[11px]' : 'mt-1 text-xs'} font-medium text-brand-500`} numberOfLines={1}>
-                        {product.availableQuantity === null ||
-                        product.availableQuantity === undefined
-                          ? quantity
-                            ? `${quantity} in cart`
-                            : '+ Add'
-                          : product.availableQuantity <= 0
-                            ? 'Sold out'
-                            : `${product.availableQuantity} ${product.unit ?? 'piece'} in stock${
-                                quantity ? ` · ${quantity} in cart` : ''
-                              }`}
-                      </Text>
-                    </View>
-                  </Pressable>
-                );
-              }}
-            />
-          )}
-        </View>
-        {isTablet ? (
-          <View className="w-[360px] border-l border-brand-100 bg-white">
-            <View className="border-b border-slate-100 px-5 py-4">
-              <Text className="text-xl font-semibold text-brand-900">Current order</Text>
-              <Text className="mt-1 text-sm text-slate-500">
-                {items.reduce((sum, item) => sum + item.quantity, 0)} items
-              </Text>
-            </View>
-            <ScrollView className="flex-1" contentContainerClassName="p-4 gap-3">
-              {!items.length ? (
-                <View className="items-center rounded-2xl bg-slate-50 p-8">
-                  <Text className="font-medium text-slate-700">Your order is empty</Text>
-                  <Text className="mt-2 text-center text-sm text-slate-500">
-                    Select a product on the left or scan its barcode.
-                  </Text>
-                </View>
-              ) : (
-                items.map((item) => {
-                  const hasPromo = activePromo?.appliedProductIds.has(item.product.id);
-                  return (
-                    <View
-                      key={cartProductKey(item.product)}
-                      className="rounded-2xl border border-slate-100 p-4"
-                    >
-                      <View className="flex-row">
-                        <View className="flex-1 pr-3">
-                          <View className="flex-row items-center gap-1.5">
-                            {item.product.isComboBundle ? (
-                              <View className="rounded-md bg-brand-50 px-1.5 py-0.5">
-                                <Text className="text-[9px] font-bold uppercase text-brand-800">
-                                  Combo
-                                </Text>
-                              </View>
-                            ) : null}
-                            <Text className="flex-1 font-medium text-slate-900" numberOfLines={2}>
-                              {item.product.isComboBundle
-                                ? item.product.promoName || item.product.name
-                                : item.product.name}
-                            </Text>
-                          </View>
-                          <Text className="mt-1 text-xs text-slate-500" numberOfLines={2}>
-                            {item.product.isComboBundle
-                              ? comboIncludesLabel(item.product.comboComponents)
-                              : `${formatMoney(item.product.sellingPrice)} per ${item.product.unit ?? 'piece'}`}
-                          </Text>
-                          {hasPromo && !item.product.isComboBundle ? (
-                            <View className="mt-1 flex-row items-center gap-1 self-start rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5">
-                              <Feather name="trending-up" size={10} color="#047857" />
-                              <Text className="text-[10px] font-bold text-emerald-800">
-                                {activePromo?.name || 'Volume Discount Applied'}
-                              </Text>
-                            </View>
-                          ) : null}
-                        </View>
-                        <Text className="font-semibold text-brand-700">
-                          {formatMoney(minorToMoney(moneyToMinor(cartLineTotal(item))))}
-                        </Text>
-                      </View>
-                      <View className="mt-3 flex-row items-center">
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Decrease ${item.product.name}`}
-                          onPress={() =>
-                            setQuantity(
-                              cartProductKey(item.product),
-                              item.quantity - quantityStep(item.product),
-                            )
-                          }
-                          className="h-10 w-10 items-center justify-center rounded-xl bg-slate-100"
-                        >
-                          <Text className="text-xl font-medium text-slate-700">−</Text>
-                        </Pressable>
-                        <QuantityInput
-                          product={item.product}
-                          quantity={item.quantity}
-                          onChange={(quantity) =>
-                            setQuantity(cartProductKey(item.product), quantity)
-                          }
-                        />
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Increase ${item.product.name}`}
-                          disabled={
-                            !item.product.isComboBundle &&
-                            item.product.availableQuantity !== null &&
-                            item.product.availableQuantity !== undefined &&
-                            item.quantity >= item.product.availableQuantity
-                          }
-                          onPress={() =>
-                            setQuantity(
-                              cartProductKey(item.product),
-                              item.quantity + quantityStep(item.product),
-                            )
-                          }
-                          className="h-10 w-10 items-center justify-center rounded-xl bg-brand-100 disabled:opacity-40"
-                        >
-                          <Text className="text-xl font-medium text-brand-900">+</Text>
-                        </Pressable>
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={`Remove ${item.product.name}`}
-                          onPress={() => setQuantity(cartProductKey(item.product), 0)}
-                          className="ml-auto px-2 py-2"
-                        >
-                          <Feather name="trash-2" size={16} color="#DC2626" />
-                        </Pressable>
-                      </View>
-                    </View>
-                  );
-                })
-              )}
-            </ScrollView>
-            <View className="border-t border-brand-100 p-5">
-              <View className="mb-3 gap-1">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-xs text-slate-500">Subtotal</Text>
-                  <Text className="text-xs font-semibold text-slate-800">
-                    {formatMoney(posSubtotal)}
-                  </Text>
-                </View>
-                {activePromo ? (
-                  <View className="flex-row items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-1.5">
-                    <View className="flex-row items-center gap-1.5">
-                      <Feather name="trending-up" size={12} color="#047857" />
-                      <Text className="text-xs font-bold text-emerald-900">{activePromo.name}</Text>
-                    </View>
-                    <Text className="text-xs font-black text-emerald-700">
-                      -{formatMoney(activePromo.discountMoney)}
-                    </Text>
-                  </View>
-                ) : null}
-                <View className="flex-row items-end justify-between border-t border-slate-100 pt-2">
-                  <Text className="text-base font-bold text-slate-900">Total</Text>
-                  <Text className="text-2xl font-black text-brand-700">
-                    {formatMoney(posTotal)}
-                  </Text>
-                </View>
-              </View>
-              {hasStockConflict ? (
-                <Text className="mb-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                  Piece and pack quantities exceed the shared stock.
-                </Text>
-              ) : null}
-              {activeShift ? (
-                <Button
-                  title="Continue to payment"
-                  disabled={!items.length || hasStockConflict}
-                  onPress={() => navigateOnce('/payment')}
-                />
-              ) : (
-                <Button title="Open a shift to sell" onPress={() => navigateOnce('/registers')} />
-              )}
-            </View>
-          </View>
-        ) : null}
-      </View>
-      {!isTablet ? (
-        <View className={`border-t border-slate-200 bg-white ${phone ? 'p-2.5 shadow-none' : 'p-3 shadow-sm'}`}>
-          {activeShift ? (
-            items.length > 0 ? (
-              <View className="flex-row items-center gap-2">
-                <Pressable
-                  onPress={handleClearCart}
-                  className={`${phone ? 'h-11 w-11' : 'h-12 w-12'} items-center justify-center rounded-xl bg-rose-500 active:bg-rose-600`}
-                  accessibilityLabel="Clear cart items"
-                >
-                  <Feather name="trash-2" size={18} color="#FFFFFF" />
-                </Pressable>
-
-                <Pressable
-                  onPress={() => setHoldModalVisible(true)}
-                  disabled={holdMutation.isPending}
-                  className={`${phone ? 'h-11 px-3' : 'h-12 px-3.5'} flex-row items-center justify-center rounded-xl bg-amber-600 ${
-                    holdMutation.isPending ? 'opacity-50' : 'active:bg-amber-700'
-                  }`}
-                  accessibilityLabel="Hold sale"
-                >
-                  <Feather name="pause-circle" size={18} color="#FFFFFF" />
-                  <Text className="ml-1.5 font-bold text-white text-xs">Hold</Text>
-                </Pressable>
-
-                <View className="flex-1">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Open cart"
-                    onPress={() => navigateOnce('/cart')}
-                    className={`${phone ? 'min-h-11' : 'min-h-12'} flex-row items-center justify-center rounded-xl bg-brand-700 px-3 active:bg-brand-800`}
+                    accessibilityState={{ selected }}
+                    hitSlop={{ top: 4, bottom: 4 }}
+                    onPress={() => {
+                      setCategory(name);
+                      focusInput();
+                    }}
+                    className={`shrink-0 items-center justify-center rounded-full border ${
+                      isTablet ? 'h-10 px-[18px]' : 'h-9 px-4'
+                    } ${selected ? 'border-brand-700 bg-brand-700' : 'border-slate-300 bg-white'}`}
                   >
                     <Text
                       numberOfLines={1}
-                      className="shrink text-center text-sm font-bold text-white"
+                      className={`text-sm ${
+                        selected ? 'font-bold text-white' : 'font-semibold text-slate-900'
+                      }`}
                     >
-                      Cart · {items.reduce((sum, item) => sum + item.quantity, 0)} Items ·{' '}
+                      {name}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+
+          <View className="flex-1">
+            {query.isLoading ? (
+              <LoadingState label="Loading products…" />
+            ) : query.isError ? (
+              <ErrorState message={query.error.message} retry={() => void query.refetch()} />
+            ) : (
+              <FlatList
+                key={`products-${productColumns}`}
+                data={tiles}
+                numColumns={productColumns}
+                columnWrapperClassName={isTablet ? 'gap-3' : 'gap-2.5'}
+                keyExtractor={(item, index) => item?.key ?? `empty-${index}`}
+                onEndReached={() =>
+                  category !== 'Combos' && query.hasNextPage && void query.fetchNextPage()
+                }
+                onEndReachedThreshold={0.4}
+                contentContainerClassName={
+                  isTablet ? 'gap-3 px-6 pb-6 pt-4' : 'gap-2.5 px-[18px] pb-4 pt-3'
+                }
+                ListEmptyComponent={
+                  promotionsQuery.isError && (category === 'All' || category === 'Combos') ? (
+                    <ErrorState
+                      message={promotionsQuery.error.message}
+                      retry={() => void promotionsQuery.refetch()}
+                    />
+                  ) : (
+                    <EmptyState
+                      title={category === 'Combos' ? 'No combos' : 'No items found'}
+                      message={
+                        category === 'Combos'
+                          ? 'Create an active combo in Promotions and it will appear here.'
+                          : 'Try a different search or category.'
+                      }
+                    />
+                  )
+                }
+                renderItem={({ item }) => (item ? renderTile(item) : <View className="flex-1" />)}
+              />
+            )}
+          </View>
+
+          {!isTablet && (!activeShift || items.length) ? (
+            <View className="px-[18px] pb-3 pt-1.5">
+              {hasStockConflict ? (
+                <Text className="mb-2 rounded-xl bg-red-50 p-2.5 text-[13px] text-red-700">
+                  Not enough stock for everything in this sale.
+                </Text>
+              ) : null}
+              {!activeShift ? (
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => navigateOnce('/registers')}
+                  className="h-[62px] items-center justify-center rounded-2xl bg-brand-700 active:bg-brand-800"
+                >
+                  <Text className="text-[17px] font-extrabold text-white">
+                    Open a shift to sell
+                  </Text>
+                </Pressable>
+              ) : (
+                <View className="h-[62px] flex-row overflow-hidden rounded-2xl bg-brand-700">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`View or change the ${itemCount} items in this sale`}
+                    onPress={() => navigateOnce('/cart')}
+                    className="h-full justify-center pl-[18px] pr-3 active:bg-brand-800"
+                  >
+                    <View className="h-[30px] min-w-[30px] flex-row items-center justify-center gap-0.5 rounded-full bg-white/20 px-2">
+                      <Text className="text-sm font-extrabold text-white">{itemCount}</Text>
+                      <Feather name="chevron-up" size={14} color="#FFFFFF" />
+                    </View>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Charge ${formatMoney(posTotal)}`}
+                    disabled={hasStockConflict}
+                    onPress={() => navigateOnce('/payment')}
+                    className={`h-full flex-1 flex-row items-center justify-between pr-[18px] active:bg-brand-800 ${
+                      hasStockConflict ? 'opacity-40' : ''
+                    }`}
+                  >
+                    <Text className="text-[17px] font-extrabold text-white">Charge</Text>
+                    <Text className="text-[19px] font-extrabold text-white">
                       {formatMoney(posTotal)}
                     </Text>
-                    <View className="ml-2">
-                      <Feather name="arrow-right" size={16} color="#FFFFFF" />
-                      </View>
-                    </Pressable>
+                  </Pressable>
                 </View>
-              </View>
-            ) : null
-          ) : (
-            <Button title="Open a shift to sell" onPress={() => navigateOnce('/registers')} />
-          )}
+              )}
+            </View>
+          ) : null}
         </View>
-      ) : null}
 
-      <Modal visible={holdModalVisible} transparent animationType="fade">
-        <View className="flex-1 items-center justify-center bg-black/40 p-5">
-          <View className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
-            <View className="mb-4 flex-row items-start justify-between">
-              <View className="mr-4 flex-1">
-                <Text className="text-lg font-bold text-slate-950">Hold Current Sale?</Text>
-                <Text className="mt-1 text-sm text-slate-500">
-                  Park this order to free up checkout for other customers. You can resume it anytime
-                  from Parked Sales.
+        {isTablet ? (
+          <View
+            className="border-l border-slate-200 bg-white"
+            style={{ width: width >= 1200 ? 380 : 330 }}
+          >
+            <View className="flex-row items-center justify-between gap-3 px-[22px] pb-3 pt-5">
+              <Text className="text-lg font-extrabold text-slate-900">Current sale</Text>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Customer: ${customerLabel}. Change`}
+                hitSlop={4}
+                onPress={() => setCustomerPickerVisible(true)}
+                className="h-9 max-w-[180px] flex-row items-center gap-1.5 rounded-[10px] border border-slate-300 px-3 active:bg-slate-100"
+              >
+                <Feather name="user" size={15} color="#15211A" />
+                <Text numberOfLines={1} className="shrink text-[13px] font-semibold text-slate-900">
+                  {customerLabel}
+                </Text>
+              </Pressable>
+            </View>
+            <ScrollView className="flex-1" contentContainerClassName="px-[22px] pb-3">
+              {!items.length ? (
+                <View className="items-center py-16">
+                  <Text className="text-[15px] font-semibold text-slate-900">No items yet</Text>
+                  <Text className="mt-1 text-center text-[13px] text-slate-500">
+                    Tap an item or scan a barcode.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {items.map((item) => {
+                    const key = cartProductKey(item.product);
+                    const name = item.product.isComboBundle
+                      ? item.product.promoName || item.product.name
+                      : item.product.name;
+                    return (
+                      <View
+                        key={key}
+                        className="flex-row items-center gap-2.5 border-b border-slate-100 py-3.5"
+                      >
+                        <View className="min-w-0 flex-1">
+                          <Text
+                            numberOfLines={2}
+                            className="text-[15px] font-semibold text-slate-900"
+                          >
+                            {name}
+                          </Text>
+                          <Text numberOfLines={2} className="mt-0.5 text-[13px] text-slate-500">
+                            {item.product.isComboBundle
+                              ? comboIncludesLabel(item.product.comboComponents)
+                              : `${formatMoney(item.product.sellingPrice)} each`}
+                          </Text>
+                          {activePromo?.appliedProductIds.has(item.product.id) &&
+                          !item.product.isComboBundle ? (
+                            <Text className="mt-0.5 text-xs font-semibold text-brand-700">
+                              {activePromo.name || 'Discount applied'}
+                            </Text>
+                          ) : null}
+                        </View>
+                        <View className="flex-row items-center gap-1">
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`Less ${name}`}
+                            hitSlop={4}
+                            onPress={() =>
+                              setQuantity(key, item.quantity - quantityStep(item.product))
+                            }
+                            className="h-9 w-9 items-center justify-center rounded-[10px] border border-slate-300 bg-white active:bg-slate-100"
+                          >
+                            <Feather name="minus" size={16} color="#15211A" />
+                          </Pressable>
+                          <QuantityInput
+                            plain
+                            product={item.product}
+                            quantity={item.quantity}
+                            onChange={(quantity) => setQuantity(key, quantity)}
+                          />
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={`More ${name}`}
+                            hitSlop={4}
+                            onPress={() =>
+                              setQuantity(key, item.quantity + quantityStep(item.product))
+                            }
+                            className="h-9 w-9 items-center justify-center rounded-[10px] bg-brand-50 active:bg-brand-100"
+                          >
+                            <Feather name="plus" size={16} color="#1E5B3F" />
+                          </Pressable>
+                        </View>
+                        <Text className="min-w-[64px] text-right text-[15px] font-bold text-slate-900">
+                          {formatMoney(cartLineTotal(item))}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                  {activeShift ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={hasStockConflict}
+                      onPress={() =>
+                        navigateOnce({ pathname: '/payment', params: { discount: '1' } })
+                      }
+                      className="mt-2 min-h-11 justify-center self-start"
+                    >
+                      <Text className="text-sm font-semibold text-brand-700">
+                        + Add discount (Senior / PWD, %)
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              )}
+            </ScrollView>
+            <View className="gap-1.5 border-t border-slate-200 px-[22px] pb-[22px] pt-4">
+              <View className="flex-row justify-between">
+                <Text className="text-sm text-slate-500">
+                  {itemCount} {itemCount === 1 ? 'item' : 'items'}
+                </Text>
+                <Text className="text-sm text-slate-500">{formatMoney(posSubtotal)}</Text>
+              </View>
+              {activePromo ? (
+                <View className="flex-row justify-between gap-3">
+                  <Text numberOfLines={1} className="shrink text-[13px] text-brand-700">
+                    {activePromo.name}
+                  </Text>
+                  <Text className="text-[13px] text-brand-700">
+                    -{formatMoney(activePromo.discountMoney)}
+                  </Text>
+                </View>
+              ) : null}
+              {vat ? (
+                <View className="flex-row justify-between">
+                  <Text className="text-[13px] text-slate-500">{vat.label}</Text>
+                  <Text className="text-[13px] text-slate-500">{formatMoney(vat.amount)}</Text>
+                </View>
+              ) : null}
+              <View className="mt-1 flex-row items-baseline justify-between">
+                <Text className="text-base font-bold text-slate-900">Total</Text>
+                <Text className="text-[32px] font-extrabold tracking-tight text-slate-900">
+                  {formatMoney(posTotal)}
                 </Text>
               </View>
+              {hasStockConflict ? (
+                <Text className="rounded-xl bg-red-50 p-2.5 text-[13px] text-red-700">
+                  Not enough stock for everything in this sale.
+                </Text>
+              ) : null}
               <Pressable
-                onPress={() => setHoldModalVisible(false)}
-                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
-              >
-                <Feather name="x" size={18} color="#475569" />
-              </Pressable>
-            </View>
-            <View className="mb-5">
-              <Field
-                label="Optional Customer Tag / Reason"
-                value={holdNote}
-                onChangeText={setHoldNote}
-                placeholder="e.g. Customer stepped out for cash"
-              />
-            </View>
-            <View className="flex-row gap-3">
-              <Pressable
-                disabled={holdMutation.isPending}
-                onPress={() => setHoldModalVisible(false)}
-                className="min-h-12 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white"
-              >
-                <Text className="font-semibold text-slate-700">Cancel</Text>
-              </Pressable>
-              <Pressable
-                disabled={holdMutation.isPending}
-                onPress={() => holdMutation.mutate()}
-                className={`min-h-12 flex-[2] items-center justify-center rounded-xl bg-amber-600 ${
-                  holdMutation.isPending ? 'opacity-50' : 'active:bg-amber-700'
+                accessibilityRole="button"
+                disabled={Boolean(activeShift) && (!items.length || hasStockConflict)}
+                onPress={() => navigateOnce(activeShift ? '/payment' : '/registers')}
+                className={`mt-2 h-16 items-center justify-center rounded-2xl bg-brand-700 active:bg-brand-800 ${
+                  activeShift && (!items.length || hasStockConflict) ? 'opacity-40' : ''
                 }`}
               >
-                <Text className="font-bold text-white">
-                  {holdMutation.isPending ? 'Holding…' : 'Confirm & Park Cart'}
+                <Text className="text-[19px] font-extrabold text-white">
+                  {!activeShift
+                    ? 'Open a shift to sell'
+                    : items.length
+                      ? `Charge ${formatMoney(posTotal)}`
+                      : 'Charge'}
                 </Text>
               </Pressable>
+              <View className="mt-1 flex-row gap-2">
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={!items.length || !activeShift || holdMutation.isPending}
+                  onPress={() => setHoldModalVisible(true)}
+                  className={`h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 active:bg-slate-100 ${
+                    !items.length || !activeShift ? 'opacity-40' : ''
+                  }`}
+                >
+                  <Text className="text-sm font-semibold text-slate-900">
+                    {holdMutation.isPending ? 'Holding…' : 'Hold sale'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Clear sale"
+                  disabled={!items.length}
+                  onPress={handleClearCart}
+                  className={`h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 active:bg-slate-100 ${
+                    !items.length ? 'opacity-40' : ''
+                  }`}
+                >
+                  <Text className="text-sm font-semibold text-[#9A3412]">Clear</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        ) : null}
+      </View>
+
+      <Modal
+        visible={holdModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setHoldModalVisible(false)}
+      >
+        <View className="flex-1 items-center justify-center bg-black/40 p-5">
+          <View className="w-full max-w-md rounded-3xl bg-white p-6">
+            <Text className="text-lg font-extrabold text-slate-900">Hold this sale?</Text>
+            <Text className="mb-4 mt-1 text-sm text-slate-500">
+              Serve other customers first, then bring it back from the held sales button.
+            </Text>
+            <Field
+              label="Name or note (optional)"
+              value={holdNote}
+              onChangeText={setHoldNote}
+              placeholder="e.g. Customer went to get cash"
+            />
+            <View className="mt-2 flex-row gap-3">
+              <View className="flex-1">
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  disabled={holdMutation.isPending}
+                  onPress={() => setHoldModalVisible(false)}
+                />
+              </View>
+              <View className="flex-1">
+                <Button
+                  title={holdMutation.isPending ? 'Holding…' : 'Hold sale'}
+                  disabled={holdMutation.isPending}
+                  onPress={() => holdMutation.mutate()}
+                />
+              </View>
             </View>
           </View>
         </View>

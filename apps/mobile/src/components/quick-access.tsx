@@ -27,10 +27,6 @@ const destinations: Array<{
   { href: '/product-variants', label: 'Variants', shortLabel: 'Variants', icon: 'layers' },
 ];
 
-// Keep the persistent bar focused on the five day-to-day actions. Customers
-// remains available in the sidebar and More area, without taking a quick key.
-const quickKeyDestinations = destinations.filter((item) => item.href !== '/customers').slice(0, 5);
-
 export function QuickAccess({
   routes,
   title = 'Quick actions',
@@ -68,7 +64,7 @@ export function QuickAccess({
             className="min-h-11 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 hover:border-slate-300 hover:bg-slate-50 active:bg-brand-50"
           >
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-slate-100">
-              <Feather name={item.icon} size={15} color="#637169" />
+              <Feather name={item.icon} size={15} color="#56625A" />
             </View>
             <Text className="flex-1 text-sm font-medium text-slate-800">{item.label}</Text>
           </Pressable>
@@ -78,7 +74,25 @@ export function QuickAccess({
   );
 }
 
-/** Persistent, permission-aware actions for the compact navigation bar. */
+const bottomTabs: Array<{
+  href: Href;
+  label: string;
+  icon: ComponentProps<typeof Feather>['name'];
+  /** Sidebar route that grants access, when it differs from the tab's own route. */
+  gate?: string;
+}> = [
+  { href: '/(tabs)/pos', label: 'Sell', icon: 'shopping-cart' },
+  { href: '/(tabs)/sales', label: 'Orders', icon: 'file-text' },
+  { href: '/products', label: 'Items', icon: 'box' },
+  { href: '/reports', label: 'Reports', icon: 'bar-chart-2', gate: '/reports/overview' },
+];
+const moreTab = { href: '/(tabs)/more' as Href, label: 'More', icon: 'more-horizontal' as const };
+
+/**
+ * Persistent, permission-aware bottom navigation: Sell, Orders, Items, Reports, More.
+ * Shown on phones and portrait tablets only; wide screens already have the sidebar,
+ * so they keep the Ctrl+number shortcuts without a second navigation bar.
+ */
 export function QuickActionBar() {
   const sections = useVisibleNavigation();
   const pathname = usePathname();
@@ -91,12 +105,12 @@ export function QuickActionBar() {
       ),
     ),
   );
-  const items = quickKeyDestinations.filter((item) => allowed.has(String(item.href)));
-  const phone = width < 640;
+  const items = [...bottomTabs.filter((item) => allowed.has(item.gate ?? String(item.href))), moreTab];
+  const showBar = width < 768;
 
   useEffect(() => {
     // React Native also defines `window`, but it has no browser event API.
-    if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+    if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.addEventListener) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return;
       const shortcutIndex = Number(event.key) - 1;
@@ -121,47 +135,42 @@ export function QuickActionBar() {
     return () => window.removeEventListener('keydown', onKeyDown, true);
   }, [items, pathname]);
 
-  if (!items.length) return null;
+  if (!showBar || items.length < 2) return null;
+  // Today's overview is the owner's report summary, so it belongs to the Reports tab.
+  const activeIndex = items.findIndex((item) =>
+    pathname === '/' ? item.label === 'Reports' : isPathActive(pathname, item.href),
+  );
   return (
     <View
-      className="border-t border-slate-200 bg-white px-3 pt-2"
-      style={{ paddingBottom: Math.max(8, insets.bottom) }}
+      className="flex-row border-t border-slate-200 bg-white px-2 pt-1.5"
+      style={{ paddingBottom: Math.max(6, insets.bottom) }}
     >
-      <View className="flex-row w-full gap-1">
-        {items.map((item, index) => {
-          const active = isPathActive(pathname, item.href);
-          const shortcut = `Ctrl ${index + 1}`;
-          return (
-            <Pressable
-              key={String(item.href)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
-              accessibilityHint={shortcut ? `Keyboard shortcut: ${shortcut}` : undefined}
-              onPress={() => { if (!active) navigateOnce(item.href); }}
-              className={`min-h-12 items-center justify-center gap-1 rounded-xl border px-2 py-1.5 ${
-                active
-                  ? 'border-brand-200 bg-brand-50'
-                  : 'border-transparent bg-white active:border-slate-200 active:bg-slate-50'
-              }`}
-              style={{
-                flexBasis: 0,
-                flexGrow: 1,
-                flexShrink: 1,
-                minWidth: 0,
-              }}
+      {items.map((item, index) => {
+        // Pages without their own tab (customers, stock, settings…) live under More.
+        const active = activeIndex === -1 ? item === moreTab : index === activeIndex;
+        return (
+          <Pressable
+            key={String(item.href)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={item.label}
+            accessibilityHint={`Keyboard shortcut: Ctrl ${index + 1}`}
+            onPress={() => {
+              if (!active || item === moreTab) navigateOnce(item.href);
+            }}
+            className="min-h-14 items-center justify-center gap-1"
+            style={{ flexBasis: 0, flexGrow: 1, minWidth: 0 }}
+          >
+            <Feather name={item.icon} size={22} color={active ? '#1E5B3F' : '#56625A'} />
+            <Text
+              numberOfLines={1}
+              className={`text-[11px] ${active ? 'font-bold text-brand-700' : 'font-semibold text-slate-500'}`}
             >
-              <Feather name={item.icon} size={17} color={active ? '#1A593B' : '#637169'} />
-              <Text
-                numberOfLines={1}
-                className={`${phone ? 'text-[10px]' : 'text-[11px]'} font-semibold ${active ? 'text-brand-800' : 'text-slate-600'}`}
-              >
-                {phone ? item.shortLabel : item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+              {item.label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }

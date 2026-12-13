@@ -4,7 +4,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -12,6 +11,7 @@ import {
   KeyboardAvoidingView,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -487,19 +487,19 @@ function PromotionsContent() {
 
       <View className="border-b border-slate-100 bg-white px-4 py-3">
         <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#81776E" />
+          <Feather name="search" size={17} color="#56625A" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search promotions…"
-            placeholderTextColor="#81776E"
-            selectionColor="#1A593B"
+            placeholderTextColor="#56625A"
+            selectionColor="#1E5B3F"
             style={{ outline: 'none' } as object}
             className="ml-2 flex-1 min-h-11 bg-transparent text-sm text-slate-900"
           />
           {search ? (
             <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
-              <Feather name="x" size={16} color="#81776E" />
+              <Feather name="x" size={16} color="#56625A" />
             </Pressable>
           ) : null}
         </View>
@@ -670,7 +670,7 @@ function PromotionsContent() {
                 onPress={closeModal}
                 className="h-10 w-10 items-center justify-center rounded-xl bg-slate-100 active:bg-slate-200"
               >
-                <Feather name="x" size={18} color="#475569" />
+                <Feather name="x" size={18} color="#3F4A43" />
               </Pressable>
             </View>
 
@@ -707,7 +707,7 @@ function PromotionsContent() {
                         <Feather
                           name={option.icon}
                           size={14}
-                          color={selected ? '#FFFFFF' : '#1A593B'}
+                          color={selected ? '#FFFFFF' : '#1E5B3F'}
                         />
                         <Text
                           className={`ml-1.5 text-sm font-semibold ${
@@ -789,13 +789,13 @@ function PromotionsContent() {
                   </View>
 
                   <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-white px-3">
-                    <Feather name="search" size={16} color="#81776E" />
+                    <Feather name="search" size={16} color="#56625A" />
                     <TextInput
                       value={productSearch}
                       onChangeText={setProductSearch}
                       placeholder="Search name or SKU…"
-                      placeholderTextColor="#81776E"
-                      selectionColor="#1A593B"
+                      placeholderTextColor="#56625A"
+                      selectionColor="#1E5B3F"
                       autoCorrect={false}
                       autoCapitalize="none"
                       returnKeyType="search"
@@ -809,7 +809,7 @@ function PromotionsContent() {
                         onPress={() => setProductSearch('')}
                         hitSlop={8}
                       >
-                        <Feather name="x" size={16} color="#81776E" />
+                        <Feather name="x" size={16} color="#56625A" />
                       </Pressable>
                     ) : null}
                   </View>
@@ -898,7 +898,7 @@ function PromotionsContent() {
                               onPress={() => updateProductQty(product.productId, -1)}
                               className="h-8 w-8 items-center justify-center rounded-lg bg-slate-100"
                             >
-                              <Feather name="minus" size={14} color="#334155" />
+                              <Feather name="minus" size={14} color="#3F4A43" />
                             </Pressable>
                             <Text className="w-6 text-center text-sm font-bold text-slate-900">
                               {product.quantity}
@@ -909,7 +909,7 @@ function PromotionsContent() {
                               onPress={() => updateProductQty(product.productId, 1)}
                               className="h-8 w-8 items-center justify-center rounded-lg bg-slate-100"
                             >
-                              <Feather name="plus" size={14} color="#334155" />
+                              <Feather name="plus" size={14} color="#3F4A43" />
                             </Pressable>
                             <Pressable
                               accessibilityRole="button"

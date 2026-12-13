@@ -1,6 +1,7 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useQuery } from '@tanstack/react-query';
@@ -131,7 +132,7 @@ function PurchasingContent() {
                 section === key ? 'border-b-2 border-brand-700 bg-brand-50' : ''
               }`}
             >
-              <Feather name={icon} size={16} color={section === key ? '#1A593B' : '#81776E'} />
+              <Feather name={icon} size={16} color={section === key ? '#1E5B3F' : '#56625A'} />
               <Text
                 numberOfLines={2}
                 className={`mt-1 text-center text-xs font-medium ${
@@ -147,12 +148,12 @@ function PurchasingContent() {
       {section === 'orders' ? (
         <View className="bg-white px-4 py-3">
           <View className="self-center w-full max-w-5xl flex-row items-center rounded-xl bg-slate-100 px-4">
-            <Feather name="search" size={17} color="#81776E" />
+            <Feather name="search" size={17} color="#56625A" />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search order number or supplier"
-              placeholderTextColor="#81776E"
+              placeholderTextColor="#56625A"
               className="min-h-12 flex-1 px-3 text-slate-900"
             />
           </View>
@@ -176,7 +177,7 @@ function PurchasingContent() {
                     className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-4 active:bg-brand-50"
                   >
                     <View className="mr-4 h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                      <Feather name="file-text" size={19} color="#1A593B" />
+                      <Feather name="file-text" size={19} color="#1E5B3F" />
                     </View>
                     <View className="flex-1">
                       <View className="flex-row flex-wrap items-center gap-2">
@@ -240,7 +241,7 @@ function PurchasingContent() {
                     className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-4"
                   >
                     <View className="mr-4 h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                      <Feather name="truck" size={19} color="#1A593B" />
+                      <Feather name="truck" size={19} color="#1E5B3F" />
                     </View>
                     <View className="flex-1">
                       <View className="flex-row items-center gap-2">
@@ -278,7 +279,7 @@ function PurchasingContent() {
                   <View className="rounded-2xl border border-brand-100 bg-brand-50 p-5">
                     <View className="mb-4 flex-row items-start">
                       <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                        <Feather name="corner-up-left" size={18} color="#1A593B" />
+                        <Feather name="corner-up-left" size={18} color="#1E5B3F" />
                       </View>
                       <View className="flex-1">
                         <Text className="font-semibold text-slate-900">
@@ -328,7 +329,7 @@ function PurchasingContent() {
                             <Feather
                               name="chevron-right"
                               size={16}
-                              color="#1A593B"
+                              color="#1E5B3F"
                               style={{ marginLeft: 6 }}
                             />
                           </Pressable>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HardwareModuleCode } from '@ximo/shared';
@@ -135,7 +136,7 @@ function HardwareContent() {
             {/* Informational banner */}
             <View className="flex-row items-center rounded-2xl border border-brand-200 bg-brand-50/80 p-4">
               <View className="mr-3.5 h-10 w-10 items-center justify-center rounded-xl bg-brand-100">
-                <Feather name="cpu" size={18} color="#1A593B" />
+                <Feather name="cpu" size={18} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="text-xs font-bold text-brand-950">

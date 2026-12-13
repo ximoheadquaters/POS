@@ -3,13 +3,13 @@ import {
   FlatList,
   Modal,
   Pressable,
-  ScrollView,
   Switch,
   Text,
   TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -146,7 +146,7 @@ function ProductChooserModal({
               onPress={onClose}
               className="h-9 w-9 items-center justify-center rounded-full bg-slate-100 active:bg-slate-200"
             >
-              <Feather name="x" size={18} color="#475569" />
+              <Feather name="x" size={18} color="#3F4A43" />
             </Pressable>
           </View>
 
@@ -157,7 +157,7 @@ function ProductChooserModal({
                 : 'border-slate-300 bg-slate-50'
             }`}
           >
-            <Feather name="search" size={16} color={isSearchFocused ? '#15803D' : '#64748B'} />
+            <Feather name="search" size={16} color={isSearchFocused ? '#15803D' : '#56625A'} />
             <TextInput
               value={search}
               onChangeText={setSearch}
@@ -170,7 +170,7 @@ function ProductChooserModal({
             />
             {search ? (
               <Pressable onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color="#64748B" />
+                <Feather name="x" size={16} color="#56625A" />
               </Pressable>
             ) : null}
           </View>
@@ -546,7 +546,7 @@ function ProductVariantsContent() {
             onFocus={() => setFocusedField('name')}
             onBlur={() => setFocusedField(null)}
             placeholder="e.g. PACK of 25g"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7A857D"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -559,7 +559,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             autoCapitalize="characters"
             placeholder="SKU"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7A857D"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -624,7 +624,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder={`e.g. 12`}
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7A857D"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -637,7 +637,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7A857D"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -650,7 +650,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#7A857D"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -664,7 +664,7 @@ function ProductVariantsContent() {
           onFocus={() => setFocusedField('barcode')}
           onBlur={() => setFocusedField(null)}
           placeholder="Scan or type barcode"
-          placeholderTextColor="#94A3B8"
+          placeholderTextColor="#7A857D"
           className="w-full py-2.5 text-sm text-slate-900"
           style={{ outline: 'none' } as object}
         />
@@ -687,7 +687,7 @@ function ProductVariantsContent() {
           value={isPortioningContainer}
           onValueChange={setIsPortioningContainer}
           trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-          thumbColor={isPortioningContainer ? '#1A593B' : '#FFFFFF'}
+          thumbColor={isPortioningContainer ? '#1E5B3F' : '#FFFFFF'}
         />
       </View>
 
@@ -776,7 +776,7 @@ function ProductVariantsContent() {
             disabled={toggle.isPending}
             onValueChange={() => toggle.mutate(item)}
             trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-            thumbColor={item.isActive ? '#1A593B' : '#FFFFFF'}
+            thumbColor={item.isActive ? '#1E5B3F' : '#FFFFFF'}
           />
         </View>
       </View>
@@ -797,7 +797,7 @@ function ProductVariantsContent() {
         ListHeaderComponent={listHeader}
         ListEmptyComponent={
           <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10">
-            <Feather name="layers" size={28} color="#94A3B8" />
+            <Feather name="layers" size={28} color="#7A857D" />
             <Text className="mt-3 text-sm font-medium text-slate-700">No Variants Yet</Text>
             <Text className="mt-1 max-w-sm text-center text-xs text-slate-500">
               Add a box, pack, or other sellable unit for {activeProductName}.
@@ -839,7 +839,7 @@ function ProductVariantsContent() {
           >
             {formCard}
           </ScrollView>
-          <View className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-[#F8F9FA] p-4">
+          <View className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-[#F4F6F3] p-4">
             {variantsList}
           </View>
         </View>
@@ -866,7 +866,7 @@ function ProductVariantsContent() {
               />
             ) : (
               <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10">
-                <Feather name="layers" size={28} color="#94A3B8" />
+                <Feather name="layers" size={28} color="#7A857D" />
                 <Text className="mt-3 text-sm font-medium text-slate-700">No Variants Yet</Text>
                 <Text className="mt-1 max-w-sm text-center text-xs text-slate-500">
                   Add a box, pack, or other sellable unit for {activeProductName}.

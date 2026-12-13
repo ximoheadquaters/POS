@@ -1,6 +1,7 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
@@ -206,7 +207,7 @@ export default function SalesHistoryScreen() {
 
   return (
     <Screen>
-      <Header title="Sales & Orders" subtitle={branch?.name} />
+      <Header title="Orders" subtitle={branch?.name} />
 
       {/* Tab Selector */}
       <View className={phone ? 'pb-1 pt-2' : 'pb-2 pt-3'}>
@@ -226,7 +227,7 @@ export default function SalesHistoryScreen() {
               <Feather
                 name="check-circle"
                 size={15}
-                color={activeTab === 'completed' ? '#1A593B' : '#64748B'}
+                color={activeTab === 'completed' ? '#1E5B3F' : '#56625A'}
               />
               <Text
                 numberOfLines={1}
@@ -246,7 +247,7 @@ export default function SalesHistoryScreen() {
               <Feather
                 name="pause-circle"
                 size={15}
-                color={activeTab === 'held' ? '#D97706' : '#64748B'}
+                color={activeTab === 'held' ? '#D97706' : '#56625A'}
               />
               <Text
                 numberOfLines={1}
@@ -266,7 +267,7 @@ export default function SalesHistoryScreen() {
               <Feather
                 name="archive"
                 size={15}
-                color={activeTab === 'voided' ? '#B91C1C' : '#64748B'}
+                color={activeTab === 'voided' ? '#B91C1C' : '#56625A'}
               />
               <Text
                 numberOfLines={1}

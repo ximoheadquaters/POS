@@ -318,8 +318,8 @@ export default function ProductScanScreen() {
                 autoCorrect={false}
                 returnKeyType="done"
                 placeholder={manualCodeType === 'barcode' ? 'Scan or enter barcode' : 'Enter SKU'}
-                placeholderTextColor="#81776E"
-                selectionColor="#1A593B"
+                placeholderTextColor="#56625A"
+                selectionColor="#1E5B3F"
                 className="min-h-14 flex-1 rounded-xl border border-slate-300 px-4 text-base"
               />
               <Pressable

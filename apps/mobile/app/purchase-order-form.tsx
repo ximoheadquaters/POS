@@ -1,6 +1,7 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -172,7 +173,7 @@ function PurchaseOrderFormContent() {
           <View className="w-full max-w-5xl gap-5">
             <View className="rounded-2xl border border-slate-200 bg-white p-5">
               <View className="mb-4 flex-row items-center">
-                <Feather name="truck" size={18} color="#1A593B" />
+                <Feather name="truck" size={18} color="#1E5B3F" />
                 <Text className="ml-2 font-semibold text-slate-900">1. Choose Supplier</Text>
               </View>
               <View className="flex-row flex-wrap gap-2">
@@ -202,7 +203,7 @@ function PurchaseOrderFormContent() {
                     onPress={() => navigateOnce('/supplier-form')}
                     className="min-h-11 flex-row items-center px-2"
                   >
-                    <Feather name="plus" size={16} color="#1A593B" />
+                    <Feather name="plus" size={16} color="#1E5B3F" />
                     <Text className="ml-1 font-medium text-brand-700">Add A Supplier First</Text>
                   </Pressable>
                 ) : null}
@@ -211,7 +212,7 @@ function PurchaseOrderFormContent() {
 
             <View className="rounded-2xl border border-slate-200 bg-white p-5">
               <View className="mb-4 flex-row items-center">
-                <Feather name="package" size={18} color="#1A593B" />
+                <Feather name="package" size={18} color="#1E5B3F" />
                 <View className="ml-2 flex-1">
                   <Text className="font-semibold text-slate-900">2. Add Products</Text>
                   <Text className="mt-1 text-xs text-slate-500">
@@ -225,7 +226,7 @@ function PurchaseOrderFormContent() {
                     }
                     className="min-h-11 flex-row items-center rounded-xl bg-brand-50 px-3"
                   >
-                    <Feather name="plus" size={15} color="#1A593B" />
+                    <Feather name="plus" size={15} color="#1E5B3F" />
                     <Text className="ml-1 text-sm font-medium text-brand-700">
                       Register New Product
                     </Text>
@@ -233,12 +234,12 @@ function PurchaseOrderFormContent() {
                 ) : null}
               </View>
               <View className="mb-3 flex-row items-center rounded-xl bg-slate-100 px-4">
-                <Feather name="search" size={17} color="#81776E" />
+                <Feather name="search" size={17} color="#56625A" />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Search product, SKU, pack or box"
-                  placeholderTextColor="#81776E"
+                  placeholderTextColor="#56625A"
                   className="min-h-12 flex-1 px-3 text-slate-900"
                 />
               </View>
@@ -286,7 +287,7 @@ function PurchaseOrderFormContent() {
 
             <View className="rounded-2xl border border-slate-200 bg-white p-5">
               <View className="mb-4 flex-row items-center">
-                <Feather name="list" size={18} color="#1A593B" />
+                <Feather name="list" size={18} color="#1E5B3F" />
                 <Text className="ml-2 font-semibold text-slate-900">
                   3. Order Quantities ({lines.length})
                 </Text>
@@ -470,7 +471,7 @@ function PurchaseOrderFormContent() {
           <View className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl">
             <View className="mb-5 items-center">
               <View className="h-16 w-16 items-center justify-center rounded-full bg-brand-50">
-                <Feather name="check" size={30} color="#1A593B" />
+                <Feather name="check" size={30} color="#1E5B3F" />
               </View>
               <Text className="mt-4 text-center text-xl font-semibold text-slate-950">
                 Draft Created Successfully

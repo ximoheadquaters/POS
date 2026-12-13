@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import Feather from '@expo/vector-icons/Feather';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -105,7 +106,7 @@ function RoleDetailContent() {
         <View className="w-full max-w-3xl self-center">
           <View className="mb-6 flex-row items-start rounded-3xl border border-slate-200 bg-white p-5">
             <View className="mr-4 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-              <Feather name={role.code === 'owner' ? 'key' : 'shield'} size={21} color="#1A593B" />
+              <Feather name={role.code === 'owner' ? 'key' : 'shield'} size={21} color="#1E5B3F" />
             </View>
             <View className="flex-1">
               <View className="flex-row flex-wrap items-center">

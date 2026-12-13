@@ -10,6 +10,7 @@ import { sendData } from '../../shared/http.js';
 const dateFilter = z.object({
   from: z.iso.datetime({ offset: true }),
   to: z.iso.datetime({ offset: true }),
+  branchId: uuidSchema.optional(),
 });
 
 const reportDate = z.union([z.iso.date(), z.iso.datetime({ offset: true })]);
@@ -928,23 +929,27 @@ export function reportsRouter(database: Queryable): Router {
     });
   });
   router.get('/summary', validateQuery(dateFilter), async (request, response) => {
-    const { from, to } = request.query as any;
+    const { from, to, branchId } = request.query as any;
     const organizationId = request.authUser!.organization.id;
-    const [summary, payments, products, branches, lowStock] = await Promise.all([
+    const timezone = request.authUser!.organization.timezone;
+    const scope = [organizationId, from, to, branchId ?? null];
+    const [summary, payments, products, branches, lowStock, hourly, cashShort] = await Promise.all([
       database.query(
         `select coalesce(sum(total),0)::text as "salesTotal",count(*)::int as transactions,
           coalesce(avg(total),0)::numeric(14,2)::text as "averageTransaction",
           coalesce(sum(total-cost_total),0)::text as "grossProfit"
          from sales where organization_id=$1 and status in ('completed','partially_refunded')
-           and completed_at >= $2 and completed_at < $3`,
-        [organizationId, from, to],
+           and completed_at >= $2 and completed_at < $3
+           and ($4::uuid is null or branch_id=$4)`,
+        scope,
       ),
       database.query(
         `select pay.method,coalesce(sum(case when pay.kind='payment' then pay.amount else -pay.amount end),0)::text as total
          from payments pay join sales s on s.id=pay.sale_id
          where pay.organization_id=$1 and s.completed_at >= $2 and s.completed_at < $3
+           and ($4::uuid is null or s.branch_id=$4)
          group by pay.method order by pay.method`,
-        [organizationId, from, to],
+        scope,
       ),
       database.query(
         `select si.product_name as name,p.unit,
@@ -955,22 +960,45 @@ export function reportsRouter(database: Queryable): Router {
          left join product_variants v
            on v.id=si.variant_id and v.organization_id=si.organization_id
          where si.organization_id=$1 and s.completed_at >= $2 and s.completed_at < $3
+           and ($4::uuid is null or s.branch_id=$4)
          group by si.product_name,p.id,p.unit order by quantity desc limit 10`,
-        [organizationId, from, to],
+        scope,
       ),
       database.query(
         `select b.name,coalesce(sum(s.total),0)::text as total,count(s.id)::int as transactions
          from branches b left join sales s on s.branch_id=b.id and s.completed_at >= $2 and s.completed_at < $3
-         where b.organization_id=$1 group by b.id order by total desc`,
-        [organizationId, from, to],
+         where b.organization_id=$1 and ($4::uuid is null or b.id=$4)
+         group by b.id order by total desc`,
+        scope,
       ),
       database.query(
         `select p.id,p.name,p.sku,p.unit,b.name as "branchName",
           bi.quantity::float8 as quantity,bi.low_stock_level::float8 as "lowStockLevel"
          from branch_inventory bi join products p on p.id=bi.product_id join branches b on b.id=bi.branch_id
          where bi.organization_id=$1 and p.track_inventory
-           and bi.quantity<=bi.low_stock_level order by bi.quantity limit 50`,
-        [organizationId],
+           and bi.quantity<=bi.low_stock_level and ($2::uuid is null or bi.branch_id=$2)
+         order by bi.quantity limit 50`,
+        [organizationId, branchId ?? null],
+      ),
+      database.query(
+        `select extract(hour from completed_at at time zone $5)::int as hour,
+          coalesce(sum(total),0)::text as total
+         from sales where organization_id=$1 and status in ('completed','partially_refunded')
+           and completed_at >= $2 and completed_at < $3
+           and ($4::uuid is null or branch_id=$4)
+         group by 1 order by 1`,
+        [...scope, timezone],
+      ),
+      database.query(
+        `select rs.id,rs.variance::text,rs.closed_at as "closedAt",
+          b.name as "branchName",r.name as "registerName"
+         from register_shifts rs join branches b on b.id=rs.branch_id
+         join registers r on r.id=rs.register_id
+         where rs.organization_id=$1 and rs.status='closed' and rs.variance<0
+           and rs.closed_at >= $2 and rs.closed_at < $3
+           and ($4::uuid is null or rs.branch_id=$4)
+         order by rs.variance limit 10`,
+        scope,
       ),
     ]);
     sendData(response, {
@@ -979,6 +1007,8 @@ export function reportsRouter(database: Queryable): Router {
       bestSellingProducts: products.rows,
       salesByBranch: branches.rows,
       lowStock: lowStock.rows,
+      salesByHour: hourly.rows,
+      cashShort: cashShort.rows,
     });
   });
   router.get('/shifts', validateQuery(shiftReportFilter), async (request, response) => {

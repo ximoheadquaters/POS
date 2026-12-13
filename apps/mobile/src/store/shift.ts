@@ -6,6 +6,7 @@ export interface ActiveShift {
   registerId: string;
   registerName: string;
   branchId: string;
+  openedAt?: string;
 }
 
 interface ShiftState {

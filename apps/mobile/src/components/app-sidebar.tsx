@@ -7,8 +7,10 @@ import {
   type ComponentProps,
   type PropsWithChildren,
 } from 'react';
-import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, usePathname, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Feather from '@expo/vector-icons/Feather';
 import type { ModuleCode, Permission } from '@ximo/shared';
 import ximoIcon from '../../assets/ximo-icon-2.png';
@@ -457,7 +459,7 @@ function SidebarMenu({ close }: { close(): void }) {
   };
 
   return (
-    <View className="h-full w-64 border-r border-slate-200/80 bg-[#F8F9FA] px-3 pb-4 pt-4">
+    <View className="h-full w-64 border-r border-slate-200/80 bg-[#F4F6F3] px-3 pb-4 pt-4">
       {/* Brand Header */}
       <View className="mb-4 flex-row items-center px-2">
         <View className="mr-3 h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-brand-700">
@@ -521,12 +523,12 @@ function SidebarMenu({ close }: { close(): void }) {
                             <Feather
                               name={group.icon}
                               size={16}
-                              color={isDirectActive ? '#1A593B' : '#7B8982'}
+                              color={isDirectActive ? '#1E5B3F' : '#7B8982'}
                             />
                             <Text
                               className={`ml-3 text-sm ${
                                 isDirectActive
-                                  ? 'font-semibold text-[#1A593B]'
+                                  ? 'font-semibold text-[#1E5B3F]'
                                   : 'font-medium text-[#66766E]'
                               }`}
                             >
@@ -557,12 +559,12 @@ function SidebarMenu({ close }: { close(): void }) {
                             <Feather
                               name={group.icon}
                               size={16}
-                              color={isAnyChildActive ? '#1A593B' : '#7B8982'}
+                              color={isAnyChildActive ? '#1E5B3F' : '#7B8982'}
                             />
                             <Text
                               className={`ml-3 text-sm ${
                                 isAnyChildActive
-                                  ? 'font-semibold text-[#1A593B]'
+                                  ? 'font-semibold text-[#1E5B3F]'
                                   : 'font-medium text-[#66766E]'
                               }`}
                             >
@@ -572,7 +574,7 @@ function SidebarMenu({ close }: { close(): void }) {
                           <Feather
                             name={isExpanded ? 'chevron-up' : 'chevron-down'}
                             size={16}
-                            color="#94A3B8"
+                            color="#7A857D"
                           />
                         </Pressable>
 
@@ -606,7 +608,7 @@ function SidebarMenu({ close }: { close(): void }) {
                                     <Text
                                       className={`text-sm ${
                                         active
-                                          ? 'font-semibold text-[#1A593B]'
+                                          ? 'font-semibold text-[#1E5B3F]'
                                           : 'font-medium text-slate-600'
                                       }`}
                                     >
@@ -688,6 +690,81 @@ function SidebarMenu({ close }: { close(): void }) {
   );
 }
 
+const railTabs: Array<{
+  href: Href;
+  label: string;
+  icon: ComponentProps<typeof Feather>['name'];
+  /** Sidebar route that grants access, when it differs from the tab's own route. */
+  gate?: string;
+}> = [
+  { href: '/(tabs)/pos', label: 'Sell', icon: 'shopping-cart' },
+  { href: '/(tabs)/sales', label: 'Orders', icon: 'file-text' },
+  { href: '/products', label: 'Items', icon: 'box' },
+  { href: '/(tabs)/inventory', label: 'Stock', icon: 'layout' },
+  { href: '/reports', label: 'Reports', icon: 'bar-chart-2', gate: '/reports/overview' },
+];
+
+/** Side navigation on tablets and desktops. Every other page is under Account. */
+function NavigationRail() {
+  const pathname = usePathname();
+  const sections = useVisibleNavigation();
+  const insets = useSafeAreaInsets();
+  const allowed = new Set(
+    sections.flatMap((section) =>
+      section.groups.flatMap((group) =>
+        group.children?.length
+          ? group.children.map((child) => String(child.href))
+          : [String(group.href)],
+      ),
+    ),
+  );
+  const canOpenHome = allowed.has('/(tabs)');
+  const tabs = railTabs.filter((tab) => allowed.has(tab.gate ?? String(tab.href)));
+  // Today's overview is the owner's report summary, so it belongs to the Reports tab.
+  const active = tabs.find((tab) =>
+    pathname === '/' ? tab.label === 'Reports' : isPathActive(pathname, tab.href),
+  );
+  const renderTab = (tab: (typeof railTabs)[number], selected: boolean) => (
+    <Pressable
+      key={tab.label}
+      accessibilityRole="tab"
+      accessibilityLabel={tab.label}
+      accessibilityState={{ selected }}
+      onPress={() => navigateOnce(tab.href)}
+      className={`h-16 w-[76px] items-center justify-center gap-1 rounded-[14px] ${
+        selected ? 'bg-brand-50' : 'active:bg-slate-100'
+      }`}
+    >
+      <Feather name={tab.icon} size={22} color={selected ? '#1E5B3F' : '#56625A'} />
+      <Text
+        className={`text-xs ${selected ? 'font-bold text-brand-700' : 'font-semibold text-slate-500'}`}
+      >
+        {tab.label}
+      </Text>
+    </Pressable>
+  );
+
+  return (
+    <View
+      className="h-full w-24 items-center gap-1.5 border-r border-slate-200 bg-white"
+      style={{ paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }}
+    >
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={canOpenHome ? 'Open today overview' : 'Ximo POS'}
+        disabled={!canOpenHome}
+        onPress={() => navigateOnce('/(tabs)')}
+        className="mb-3 h-12 w-12 items-center justify-center overflow-hidden rounded-[14px] bg-brand-700"
+      >
+        <Image source={ximoIcon} resizeMode="contain" style={{ width: 42, height: 42 }} />
+      </Pressable>
+      {tabs.map((tab) => renderTab(tab, tab === active))}
+      <View className="flex-1" />
+      {renderTab({ href: '/(tabs)/more', label: 'Account', icon: 'user' }, !active)}
+    </View>
+  );
+}
+
 export function AppSidebarProvider({ children }: PropsWithChildren) {
   const parentSidebar = useContext(SidebarContext);
   const { width } = useWindowDimensions();
@@ -716,9 +793,9 @@ export function AppSidebarProvider({ children }: PropsWithChildren) {
   return (
     <SidebarContext.Provider value={value}>
       <View className="flex-1 flex-row">
-        {!compact && navigationVisible ? <SidebarMenu close={() => setOpen(false)} /> : null}
+        {!compact && navigationVisible ? <NavigationRail /> : null}
         <View className="flex-1">{children}</View>
-        {compact && navigationVisible && open ? (
+        {navigationVisible && open ? (
           <View className="absolute inset-0 z-50 flex-row">
             <SidebarMenu close={() => setOpen(false)} />
             <Pressable

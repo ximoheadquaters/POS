@@ -134,7 +134,7 @@ export default function ParkedSalesScreen() {
       <View className="flex-1 bg-slate-50 p-4">
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#1A593B" />
+            <ActivityIndicator size="large" color="#1E5B3F" />
           </View>
         ) : (
           <FlatList

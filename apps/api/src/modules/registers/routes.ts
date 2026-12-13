@@ -19,7 +19,8 @@ export function registersRouter(database: Database): Router {
     async (request, response) => {
       const result = await database.query(
         `select r.id,r.name,r.code,r.is_active as "isActive",
-          rs.id as "activeShiftId",rs.cashier_id as "activeCashierId"
+          rs.id as "activeShiftId",rs.cashier_id as "activeCashierId",
+          rs.opened_at as "shiftOpenedAt"
          from registers r left join register_shifts rs on rs.register_id=r.id and rs.status='open'
          where r.organization_id=$1 and r.branch_id=$2 order by r.name`,
         [request.authUser!.organization.id, request.query.branchId],

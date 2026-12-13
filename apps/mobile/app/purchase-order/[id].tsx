@@ -1,6 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type ScrollView as NativeScrollView,
+} from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useLocalSearchParams } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,6 +17,7 @@ import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/compo
 import { api } from '@/lib/api';
 import { confirmAction } from '@/lib/confirm';
 import { formatMoney } from '@/lib/format';
+import { pluralizeUnit } from '@/lib/unit-preview-helpers';
 import {
   PURCHASE_STATUS_LABELS,
   statusColors,
@@ -85,7 +94,7 @@ function PurchaseOrderContent() {
   const { currentUser } = useSession();
   const activeShift = useShiftStore((state) => state.activeShift);
   const client = useQueryClient();
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<NativeScrollView>(null);
   const initialActionHandled = useRef(false);
   const [mode, setMode] = useState<WorkMode>(null);
   const [workPanelOffset, setWorkPanelOffset] = useState(0);
@@ -239,10 +248,7 @@ function PurchaseOrderContent() {
       setSupplierReturnReference('');
       setNotes('');
       await refresh();
-      appAlert(
-        'Supplier return recorded',
-        'Returned quantities were removed from branch stock.',
-      );
+      appAlert('Supplier return recorded', 'Returned quantities were removed from branch stock.');
     },
     onError: () => setReturnConfirmationVisible(false),
   });
@@ -440,6 +446,177 @@ function PurchaseOrderContent() {
     currentUser?.permissions.includes('purchasing:return') &&
     ['partially_received', 'received'].includes(order.status) &&
     order.items.some((item) => item.receivedQuantity > item.returnedQuantity);
+  if (mode === 'receive' && canReceive) {
+    const remainingOf = (item: PurchaseOrderDetail['items'][number]) =>
+      Math.max(0, item.orderedQuantity - item.receivedQuantity);
+    const openItems = order.items.filter((item) => remainingOf(item) > 0);
+    const setLine = (itemId: string, value: string) =>
+      setQuantities((current) => ({ ...current, [itemId]: value }));
+    const deliveryCost = openItems.reduce(
+      (total, item) => total + (Number(quantities[item.id]) || 0) * Number(item.unitCost),
+      0,
+    );
+    const invalid = openItems.some((item) => {
+      const value = Number(quantities[item.id] || 0);
+      return !Number.isFinite(value) || value < 0 || value > remainingOf(item) + 0.000_001;
+    });
+    const packExample = openItems.find((item) => Number(item.unitsPerBase) !== 1);
+    const canSubmit = selectedCount > 0 && !invalid && !receive.isPending;
+    return (
+      <Screen>
+        <Header
+          title="Receive delivery"
+          subtitle={`${order.orderNumber} · ${order.supplierName}`}
+          showBack
+          backLabel="Order"
+          onBack={() => setMode(null)}
+        />
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-6 pt-2">
+          <View className="w-full max-w-2xl gap-3 self-center">
+            <View className="flex-row items-center justify-between rounded-2xl bg-brand-50 px-3.5 py-3">
+              <Text className="text-sm font-semibold text-brand-700">Everything arrived?</Text>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() =>
+                  setQuantities(
+                    Object.fromEntries(
+                      order.items.map((item) => [item.id, String(remainingOf(item))]),
+                    ),
+                  )
+                }
+                className="min-h-11 items-center justify-center rounded-xl bg-brand-700 px-3.5 active:bg-brand-800"
+              >
+                <Text className="text-sm font-bold text-white">Receive all</Text>
+              </Pressable>
+            </View>
+
+            <View className="rounded-2xl border border-slate-200 bg-white px-3.5 py-1">
+              {openItems.map((item, index) => {
+                const remaining = remainingOf(item);
+                const text = quantities[item.id] ?? '0';
+                const value = Number(text) || 0;
+                const missing = Math.round((remaining - value) * 1_000) / 1_000;
+                const step = (change: number) =>
+                  setLine(
+                    item.id,
+                    String(
+                      Math.min(
+                        remaining,
+                        Math.max(0, Math.round((value + change) * 1_000) / 1_000),
+                      ),
+                    ),
+                  );
+                return (
+                  <View
+                    key={item.id}
+                    className={`flex-row items-center gap-2 py-3 ${
+                      index ? 'border-t border-slate-100' : ''
+                    }`}
+                  >
+                    <View className="min-w-0 flex-1">
+                      <Text className="text-[15px] font-bold text-slate-900">
+                        {item.productName}
+                      </Text>
+                      <Text className="mt-0.5 text-xs text-slate-500">
+                        Ordered {item.orderedQuantity}{' '}
+                        {pluralizeUnit(item.orderedQuantity, item.purchaseUnit)} ·{' '}
+                        {formatMoney(item.unitCost)} each
+                        {item.receivedQuantity > 0 ? ` · ${item.receivedQuantity} already in` : ''}
+                      </Text>
+                      {missing > 0 ? (
+                        <Text className="mt-0.5 text-xs font-bold text-amber-700">
+                          {missing} {pluralizeUnit(missing, item.purchaseUnit)} short
+                        </Text>
+                      ) : missing < 0 ? (
+                        <Text className="mt-0.5 text-xs font-bold text-red-700">
+                          Only {remaining} left to receive
+                        </Text>
+                      ) : null}
+                    </View>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Less ${item.productName}`}
+                      onPress={() => step(-1)}
+                      className="h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white active:bg-slate-100"
+                    >
+                      <Feather name="minus" size={18} color="#15211A" />
+                    </Pressable>
+                    <TextInput
+                      accessibilityLabel={`${item.productName} received`}
+                      value={text}
+                      onChangeText={(next) => setLine(item.id, next)}
+                      keyboardType="decimal-pad"
+                      selectTextOnFocus
+                      style={{ paddingVertical: 0, paddingHorizontal: 0 }}
+                      className="h-11 w-11 text-center text-base font-extrabold text-slate-900"
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`More ${item.productName}`}
+                      onPress={() => step(1)}
+                      className="h-11 w-11 items-center justify-center rounded-xl bg-brand-50 active:bg-brand-100"
+                    >
+                      <Feather name="plus" size={18} color="#1E5B3F" />
+                    </Pressable>
+                  </View>
+                );
+              })}
+              {packExample ? (
+                <Text className="border-t border-slate-100 py-2.5 text-xs text-slate-500">
+                  Packs are converted to stock units for you (1 {packExample.purchaseUnit} ={' '}
+                  {packExample.unitsPerBase}).
+                </Text>
+              ) : null}
+            </View>
+
+            <View className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-1 pt-3.5">
+              <Field
+                label="Supplier invoice (optional)"
+                value={deliveryInvoiceNumber}
+                onChangeText={setDeliveryInvoiceNumber}
+                placeholder="e.g. SI-88213"
+              />
+              <Field
+                label="Note (optional)"
+                value={notes}
+                onChangeText={setNotes}
+                placeholder="e.g. One box was wet"
+              />
+              <View className="min-h-11 flex-row items-center justify-between gap-3 border-t border-slate-100">
+                <Text className="text-sm text-slate-500">Pay supplier</Text>
+                <Text className="text-sm font-semibold text-slate-900">
+                  On the order, after this
+                </Text>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+        <View className="border-t border-slate-200 bg-white px-4 pb-4 pt-3">
+          <View className="w-full max-w-2xl gap-2.5 self-center">
+            <View className="flex-row items-baseline justify-between">
+              <Text className="text-[15px] font-bold text-slate-900">Delivery cost</Text>
+              <Text className="text-2xl font-extrabold text-slate-900">
+                {formatMoney(deliveryCost.toFixed(2))}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canSubmit }}
+              disabled={!canSubmit}
+              onPress={() => receive.mutate()}
+              className={`min-h-14 items-center justify-center rounded-2xl bg-brand-700 ${
+                canSubmit ? 'active:bg-brand-800' : 'opacity-40'
+              }`}
+            >
+              <Text className="text-[17px] font-extrabold text-white">
+                {receive.isPending ? 'Saving…' : 'Add to stock'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Screen>
+    );
+  }
   return (
     <Screen>
       <Header
@@ -502,7 +679,7 @@ function PurchaseOrderContent() {
                 />
               ) : null}
               {canReceive ? (
-                <Button title="Receive Stock" onPress={() => setMode('receive')} />
+                <Button title="Receive delivery" onPress={() => setMode('receive')} />
               ) : null}
               {canReturn ? (
                 <Button
@@ -523,26 +700,18 @@ function PurchaseOrderContent() {
             </View>
           </View>
 
-          {mode ? (
+          {mode === 'return' ? (
             <View
               onLayout={(event) => setWorkPanelOffset(event.nativeEvent.layout.y)}
               className="rounded-2xl border border-brand-200 bg-white p-5"
             >
               <View className="mb-5 flex-row items-start">
-                <View
-                  className={`mr-3 h-10 w-10 items-center justify-center rounded-xl ${
-                    mode === 'receive' ? 'bg-brand-50' : 'bg-red-50'
-                  }`}
-                >
-                  <Feather
-                    name={mode === 'receive' ? 'download' : 'corner-up-left'}
-                    size={18}
-                    color={mode === 'receive' ? '#1A593B' : '#B42318'}
-                  />
+                <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-red-50">
+                  <Feather name="corner-up-left" size={18} color="#B42318" />
                 </View>
                 <View className="flex-1">
                   <Text className="text-lg font-semibold text-slate-900">
-                    {mode === 'receive' ? 'Receive this delivery' : 'Return items to supplier'}
+                    Return items to supplier
                   </Text>
                   <Text className="mt-1 text-sm leading-5 text-slate-500">
                     Enter quantities in the ordered unit. Ximo will convert packs, boxes, and weight
@@ -553,15 +722,12 @@ function PurchaseOrderContent() {
                   onPress={() => setMode(null)}
                   className="h-10 w-10 items-center justify-center"
                 >
-                  <Feather name="x" size={20} color="#81776E" />
+                  <Feather name="x" size={20} color="#56625A" />
                 </Pressable>
               </View>
               <View className="overflow-hidden rounded-xl border border-slate-200">
                 {order.items.map((item, index) => {
-                  const maximum =
-                    mode === 'receive'
-                      ? item.orderedQuantity - item.receivedQuantity
-                      : item.receivedQuantity - item.returnedQuantity;
+                  const maximum = item.receivedQuantity - item.returnedQuantity;
                   return (
                     <View
                       key={item.id}
@@ -572,10 +738,8 @@ function PurchaseOrderContent() {
                       <View className="min-w-56 flex-1">
                         <Text className="font-medium text-slate-900">{item.productName}</Text>
                         <Text className="mt-1 text-xs text-slate-400">
-                          {item.sku} · {item.purchaseUnit.toUpperCase()} ·{' '}
-                          {mode === 'receive'
-                            ? `${maximum} remaining`
-                            : `${maximum} available to return`}
+                          {item.sku} · {item.purchaseUnit.toUpperCase()} · {maximum} available to
+                          return
                         </Text>
                       </View>
                       <QuantityField
@@ -589,61 +753,48 @@ function PurchaseOrderContent() {
                   );
                 })}
               </View>
-              {mode === 'receive' ? (
-                <View className="mt-5">
-                  <Field
-                    label="Supplier Invoice / Delivery Receipt Number"
-                    value={deliveryInvoiceNumber}
-                    onChangeText={setDeliveryInvoiceNumber}
-                  />
-                  <Field label="Receiving Notes" value={notes} onChangeText={setNotes} multiline />
-                </View>
-              ) : (
-                <View className="mt-5">
-                  <Field
-                    label="Reason *"
-                    value={reason}
-                    onChangeText={setReason}
-                    placeholder="Damaged, spoiled, wrong item, excess stock…"
-                  />
-                  <Text className="mb-2 text-sm font-medium text-slate-700">
-                    Expected Resolution
-                  </Text>
-                  <View className="mb-4 flex-row flex-wrap gap-2">
-                    {(
-                      [
-                        ['supplier_credit', 'Supplier credit'],
-                        ['refund', 'Refund'],
-                        ['replacement', 'Replacement'],
-                      ] as const
-                    ).map(([key, label]) => (
-                      <Pressable
-                        key={key}
-                        onPress={() => setResolution(key)}
-                        className={`min-h-11 justify-center rounded-xl border px-4 ${
-                          resolution === key ? 'border-brand-700 bg-brand-50' : 'border-slate-200'
+              <View className="mt-5">
+                <Field
+                  label="Reason *"
+                  value={reason}
+                  onChangeText={setReason}
+                  placeholder="Damaged, spoiled, wrong item, excess stock…"
+                />
+                <Text className="mb-2 text-sm font-medium text-slate-700">Expected Resolution</Text>
+                <View className="mb-4 flex-row flex-wrap gap-2">
+                  {(
+                    [
+                      ['supplier_credit', 'Supplier credit'],
+                      ['refund', 'Refund'],
+                      ['replacement', 'Replacement'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <Pressable
+                      key={key}
+                      onPress={() => setResolution(key)}
+                      className={`min-h-11 justify-center rounded-xl border px-4 ${
+                        resolution === key ? 'border-brand-700 bg-brand-50' : 'border-slate-200'
+                      }`}
+                    >
+                      <Text
+                        className={`font-medium ${
+                          resolution === key ? 'text-brand-800' : 'text-slate-600'
                         }`}
                       >
-                        <Text
-                          className={`font-medium ${
-                            resolution === key ? 'text-brand-800' : 'text-slate-600'
-                          }`}
-                        >
-                          {label}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                  <Field
-                    label="Supplier Return / RMA Reference"
-                    value={supplierReturnReference}
-                    onChangeText={setSupplierReturnReference}
-                    placeholder="Optional supplier reference"
-                  />
-                  <Field label="Return Notes" value={notes} onChangeText={setNotes} multiline />
+                        {label}
+                      </Text>
+                    </Pressable>
+                  ))}
                 </View>
-              )}
-              {mode === 'return' && createReturn.isError ? (
+                <Field
+                  label="Supplier Return / RMA Reference"
+                  value={supplierReturnReference}
+                  onChangeText={setSupplierReturnReference}
+                  placeholder="Optional supplier reference"
+                />
+                <Field label="Return Notes" value={notes} onChangeText={setNotes} multiline />
+              </View>
+              {createReturn.isError ? (
                 <View className="mb-4 flex-row items-start rounded-xl border border-red-200 bg-red-50 p-4">
                   <Feather name="alert-circle" size={18} color="#B42318" />
                   <View className="ml-3 flex-1">
@@ -659,34 +810,20 @@ function PurchaseOrderContent() {
               <View className="flex-row justify-end gap-3">
                 <Button title="Cancel" variant="secondary" onPress={() => setMode(null)} />
                 <Button
-                  title={
-                    receive.isPending || createReturn.isPending
-                      ? 'Recording…'
-                      : mode === 'receive'
-                        ? 'Confirm Received Stock'
-                        : 'Confirm Supplier Return'
-                  }
+                  title={createReturn.isPending ? 'Recording…' : 'Confirm return'}
                   disabled={
                     !selectedCount ||
-                    (mode === 'return' && reason.trim().length < 3) ||
-                    receive.isPending ||
+                    reason.trim().length < 3 ||
                     createReturn.isPending ||
                     order.items.some((item) => {
                       const value = Number(quantities[item.id] ?? 0);
-                      const maximum =
-                        mode === 'receive'
-                          ? item.orderedQuantity - item.receivedQuantity
-                          : item.receivedQuantity - item.returnedQuantity;
+                      const maximum = item.receivedQuantity - item.returnedQuantity;
                       return value < 0 || value > maximum + 0.000_001;
                     })
                   }
                   onPress={() => {
-                    if (mode === 'receive') {
-                      receive.mutate();
-                    } else {
-                      createReturn.reset();
-                      setReturnConfirmationVisible(true);
-                    }
+                    createReturn.reset();
+                    setReturnConfirmationVisible(true);
                   }}
                 />
               </View>
@@ -802,7 +939,7 @@ function PurchaseOrderContent() {
                             <Feather
                               name={payment.source === 'cashier_drawer' ? 'inbox' : 'credit-card'}
                               size={14}
-                              color="#81776E"
+                              color="#56625A"
                             />
                             <Text className="ml-2 flex-1 text-xs text-slate-500">
                               {payment.paymentNumber} · {payment.source.replaceAll('_', ' ')}
@@ -847,7 +984,7 @@ function PurchaseOrderContent() {
                     key={receipt.id}
                     className="flex-row items-center rounded-xl bg-slate-50 p-4"
                   >
-                    <Feather name="check-circle" size={18} color="#1A593B" />
+                    <Feather name="check-circle" size={18} color="#1E5B3F" />
                     <View className="ml-3 flex-1">
                       <Text className="font-medium text-slate-800">{receipt.receiptNumber}</Text>
                       <Text className="mt-1 text-xs text-slate-400">
@@ -905,7 +1042,7 @@ function PurchaseOrderContent() {
                             <Feather
                               name={refund.source === 'cashier_drawer' ? 'inbox' : 'credit-card'}
                               size={13}
-                              color="#81776E"
+                              color="#56625A"
                             />
                             <Text className="ml-2 flex-1 text-xs text-slate-500">
                               {refund.refundNumber} · {refund.source.replaceAll('_', ' ')}
@@ -945,7 +1082,7 @@ function PurchaseOrderContent() {
           <View className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl">
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="file-text" size={21} color="#1A593B" />
+                <Feather name="file-text" size={21} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">
@@ -1034,7 +1171,7 @@ function PurchaseOrderContent() {
           >
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="credit-card" size={21} color="#1A593B" />
+                <Feather name="credit-card" size={21} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">
@@ -1073,7 +1210,7 @@ function PurchaseOrderContent() {
                       </Text>
                       <Text className="mt-1 text-xs text-slate-500">{source.description}</Text>
                     </View>
-                    {selected ? <Feather name="check" size={17} color="#1A593B" /> : null}
+                    {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
                   </Pressable>
                 );
               })}
@@ -1081,7 +1218,7 @@ function PurchaseOrderContent() {
             {paymentSource === 'cashier_drawer' ? (
               activeShift?.branchId === order.branchId ? (
                 <View className="mb-4 flex-row items-start rounded-xl bg-brand-50 p-4">
-                  <Feather name="check-circle" size={17} color="#1A593B" />
+                  <Feather name="check-circle" size={17} color="#1E5B3F" />
                   <Text className="ml-2 flex-1 text-sm leading-5 text-brand-800">
                     Cash Out will be recorded in {activeShift.registerName}. The server will also
                     verify that enough expected cash is available.
@@ -1156,7 +1293,7 @@ function PurchaseOrderContent() {
           >
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="corner-down-left" size={21} color="#1A593B" />
+                <Feather name="corner-down-left" size={21} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">Record Supplier Refund</Text>
@@ -1203,7 +1340,7 @@ function PurchaseOrderContent() {
                           Refundable
                         </Text>
                       </View>
-                      {selected ? <Feather name="check" size={17} color="#1A593B" /> : null}
+                      {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
                     </Pressable>
                   );
                 })}
@@ -1228,7 +1365,7 @@ function PurchaseOrderContent() {
             {refundPayment?.source === 'cashier_drawer' ? (
               activeShift?.branchId === order.branchId ? (
                 <View className="mb-4 flex-row items-start rounded-xl bg-brand-50 p-4">
-                  <Feather name="check-circle" size={17} color="#1A593B" />
+                  <Feather name="check-circle" size={17} color="#1E5B3F" />
                   <Text className="ml-2 flex-1 text-sm leading-5 text-brand-800">
                     The actual amount received will be recorded as Cash In for{' '}
                     {activeShift.registerName}.

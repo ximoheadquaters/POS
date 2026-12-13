@@ -1,6 +1,14 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
+import {
+  Modal,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+  type ScrollView as NativeScrollView,
+} from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -16,7 +24,14 @@ import type { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { AppSidebarProvider } from '@/components/app-sidebar';
-import { ExpandableSection, ErrorState, Header, LoadingState, Screen } from '@/components/ui';
+import {
+  ExpandableSection,
+  ErrorState,
+  Header,
+  LoadingState,
+  Screen,
+  Toggle,
+} from '@/components/ui';
 import { formatMoney } from '@/lib/format';
 import { calculateBulkCostSuggestion, formatCalculatedUnitCost } from '@/lib/bulk-cost';
 import { normalizeBarcode } from '@/lib/product-scan';
@@ -306,7 +321,7 @@ function CardHeader({
   return (
     <View className="flex-row items-start border-b border-slate-100 p-5">
       <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-        <Feather name={icon} size={18} color="#1A593B" />
+        <Feather name={icon} size={18} color="#1E5B3F" />
       </View>
       <View className="flex-1">
         <Text className="font-semibold text-slate-950">{title}</Text>
@@ -404,7 +419,7 @@ function ProductFormContent() {
   const [alternatePrice, setAlternatePrice] = useState('');
   const [alternateSku, setAlternateSku] = useState('');
   const [alternateBarcode, setAlternateBarcode] = useState('');
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<NativeScrollView>(null);
   const preserveLoadedRecipeCost = useRef(isEditing);
   const [pricingOffset, setPricingOffset] = useState(0);
   const queryClient = useQueryClient();
@@ -545,6 +560,10 @@ function ProductFormContent() {
   });
 
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(1);
+  // Most items only need a name, a price and a stock count. The step-by-step
+  // form stays available for packs, recipes, ingredients and photos.
+  const [showAllOptions, setShowAllOptions] = useState(false);
+  const [categoryListOpen, setCategoryListOpen] = useState(false);
 
   const wizardSteps = recipeEnabled
     ? [
@@ -598,7 +617,7 @@ function ProductFormContent() {
       cost: '0.00',
       sellingPrice: '0.00',
       taxRate: '12.00',
-      isTaxInclusive: false,
+      isTaxInclusive: true,
       status: incoming ? 'pending_receipt' : 'active',
     },
   });
@@ -736,6 +755,19 @@ function ProductFormContent() {
     Number.isFinite(Number(suggestedPrice)) &&
     Number(sellingPrice) === Number(suggestedPrice);
   const scannerEnabled = currentUser?.modules.includes('barcode_scanner') ?? false;
+
+  const canUseQuickForm =
+    productSetup === 'retail' && !recipeEnabled && (isEditing || stockSaleMode === 'single_unit');
+  const quickForm = canUseQuickForm && !showAllOptions;
+  const isTaxInclusive = form.watch('isTaxInclusive') ?? false;
+  const taxRatePercent = Number(form.watch('taxRate') ?? 0) || 0;
+  const selectedCategoryId = form.watch('categoryId');
+  const selectedCategoryName = categories.data?.find(
+    (item) => item.id === selectedCategoryId,
+  )?.name;
+  const priceWithoutTax =
+    (Number(sellingPrice) || 0) / (isTaxInclusive ? 1 + taxRatePercent / 100 : 1);
+  const profitPerItem = priceWithoutTax - (Number(productCost) || 0);
 
   useEffect(() => {
     if (isEditing) return;
@@ -1133,6 +1165,9 @@ function ProductFormContent() {
           setCurrentStep(3);
         }
         if (errors.sku) setShowAdditionalDetails(true);
+        if (errors.sku || errors.unit || errors.inventoryRole || errors.taxRate) {
+          setShowAllOptions(true);
+        }
         showAlert({
           title: 'Product information is incomplete',
           message:
@@ -1153,43 +1188,54 @@ function ProductFormContent() {
       multiline?: boolean;
       helper?: string;
     } = {},
-  ) => (
-    <Controller
-      control={form.control}
-      name={name}
-      render={({ field, fieldState }) => (
-        <View>
-          <Text className="mb-2 text-sm font-medium text-slate-700">{label}</Text>
-          <TextInput
-            ref={field.ref}
-            value={typeof field.value === 'string' ? field.value : ''}
-            onChangeText={field.onChange}
-            onBlur={field.onBlur}
-            keyboardType={options.keyboardType ?? 'default'}
-            autoCapitalize={options.autoCapitalize}
-            multiline={options.multiline}
-            textAlignVertical={options.multiline ? 'top' : 'center'}
-            placeholder={name === 'cost' || name === 'sellingPrice' ? '\u20B10.00' : placeholder}
-            placeholderTextColor="#A8A099"
-            selectionColor="#1A593B"
-            className={`rounded-xl border bg-white px-4 text-base text-slate-900 focus:border-brand-700 ${
-              options.multiline ? 'min-h-24 pb-3 pt-4' : 'min-h-12'
-            } ${fieldState.error ? 'border-red-400' : 'border-slate-200'}`}
-          />
-          {fieldState.error?.message ? (
-            <Text className="mt-1 text-xs text-red-600">
-              {name === 'name' &&
-              (fieldState.error.message.includes('1') || fieldState.error.message.includes('>=1'))
-                ? 'Enter a product name.'
-                : fieldState.error.message}
-            </Text>
-          ) : options.helper ? (
-            <Text className="mt-1 text-xs leading-4 text-slate-500">{options.helper}</Text>
-          ) : null}
-        </View>
-      )}
-    />
-  );
+  ) => {
+    const isMoney = name === 'cost' || name === 'sellingPrice';
+    return (
+      <Controller
+        control={form.control}
+        name={name}
+        render={({ field, fieldState }) => (
+          <View>
+            <Text className="mb-1.5 text-[13px] font-bold text-slate-900">{label}</Text>
+            <TextInput
+              ref={field.ref}
+              accessibilityLabel={label}
+              // Zero amounts show as an empty box, so typing never appends to "0.00".
+              value={
+                isMoney && field.value === '0.00'
+                  ? ''
+                  : typeof field.value === 'string'
+                    ? field.value
+                    : ''
+              }
+              onChangeText={(text) => field.onChange(isMoney && !text ? '0.00' : text)}
+              onBlur={field.onBlur}
+              keyboardType={options.keyboardType ?? 'default'}
+              autoCapitalize={options.autoCapitalize}
+              multiline={options.multiline}
+              textAlignVertical={options.multiline ? 'top' : 'center'}
+              placeholder={isMoney ? '\u20B10.00' : placeholder}
+              placeholderTextColor="#7A857D"
+              selectionColor="#1E5B3F"
+              className={`rounded-2xl border-[1.5px] bg-white px-3.5 text-base text-slate-900 focus:border-brand-700 ${
+                options.multiline ? 'min-h-24 pb-3 pt-4' : 'min-h-12'
+              } ${fieldState.error ? 'border-red-400' : 'border-slate-300'}`}
+            />
+            {fieldState.error?.message ? (
+              <Text className="mt-1 text-xs text-red-600">
+                {name === 'name' &&
+                (fieldState.error.message.includes('1') || fieldState.error.message.includes('>=1'))
+                  ? 'Enter a product name.'
+                  : fieldState.error.message}
+              </Text>
+            ) : options.helper ? (
+              <Text className="mt-1 text-xs leading-4 text-slate-500">{options.helper}</Text>
+            ) : null}
+          </View>
+        )}
+      />
+    );
+  };
 
   const goToNextStep = async () => {
     if (currentStep === 1) {
@@ -1217,6 +1263,39 @@ function ProductFormContent() {
     setCurrentStep((step) => Math.min(step + 1, 4) as 1 | 2 | 3 | 4);
   };
 
+  const suggestedPriceCard =
+    isEditing && suggestedPrice ? (
+      <View className="mb-3 flex-row items-center rounded-2xl border border-amber-200 bg-amber-50 p-4">
+        <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
+          <Feather name="trending-up" size={18} color="#B45309" />
+        </View>
+        <View className="flex-1 pr-4">
+          <Text className="font-medium text-amber-900">Suggested Selling Price</Text>
+          <Text className="mt-1 text-sm leading-5 text-amber-800">
+            {formatMoney(suggestedPrice)}
+            {targetMargin ? ` targets a ${targetMargin}% gross margin.` : '.'} Review it before
+            saving; Ximo will never change the price automatically.
+          </Text>
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ disabled: suggestionApplied }}
+          disabled={suggestionApplied}
+          onPress={applySuggestedPrice}
+          className={`min-h-11 items-center justify-center rounded-xl px-4 active:opacity-80 ${
+            suggestionApplied ? 'bg-brand-700' : 'bg-amber-700'
+          }`}
+        >
+          <View className="flex-row items-center">
+            {suggestionApplied ? <Feather name="check" size={15} color="#FFFFFF" /> : null}
+            <Text className={`text-sm font-medium text-white ${suggestionApplied ? 'ml-2' : ''}`}>
+              {suggestionApplied ? 'Applied' : 'Use suggestion'}
+            </Text>
+          </View>
+        </Pressable>
+      </View>
+    ) : null;
+
   if (
     !branch ||
     !currentUser?.branches.some((authorizedBranch) => authorizedBranch.id === branch.id)
@@ -1227,23 +1306,15 @@ function ProductFormContent() {
   return (
     <Screen>
       <Header
-        title={
-          isEditing
-            ? 'Edit Product'
-            : incoming
-              ? 'Register Incoming Product'
-              : scannedBarcode
-                ? 'Add Scanned Product'
-                : 'New Product'
-        }
+        title={isEditing ? 'Edit item' : incoming ? 'New incoming item' : 'New item'}
         subtitle={
           isEditing
-            ? `Update ${productDetails.data?.name ?? 'product'} details for ${branch.name}.`
+            ? branch.name
             : incoming
-              ? `Add it to this purchase order. It stays hidden until stock arrives at ${branch.name}.`
+              ? `Hidden until stock arrives at ${branch.name}`
               : scannedBarcode
-                ? `Barcode ${scannedBarcode} is ready for ${branch.name}.`
-                : `Create a product for ${branch.name}.`
+                ? `Barcode ${scannedBarcode}`
+                : branch.name
         }
         showBack
         backLabel={
@@ -1259,6 +1330,212 @@ function ProductFormContent() {
           message={productDetails.error.message}
           retry={() => void productDetails.refetch()}
         />
+      ) : quickForm ? (
+        <>
+          <ScrollView
+            ref={scrollViewRef}
+            keyboardShouldPersistTaps="handled"
+            contentContainerClassName="px-4 pb-6 pt-2"
+          >
+            <View className="w-full max-w-2xl gap-3 self-center">
+              {suggestedPriceCard}
+
+              <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+                {renderTextField('name', 'Item name', 'e.g. Iced Coffee 350ml', {
+                  autoCapitalize: 'words',
+                })}
+                <View className="flex-row gap-2.5">
+                  <View className="min-w-0 flex-1">
+                    {renderTextField('sellingPrice', 'Selling price', '', {
+                      keyboardType: 'decimal-pad',
+                    })}
+                  </View>
+                  <View className="min-w-0 flex-1">
+                    {renderTextField('cost', 'Your cost', '', { keyboardType: 'decimal-pad' })}
+                  </View>
+                </View>
+                <View className="flex-row items-center rounded-xl bg-brand-50 px-3 py-2">
+                  <View className="min-w-0 flex-1 pr-3">
+                    <Text className="text-[13px] font-semibold text-brand-700">
+                      {taxRatePercent === 0
+                        ? 'No VAT on this item'
+                        : isTaxInclusive
+                          ? `Price includes ${taxRatePercent}% VAT`
+                          : `${taxRatePercent}% VAT is added at checkout`}
+                    </Text>
+                    <Text
+                      className={`mt-0.5 text-[13px] font-semibold ${
+                        profitPerItem < 0 ? 'text-red-700' : 'text-brand-700'
+                      }`}
+                    >
+                      {profitPerItem < 0 ? 'Loss' : 'Profit'}{' '}
+                      {formatMoney(Math.abs(profitPerItem).toFixed(2))} / {baseUnit}
+                    </Text>
+                  </View>
+                  {taxRatePercent > 0 ? (
+                    <Toggle
+                      accessibilityLabel="Price includes VAT"
+                      value={isTaxInclusive}
+                      disabled={incoming}
+                      onValueChange={(value) =>
+                        form.setValue('isTaxInclusive', value, { shouldDirty: true })
+                      }
+                    />
+                  ) : null}
+                </View>
+
+                <View>
+                  <Text className="mb-1.5 text-[13px] font-bold text-slate-900">Category</Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Category: ${selectedCategoryName ?? 'None'}`}
+                    accessibilityState={{ expanded: categoryListOpen }}
+                    onPress={() => setCategoryListOpen((open) => !open)}
+                    className="min-h-12 flex-row items-center rounded-2xl border-[1.5px] border-slate-300 bg-white px-3.5 active:bg-slate-50"
+                  >
+                    <Text
+                      className={`flex-1 text-base ${
+                        selectedCategoryName ? 'text-slate-900' : 'text-slate-400'
+                      }`}
+                    >
+                      {selectedCategoryName ?? 'Choose a category'}
+                    </Text>
+                    <Feather
+                      name={categoryListOpen ? 'chevron-up' : 'chevron-down'}
+                      size={18}
+                      color="#56625A"
+                    />
+                  </Pressable>
+                  {categoryListOpen ? (
+                    <View className="mt-2 flex-row flex-wrap gap-2">
+                      {[
+                        { id: null, name: 'None' },
+                        ...(categories.data?.filter((item) => item.isActive) ?? []),
+                      ].map((item) => (
+                        <ChoiceChip
+                          key={item.id ?? 'none'}
+                          label={item.name}
+                          selected={(selectedCategoryId ?? null) === item.id}
+                          onPress={() => {
+                            form.setValue('categoryId', item.id, { shouldDirty: true });
+                            setCategoryListOpen(false);
+                          }}
+                        />
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+
+                <View className="flex-row items-end gap-2">
+                  <View className="min-w-0 flex-1">
+                    {renderTextField('barcode', 'Barcode', 'Scan or type', {
+                      autoCapitalize: 'none',
+                    })}
+                  </View>
+                  {scannerEnabled ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Scan barcode with camera"
+                      onPress={() => void openScanner('barcode')}
+                      className="min-h-12 items-center justify-center rounded-2xl bg-slate-100 px-4 active:bg-slate-200"
+                    >
+                      <Text className="text-sm font-bold text-slate-900">Scan</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+
+              <View className="gap-3 rounded-2xl border border-slate-200 bg-white p-3.5">
+                <View className="min-h-9 flex-row items-center justify-between">
+                  <Text className="text-[15px] font-bold text-slate-900">Track stock</Text>
+                  <Toggle
+                    accessibilityLabel="Track stock"
+                    value={trackInventory}
+                    disabled={incoming}
+                    onValueChange={(value) => {
+                      form.setValue('trackInventory', value, { shouldDirty: true });
+                      if (!value) setOpeningQuantity('0');
+                    }}
+                  />
+                </View>
+                {trackInventory && !isEditing && !incoming ? (
+                  <View>
+                    <Text className="mb-1.5 text-[13px] font-bold text-slate-900">Stock now</Text>
+                    <TextInput
+                      accessibilityLabel="Stock now"
+                      value={openingQuantity === '0' ? '' : openingQuantity}
+                      onChangeText={(text) => setOpeningQuantity(text || '0')}
+                      keyboardType="decimal-pad"
+                      placeholder="0"
+                      placeholderTextColor="#7A857D"
+                      selectionColor="#1E5B3F"
+                      className="min-h-12 rounded-2xl border-[1.5px] border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-brand-700"
+                    />
+                  </View>
+                ) : null}
+                {trackInventory && isEditing ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() =>
+                      navigateOnce({
+                        pathname: '/stock-adjustment',
+                        params: {
+                          productId,
+                          name: form.getValues('name'),
+                          unit: form.getValues('unit'),
+                        },
+                      })
+                    }
+                    className="min-h-11 flex-row items-center justify-between active:opacity-70"
+                  >
+                    <Text className="text-sm text-slate-500">Change the count with a reason</Text>
+                    <Text className="text-sm font-semibold text-brand-700">Adjust stock</Text>
+                  </Pressable>
+                ) : null}
+                {incoming ? (
+                  <Text className="text-[13px] text-slate-500">
+                    Stock is added when the purchase order arrives.
+                  </Text>
+                ) : null}
+              </View>
+
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setCurrentStep(1);
+                  setShowAllOptions(true);
+                }}
+                className="min-h-[52px] flex-row items-center rounded-2xl border border-dashed border-slate-400 px-3.5 active:bg-slate-100"
+              >
+                <Text className="flex-1 text-sm font-semibold text-slate-700">
+                  More options: sizes & packs, photo, recipe
+                </Text>
+                <Feather name="chevron-right" size={18} color="#3F4A43" />
+              </Pressable>
+            </View>
+          </ScrollView>
+          <View className="border-t border-slate-200 bg-white px-4 pb-4 pt-3">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: mutation.isPending }}
+              disabled={mutation.isPending}
+              onPress={submitProduct}
+              className={`min-h-14 w-full max-w-2xl items-center justify-center self-center rounded-2xl bg-brand-700 ${
+                mutation.isPending ? 'opacity-50' : 'active:bg-brand-800'
+              }`}
+            >
+              <Text className="text-[17px] font-extrabold text-white">
+                {mutation.isPending
+                  ? 'Saving…'
+                  : isEditing
+                    ? 'Save changes'
+                    : addToCart
+                      ? 'Save & add to sale'
+                      : 'Save item'}
+              </Text>
+            </Pressable>
+          </View>
+        </>
       ) : (
         <ScrollView
           ref={scrollViewRef}
@@ -1268,7 +1545,7 @@ function ProductFormContent() {
           <View className="w-full max-w-4xl self-center">
             {scannedBarcode ? (
               <View className="mb-6 flex-row items-start rounded-2xl border border-brand-100 bg-brand-50 p-4">
-                <Feather name="check-circle" size={19} color="#1A593B" />
+                <Feather name="check-circle" size={19} color="#1E5B3F" />
                 <View className="ml-3 flex-1">
                   <Text className="font-medium text-brand-900">Barcode Captured</Text>
                   <Text className="mt-1 text-sm leading-5 text-slate-600">
@@ -1278,39 +1555,7 @@ function ProductFormContent() {
                 </View>
               </View>
             ) : null}
-            {isEditing && suggestedPrice ? (
-              <View className="mb-6 flex-row items-center rounded-2xl border border-amber-200 bg-amber-50 p-4">
-                <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                  <Feather name="trending-up" size={18} color="#B45309" />
-                </View>
-                <View className="flex-1 pr-4">
-                  <Text className="font-medium text-amber-900">Suggested Selling Price</Text>
-                  <Text className="mt-1 text-sm leading-5 text-amber-800">
-                    {formatMoney(suggestedPrice)}
-                    {targetMargin ? ` targets a ${targetMargin}% gross margin.` : '.'} Review it
-                    before saving; Ximo will never change the price automatically.
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: suggestionApplied }}
-                  disabled={suggestionApplied}
-                  onPress={applySuggestedPrice}
-                  className={`min-h-11 items-center justify-center rounded-xl px-4 active:opacity-80 ${
-                    suggestionApplied ? 'bg-brand-700' : 'bg-amber-700'
-                  }`}
-                >
-                  <View className="flex-row items-center">
-                    {suggestionApplied ? <Feather name="check" size={15} color="#FFFFFF" /> : null}
-                    <Text
-                      className={`text-sm font-medium text-white ${suggestionApplied ? 'ml-2' : ''}`}
-                    >
-                      {suggestionApplied ? 'Applied' : 'Use suggestion'}
-                    </Text>
-                  </View>
-                </Pressable>
-              </View>
-            ) : null}
+            {suggestedPriceCard}
 
             {/* Compact progress keeps attention on one decision at a time. */}
             <View className="mb-6 rounded-2xl border border-slate-200 bg-white p-4">
@@ -1319,7 +1564,7 @@ function ProductFormContent() {
                   <Feather
                     name={wizardSteps[currentStep - 1]?.icon ?? 'circle'}
                     size={17}
-                    color="#1A593B"
+                    color="#1E5B3F"
                   />
                 </View>
                 <View className="ml-3 flex-1">
@@ -1417,7 +1662,7 @@ function ProductFormContent() {
                             <Feather
                               name={preset.icon}
                               size={19}
-                              color={selected ? '#1A593B' : '#64748B'}
+                              color={selected ? '#1E5B3F' : '#56625A'}
                             />
                           </View>
                           <View className="ml-3 flex-1">
@@ -1441,7 +1686,7 @@ function ProductFormContent() {
                   <Feather
                     name={inventoryRole === 'ingredient' ? 'archive' : 'shopping-cart'}
                     size={17}
-                    color="#1A593B"
+                    color="#1E5B3F"
                   />
                   <Text className="ml-3 flex-1 text-sm leading-5 text-brand-900">
                     {inventoryRole === 'ingredient'
@@ -1487,8 +1732,8 @@ function ProductFormContent() {
                                   autoCapitalize="none"
                                   autoCorrect={false}
                                   placeholder="Scan or type barcode"
-                                  placeholderTextColor="#A8A099"
-                                  selectionColor="#1A593B"
+                                  placeholderTextColor="#7A857D"
+                                  selectionColor="#1E5B3F"
                                   className={`min-h-12 flex-1 rounded-xl border bg-white px-4 text-base text-slate-900 focus:border-brand-700 ${
                                     fieldState.error ? 'border-red-400' : 'border-slate-200'
                                   }`}
@@ -1506,7 +1751,7 @@ function ProductFormContent() {
                                   <Feather
                                     name="camera"
                                     size={19}
-                                    color={scannerEnabled ? '#FFFFFF' : '#64748B'}
+                                    color={scannerEnabled ? '#FFFFFF' : '#56625A'}
                                   />
                                 </Pressable>
                               </View>
@@ -1543,7 +1788,7 @@ function ProductFormContent() {
                       <Feather
                         name={showAdditionalDetails ? 'chevron-up' : 'sliders'}
                         size={15}
-                        color="#475569"
+                        color="#3F4A43"
                       />
                       <Text className="ml-2 text-sm font-medium text-slate-700">
                         {showAdditionalDetails
@@ -1567,7 +1812,7 @@ function ProductFormContent() {
                           onPress={() => navigateOnce('/catalogue')}
                           className="min-h-10 flex-row items-center justify-center rounded-xl bg-brand-50 px-3"
                         >
-                          <Feather name="settings" size={14} color="#1A593B" />
+                          <Feather name="settings" size={14} color="#1E5B3F" />
                           <Text className="ml-2 text-xs font-medium text-brand-700">Manage</Text>
                         </Pressable>
                       </View>
@@ -1646,15 +1891,15 @@ function ProductFormContent() {
                     description="Set the purchase cost, selling price, and tax treatment."
                   />
                   {recipeEnabled ? (
-                    <View className="border-b border-emerald-100 bg-emerald-50 p-4 sm:flex-row sm:items-center">
+                    <View className="border-b border-brand-100 bg-brand-50 p-4 sm:flex-row sm:items-center">
                       <View className="flex-1">
-                        <Text className="text-xs font-semibold uppercase tracking-wider text-emerald-800">
+                        <Text className="text-xs font-semibold uppercase tracking-wider text-brand-800">
                           {isRepackedProduct ? 'Calculated production cost' : 'Calculated BOM cost'}
                         </Text>
-                        <Text className="mt-1 text-lg font-semibold text-emerald-950">
+                        <Text className="mt-1 text-lg font-semibold text-brand-950">
                           {formatMoney(bomCost.toFixed(2))}
                         </Text>
-                        <Text className="mt-1 text-xs leading-4 text-emerald-800">
+                        <Text className="mt-1 text-xs leading-4 text-brand-800">
                           {isRepackedProduct
                             ? 'This is filled automatically from the source materials in the repacking BOM. You may adjust it for labor, packaging, utilities, or other production expenses.'
                             : 'This is filled automatically from the recipe. You may adjust the cost below for labor, packaging, utilities, or other preparation expenses.'}
@@ -1665,9 +1910,9 @@ function ProductFormContent() {
                         onPress={() =>
                           form.setValue('cost', bomCost.toFixed(2), { shouldValidate: true })
                         }
-                        className="mt-3 min-h-10 items-center justify-center rounded-xl border border-emerald-300 bg-white px-4 sm:ml-4 sm:mt-0"
+                        className="mt-3 min-h-10 items-center justify-center rounded-xl border border-brand-200 bg-white px-4 sm:ml-4 sm:mt-0"
                       >
-                        <Text className="text-xs font-semibold text-emerald-800">Use BOM Cost</Text>
+                        <Text className="text-xs font-semibold text-brand-800">Use BOM Cost</Text>
                       </Pressable>
                     </View>
                   ) : null}
@@ -1675,7 +1920,7 @@ function ProductFormContent() {
                     <View className="border-b border-brand-100 bg-brand-50 p-5">
                       <View className="sm:flex-row sm:items-start">
                         <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                          <Feather name="dollar-sign" size={18} color="#1A593B" />
+                          <Feather name="dollar-sign" size={18} color="#1E5B3F" />
                         </View>
                         <View className="mt-3 flex-1 sm:mt-0">
                           <Text className="font-semibold text-brand-950">
@@ -1698,8 +1943,8 @@ function ProductFormContent() {
                                   onChangeText={setLoosePurchaseQuantity}
                                   keyboardType="decimal-pad"
                                   placeholder="Example: 10"
-                                  placeholderTextColor="#A8A099"
-                                  selectionColor="#1A593B"
+                                  placeholderTextColor="#7A857D"
+                                  selectionColor="#1E5B3F"
                                   className="min-h-12 rounded-xl border border-brand-200 bg-white px-4 text-base text-slate-900 focus:border-brand-700"
                                 />
                               </View>
@@ -1715,8 +1960,8 @@ function ProductFormContent() {
                                 onChangeText={setPackagePurchaseCost}
                                 keyboardType="decimal-pad"
                                 placeholder={'\u20B10.00'}
-                                placeholderTextColor="#A8A099"
-                                selectionColor="#1A593B"
+                                placeholderTextColor="#7A857D"
+                                selectionColor="#1E5B3F"
                                 className="min-h-12 rounded-xl border border-brand-200 bg-white px-4 text-base text-slate-900 focus:border-brand-700"
                               />
                             </View>
@@ -1849,7 +2094,7 @@ function ProductFormContent() {
                       render={({ field }) => (
                         <View className="min-h-20 flex-row items-center border-t border-slate-100 px-5 py-3">
                           <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                            <Feather name="percent" size={17} color="#64748B" />
+                            <Feather name="percent" size={17} color="#56625A" />
                           </View>
                           <View className="flex-1 pr-3">
                             <Text className="font-medium text-slate-900">
@@ -1859,12 +2104,10 @@ function ProductFormContent() {
                               Turn on when the entered selling price already includes tax.
                             </Text>
                           </View>
-                          <Switch
+                          <Toggle
                             value={field.value}
                             disabled={incoming}
                             onValueChange={field.onChange}
-                            trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                            thumbColor={field.value ? '#1A593B' : '#FFFFFF'}
                           />
                         </View>
                       )}
@@ -1916,7 +2159,7 @@ function ProductFormContent() {
                           onPress={() => setShowAdvancedInventory((visible) => !visible)}
                           className="min-h-10 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"
                         >
-                          <Feather name="sliders" size={14} color="#1A593B" />
+                          <Feather name="sliders" size={14} color="#1E5B3F" />
                           <Text className="ml-2 text-xs font-semibold text-brand-800">
                             {showAdvancedInventory ? 'Done' : 'Advanced'}
                           </Text>
@@ -1985,7 +2228,7 @@ function ProductFormContent() {
                                       <Feather
                                         name={mode.icon}
                                         size={16}
-                                        color={selected ? '#1A593B' : '#64748B'}
+                                        color={selected ? '#1E5B3F' : '#56625A'}
                                       />
                                     </View>
                                     <View className="ml-3 flex-1">
@@ -1997,7 +2240,7 @@ function ProductFormContent() {
                                       </Text>
                                     </View>
                                     {selected ? (
-                                      <Feather name="check-circle" size={18} color="#1A593B" />
+                                      <Feather name="check-circle" size={18} color="#1E5B3F" />
                                     ) : null}
                                   </View>
                                 </Pressable>
@@ -2013,7 +2256,7 @@ function ProductFormContent() {
                           if (!isEditing && stockSaleMode === 'whole_and_portions') {
                             return (
                               <View className="flex-row items-center border-b border-slate-100 bg-brand-50/50 p-5">
-                                <Feather name="check-circle" size={18} color="#1A593B" />
+                                <Feather name="check-circle" size={18} color="#1E5B3F" />
                                 <Text className="ml-3 flex-1 text-sm leading-5 text-brand-900">
                                   Ximo will track and price opened stock automatically in{' '}
                                   {field.value}.
@@ -2062,7 +2305,7 @@ function ProductFormContent() {
                           render={({ field }) => (
                             <View className="min-h-20 flex-row items-center border-b border-slate-100 px-5 py-3">
                               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                                <Feather name="layers" size={17} color="#64748B" />
+                                <Feather name="layers" size={17} color="#56625A" />
                               </View>
                               <View className="flex-1 pr-3">
                                 <Text className="font-medium text-slate-900">Track Inventory</Text>
@@ -2076,14 +2319,12 @@ function ProductFormContent() {
                                   <Text className="text-xs font-semibold text-brand-700">On</Text>
                                 </View>
                               ) : (
-                                <Switch
+                                <Toggle
                                   value={field.value}
                                   onValueChange={(value) => {
                                     field.onChange(value);
                                     if (!value) setOpeningQuantity('0');
                                   }}
-                                  trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                                  thumbColor={field.value ? '#1A593B' : '#FFFFFF'}
                                 />
                               )}
                             </View>
@@ -2116,7 +2357,7 @@ function ProductFormContent() {
                               }
                               className="min-h-11 flex-row items-center rounded-xl bg-brand-50 px-4"
                             >
-                              <Feather name="layers" size={15} color="#1A593B" />
+                              <Feather name="layers" size={15} color="#1E5B3F" />
                               <Text className="ml-2 text-sm font-medium text-brand-700">
                                 Adjust Stock
                               </Text>
@@ -2138,8 +2379,8 @@ function ProductFormContent() {
                               editable={!incoming}
                               keyboardType="decimal-pad"
                               placeholder="0"
-                              placeholderTextColor="#A8A099"
-                              selectionColor="#1A593B"
+                              placeholderTextColor="#7A857D"
+                              selectionColor="#1E5B3F"
                               className={`min-h-12 rounded-xl border border-slate-200 px-4 text-base text-slate-900 focus:border-brand-700 ${
                                 incoming ? 'bg-slate-100' : 'bg-white'
                               }`}
@@ -2155,8 +2396,8 @@ function ProductFormContent() {
                                   editable={!incoming}
                                   keyboardType="number-pad"
                                   placeholder="Number of sealed containers"
-                                  placeholderTextColor="#A8A099"
-                                  selectionColor="#1A593B"
+                                  placeholderTextColor="#7A857D"
+                                  selectionColor="#1E5B3F"
                                   className={`min-h-12 rounded-xl border border-slate-200 px-4 text-base text-slate-900 focus:border-brand-700 ${
                                     incoming ? 'bg-slate-100' : 'bg-white'
                                   }`}
@@ -2174,7 +2415,7 @@ function ProductFormContent() {
                         )
                       ) : (
                         <View className="flex-row bg-slate-50 p-5">
-                          <Feather name="info" size={16} color="#64748B" />
+                          <Feather name="info" size={16} color="#56625A" />
                           <Text className="ml-2 flex-1 text-xs leading-5 text-slate-600">
                             Stock deductions are disabled. This product can still be sold normally.
                           </Text>
@@ -2196,7 +2437,7 @@ function ProductFormContent() {
                         <View className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
                           <View className="min-h-24 flex-row items-center p-5">
                             <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                              <Feather name="copy" size={17} color="#1A593B" />
+                              <Feather name="copy" size={17} color="#1E5B3F" />
                             </View>
                             <View className="flex-1 pr-3">
                               <Text className="font-semibold text-slate-950">
@@ -2229,7 +2470,7 @@ function ProductFormContent() {
                                 }
                                 className="min-h-11 flex-row items-center rounded-xl bg-brand-50 px-4"
                               >
-                                <Feather name="settings" size={15} color="#1A593B" />
+                                <Feather name="settings" size={15} color="#1E5B3F" />
                                 <Text className="ml-2 text-sm font-medium text-brand-700">
                                   Manage Variants
                                 </Text>
@@ -2266,7 +2507,7 @@ function ProductFormContent() {
                               </View>
 
                               <View className="mb-5 flex-row items-start rounded-2xl bg-brand-50 p-4">
-                                <Feather name="check-circle" size={16} color="#1A593B" />
+                                <Feather name="check-circle" size={16} color="#1E5B3F" />
                                 <Text className="ml-2 flex-1 text-sm leading-5 text-brand-900">
                                   One {alternateUnit} contains {packageSize || '0'}{' '}
                                   {packageMeasureUnit}. No manual conversion is needed.
@@ -2284,7 +2525,7 @@ function ProductFormContent() {
                                       onChangeText={updatePackageSize}
                                       keyboardType="decimal-pad"
                                       placeholder="Example: 25"
-                                      placeholderTextColor="#A8A099"
+                                      placeholderTextColor="#7A857D"
                                       className="min-h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-slate-900 focus:border-brand-700"
                                     />
                                     <View className="flex-row flex-wrap gap-2">
@@ -2311,7 +2552,7 @@ function ProductFormContent() {
                                       onChangeText={setAlternatePrice}
                                       keyboardType="decimal-pad"
                                       placeholder="₱0.00"
-                                      placeholderTextColor="#A8A099"
+                                      placeholderTextColor="#7A857D"
                                       className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 text-slate-900 focus:border-brand-700"
                                     />
                                   </View>
@@ -2328,7 +2569,7 @@ function ProductFormContent() {
                                       onChangeText={setAlternateSku}
                                       autoCapitalize="characters"
                                       placeholder={`SKU-${alternateUnit.toUpperCase()}`}
-                                      placeholderTextColor="#A8A099"
+                                      placeholderTextColor="#7A857D"
                                       className="min-h-12 rounded-xl border border-slate-200 bg-white px-4 text-slate-900 focus:border-brand-700"
                                     />
                                   </View>
@@ -2342,7 +2583,7 @@ function ProductFormContent() {
                                         onChangeText={setAlternateBarcode}
                                         keyboardType="number-pad"
                                         placeholder="Optional barcode"
-                                        placeholderTextColor="#A8A099"
+                                        placeholderTextColor="#7A857D"
                                         className="min-h-12 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-slate-900 focus:border-brand-700"
                                       />
                                       <Pressable
@@ -2358,7 +2599,7 @@ function ProductFormContent() {
                                         <Feather
                                           name="camera"
                                           size={19}
-                                          color={scannerEnabled ? '#FFFFFF' : '#64748B'}
+                                          color={scannerEnabled ? '#FFFFFF' : '#56625A'}
                                         />
                                       </Pressable>
                                     </View>
@@ -2366,7 +2607,7 @@ function ProductFormContent() {
                                 </View>
                               ) : (
                                 <View className="mt-5 flex-row rounded-2xl bg-slate-50 p-4">
-                                  <Feather name="info" size={16} color="#64748B" />
+                                  <Feather name="info" size={16} color="#56625A" />
                                   <Text className="ml-2 flex-1 text-xs leading-5 text-slate-600">
                                     Storage packages do not need a selling price, POS barcode, or
                                     BOM unit. Only the contained {packageMeasureUnit} is consumed.
@@ -2391,7 +2632,7 @@ function ProductFormContent() {
                                       editable={!incoming}
                                       keyboardType="number-pad"
                                       placeholder="Example: 10"
-                                      placeholderTextColor="#A8A099"
+                                      placeholderTextColor="#7A857D"
                                       className={`min-h-12 rounded-xl border border-slate-200 px-4 text-slate-900 focus:border-brand-700 ${
                                         incoming ? 'bg-slate-100' : 'bg-white'
                                       }`}
@@ -2407,7 +2648,7 @@ function ProductFormContent() {
                                       editable={!incoming}
                                       keyboardType="decimal-pad"
                                       placeholder="Example: 0"
-                                      placeholderTextColor="#A8A099"
+                                      placeholderTextColor="#7A857D"
                                       className={`min-h-12 rounded-xl border border-slate-200 px-4 text-slate-900 focus:border-brand-700 ${
                                         incoming ? 'bg-slate-100' : 'bg-white'
                                       }`}
@@ -2423,7 +2664,7 @@ function ProductFormContent() {
                               </View>
                               <View className="mt-5 flex-row items-center rounded-2xl border border-brand-200 bg-brand-50 p-4">
                                 <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                                  <Feather name="layers" size={17} color="#1A593B" />
+                                  <Feather name="layers" size={17} color="#1E5B3F" />
                                 </View>
                                 <View className="flex-1 pr-3">
                                   <Text className="text-sm font-semibold text-brand-950">
@@ -2434,7 +2675,7 @@ function ProductFormContent() {
                                     BOM ingredients use opened {baseUnit} stock.
                                   </Text>
                                 </View>
-                                <Feather name="check-circle" size={20} color="#1A593B" />
+                                <Feather name="check-circle" size={20} color="#1E5B3F" />
                               </View>
                               <View className="mt-3 flex-row rounded-xl bg-amber-50 p-3">
                                 <Feather name="info" size={15} color="#92400E" />
@@ -2479,7 +2720,7 @@ function ProductFormContent() {
                       <View className="border-t border-slate-100 p-5">
                         {isRepackedProduct ? (
                           <View className="mb-4 flex-row rounded-xl bg-brand-50 p-3">
-                            <Feather name="info" size={15} color="#1A593B" />
+                            <Feather name="info" size={15} color="#1E5B3F" />
                             <Text className="ml-2 flex-1 text-xs leading-5 text-brand-900">
                               Choose the bulk or raw stock being divided. The finished packs you are
                               creating should not also be selected as their own source.
@@ -2521,7 +2762,7 @@ function ProductFormContent() {
 
                             {availableIngredients.length > 3 ? (
                               <View className="mb-3 flex-row items-center rounded-xl border border-slate-200 bg-white px-3 h-10">
-                                <Feather name="search" size={14} color="#64748B" />
+                                <Feather name="search" size={14} color="#56625A" />
                                 <TextInput
                                   value={recipeSearchQuery}
                                   onChangeText={setRecipeSearchQuery}
@@ -2530,12 +2771,12 @@ function ProductFormContent() {
                                       ? 'Filter raw materials...'
                                       : 'Filter raw ingredients...'
                                   }
-                                  placeholderTextColor="#94A3B8"
+                                  placeholderTextColor="#7A857D"
                                   className="ml-2 flex-1 text-xs font-medium text-slate-900"
                                 />
                                 {recipeSearchQuery ? (
                                   <Pressable onPress={() => setRecipeSearchQuery('')}>
-                                    <Feather name="x" size={14} color="#64748B" />
+                                    <Feather name="x" size={14} color="#56625A" />
                                   </Pressable>
                                 ) : null}
                               </View>
@@ -2566,7 +2807,7 @@ function ProductFormContent() {
                                     <Feather
                                       name={selected ? 'check-circle' : 'box'}
                                       size={14}
-                                      color={selected ? '#FFFFFF' : '#64748B'}
+                                      color={selected ? '#FFFFFF' : '#56625A'}
                                     />
                                     <Text
                                       className={`ml-2 text-xs font-semibold ${
@@ -2617,7 +2858,7 @@ function ProductFormContent() {
                               className="flex-row items-center p-4 active:bg-slate-50"
                             >
                               <View className="h-9 w-9 items-center justify-center rounded-xl bg-slate-100">
-                                <Feather name="shopping-bag" size={15} color="#64748B" />
+                                <Feather name="shopping-bag" size={15} color="#56625A" />
                               </View>
                               <View className="ml-3 flex-1">
                                 <Text className="text-sm font-semibold text-slate-900">
@@ -2635,7 +2876,7 @@ function ProductFormContent() {
                               <Feather
                                 name={showSellableBomSources ? 'chevron-up' : 'chevron-down'}
                                 size={17}
-                                color="#64748B"
+                                color="#56625A"
                               />
                             </Pressable>
 
@@ -2816,7 +3057,7 @@ function ProductFormContent() {
                             <Feather
                               name="plus"
                               size={15}
-                              color={recipeSelectedIngredientId ? '#FFFFFF' : '#94A3B8'}
+                              color={recipeSelectedIngredientId ? '#FFFFFF' : '#7A857D'}
                             />
                             <Text
                               className={`ml-1 text-xs font-bold ${
@@ -2852,7 +3093,7 @@ function ProductFormContent() {
                                     <Text className="text-sm font-semibold text-slate-900">
                                       {item.ingredientName}
                                     </Text>
-                                    <Text className="text-xs text-emerald-700">
+                                    <Text className="text-xs text-brand-700">
                                       {item.quantityRequired} {item.unit} per {recipeOutputLabel}{' '}
                                       (Est. {formatMoney(lineEstCost)})
                                     </Text>
@@ -2991,7 +3232,7 @@ function ProductFormContent() {
                           return (
                             <View className="min-h-20 flex-row items-center border-t border-slate-100 px-5 py-3">
                               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                                <Feather name="eye" size={17} color="#64748B" />
+                                <Feather name="eye" size={17} color="#56625A" />
                               </View>
                               <View className="flex-1 pr-3">
                                 <Text className="font-medium text-slate-900">
@@ -3002,13 +3243,11 @@ function ProductFormContent() {
                                   history.
                                 </Text>
                               </View>
-                              <Switch
+                              <Toggle
                                 value={enabled}
                                 onValueChange={(value) =>
                                   field.onChange(value ? 'active' : 'inactive')
                                 }
-                                trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                                thumbColor={enabled ? '#1A593B' : '#FFFFFF'}
                               />
                             </View>
                           );
@@ -3029,17 +3268,19 @@ function ProductFormContent() {
                     onPress={() => setCurrentStep((s) => (s - 1) as any)}
                     className="min-h-14 flex-row items-center justify-center rounded-xl border border-slate-200 bg-white px-5 sm:w-36 active:bg-slate-50"
                   >
-                    <Feather name="chevron-left" size={18} color="#334155" />
+                    <Feather name="chevron-left" size={18} color="#3F4A43" />
                     <Text className="ml-1 font-semibold text-slate-700">Back</Text>
                   </Pressable>
                 ) : (
                   <Pressable
                     accessibilityRole="button"
                     disabled={mutation.isPending}
-                    onPress={() => router.back()}
+                    onPress={() => (canUseQuickForm ? setShowAllOptions(false) : router.back())}
                     className="min-h-14 items-center justify-center rounded-xl border border-slate-200 bg-white px-5 sm:w-36 active:bg-slate-50"
                   >
-                    <Text className="font-semibold text-slate-700">Cancel</Text>
+                    <Text className="font-semibold text-slate-700">
+                      {canUseQuickForm ? 'Simple form' : 'Cancel'}
+                    </Text>
                   </Pressable>
                 )}
 
@@ -3106,7 +3347,7 @@ function ProductFormContent() {
                 onPress={closeScanner}
                 className="h-10 w-10 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={20} color="#475569" />
+                <Feather name="x" size={20} color="#3F4A43" />
               </Pressable>
             </View>
             <View className="h-80 bg-black">
@@ -3171,7 +3412,7 @@ function ProductFormContent() {
               ) : null}
             </View>
             <View className="flex-row items-start bg-slate-50 p-4">
-              <Feather name="shield" size={16} color="#64748B" />
+              <Feather name="shield" size={16} color="#56625A" />
               <Text className="ml-2 flex-1 text-xs leading-5 text-slate-600">
                 The camera is used only to read the barcode. No photo or video is saved.
               </Text>

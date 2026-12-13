@@ -78,8 +78,8 @@ function CustomersContent() {
             value={search}
             onChangeText={setSearch}
             placeholder="Search customers"
-            placeholderTextColor="#81776E"
-            selectionColor="#1A593B"
+            placeholderTextColor="#56625A"
+            selectionColor="#1E5B3F"
             style={{ ...customerInputStyle, height: 54 }}
             underlineColorAndroid="transparent"
             onSubmitEditing={(e: any) => {
@@ -95,8 +95,8 @@ function CustomersContent() {
               value={name}
               onChangeText={setName}
               placeholder="New Customer Name"
-              placeholderTextColor="#81776E"
-              selectionColor="#1A593B"
+              placeholderTextColor="#56625A"
+              selectionColor="#1E5B3F"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
               onSubmitEditing={(e: any) => {
@@ -116,8 +116,8 @@ function CustomersContent() {
               value={phone}
               onChangeText={setPhone}
               placeholder="Phone"
-              placeholderTextColor="#81776E"
-              selectionColor="#1A593B"
+              placeholderTextColor="#56625A"
+              selectionColor="#1E5B3F"
               keyboardType="phone-pad"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
@@ -127,8 +127,8 @@ function CustomersContent() {
               value={email}
               onChangeText={setEmail}
               placeholder="Email"
-              placeholderTextColor="#81776E"
-              selectionColor="#1A593B"
+              placeholderTextColor="#56625A"
+              selectionColor="#1E5B3F"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"

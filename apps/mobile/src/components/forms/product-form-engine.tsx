@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { View, Text, ScrollView, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useRouter } from 'expo-router';
 import type { PreparationBehavior } from '@ximo/shared';
 import { api } from '../../lib/api';

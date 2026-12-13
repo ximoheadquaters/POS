@@ -2,11 +2,13 @@ import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, TextInput, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { liveDataQueryOptions } from '@/lib/live-data';
+import { pluralizeUnit } from '@/lib/unit-preview-helpers';
 import { useBranchStore } from '@/store/branch';
 import { useIosAlert } from '@/providers/ios-alert';
 
@@ -85,11 +87,10 @@ function StockAdjustmentContent() {
       : null,
   );
   const [direction, setDirection] = useState<AdjustmentDirection>('deduct');
-  const [pool, setPool] = useState<InventoryPool>(
-    routePortioningEnabled ? 'sealed' : 'shared',
-  );
-  const [quantity, setQuantity] = useState('');
-  const [reason, setReason] = useState('');
+  const [pool, setPool] = useState<InventoryPool>(routePortioningEnabled ? 'sealed' : 'shared');
+  const [quantity, setQuantity] = useState('1');
+  const [reasonChoice, setReasonChoice] = useState('');
+  const [note, setNote] = useState('');
   const [containersToOpen, setContainersToOpen] = useState('1');
   const { showAlert } = useIosAlert();
   const client = useQueryClient();
@@ -137,6 +138,13 @@ function StockAdjustmentContent() {
       ? currentPoolQuantity + quantityDelta
       : null;
 
+  // The chosen reason and the note are saved together as one audit reason.
+  const reason = [reasonChoice, note.trim()].filter(Boolean).join(': ');
+  const stepQuantity = (change: number) => {
+    const current = Number.isFinite(numericQuantity) ? numericQuantity : 0;
+    setQuantity(String(Math.max(0, Math.round((current + change) * 1_000) / 1_000)));
+  };
+
   const mutation = useMutation({
     mutationFn: () => {
       if (!branch || !selectedProduct) throw new Error('Select a product first');
@@ -158,7 +166,7 @@ function StockAdjustmentContent() {
       ]);
       showAlert({
         title: 'Stock adjusted',
-        message: `${selectedProduct?.name}: adjusted ${formatQuantity(Math.abs(quantityDelta))} ${displayUnit}`,
+        message: `${selectedProduct?.name}: ${direction === 'deduct' ? 'removed' : 'added'} ${formatQuantity(Math.abs(quantityDelta))} ${pluralizeUnit(numericQuantity, displayUnit)}`,
         type: 'success',
       });
       router.replace('/(tabs)/inventory');
@@ -223,8 +231,8 @@ function StockAdjustmentContent() {
   const commonReasons = useMemo(
     () =>
       direction === 'deduct'
-        ? ['Waste', 'Spillage', 'Staff consumption', 'Expired']
-        : ['Stock found', 'Count correction', 'Opening stock'],
+        ? ['Damaged', 'Expired', 'Lost / stolen', 'Own use', 'Count fix']
+        : ['Stock found', 'Count fix', 'Opening stock'],
     [direction],
   );
 
@@ -233,12 +241,12 @@ function StockAdjustmentContent() {
     setPool(product.portioningEnabled ? 'sealed' : 'shared');
     setSearch(product.name);
     setIsChoosingProduct(false);
-    setQuantity('');
+    setQuantity('1');
   };
 
   const changeDirection = (nextDirection: AdjustmentDirection) => {
     setDirection(nextDirection);
-    setReason('');
+    setReasonChoice('');
   };
 
   const confirmAdjustment = () => {
@@ -246,77 +254,53 @@ function StockAdjustmentContent() {
     mutation.mutate();
   };
 
+  const canSave =
+    !mutation.isPending && Boolean(selectedProduct) && hasValidQuantity && reason.length >= 3;
+
   return (
     <Screen>
       <Header
-        title="Stock Adjustment"
-        subtitle={selectedProduct ? `${selectedProduct.name} · ${branch?.name ?? ''}` : branch?.name}
+        title="Adjust stock"
+        subtitle={branch?.name}
         showBack
-        backLabel="Inventory"
+        backLabel="Stock"
         fallbackHref="/(tabs)/inventory"
       />
 
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="p-4 pb-10">
-        <View className="w-full max-w-3xl self-center gap-4">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-6 pt-2">
+        <View className="w-full max-w-2xl self-center gap-3.5">
           <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <View className="flex-row items-center border-b border-slate-100 p-4">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name="package" size={18} color="#1A593B" />
-              </View>
-              <View className="ml-3 flex-1">
-                <Text className="text-sm font-semibold text-slate-900">Product To Adjust</Text>
-                <Text className="mt-0.5 text-xs text-slate-500">
-                  Select the exact product from {branch?.name ?? 'this branch'}.
-                </Text>
-              </View>
-            </View>
-
             {selectedProduct && !isChoosingProduct ? (
-              <View className="flex-row items-center p-4">
-                <View className="flex-1 pr-3">
-                  <Text className="text-base font-semibold text-slate-900">
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${selectedProduct.name}. Change item`}
+                onPress={() => {
+                  setSearch('');
+                  setIsChoosingProduct(true);
+                }}
+                className="flex-row items-center gap-3 p-3.5 active:bg-slate-50"
+              >
+                <View className="min-w-0 flex-1">
+                  <Text className="text-xs font-semibold text-slate-500">Item</Text>
+                  <Text className="mt-0.5 text-[17px] font-bold text-slate-900">
                     {selectedProduct.name}
                   </Text>
-                  <Text className="mt-1 text-xs text-slate-500">
-                    {selectedProduct.sku || 'No SKU'} · Inventory unit: {selectedProduct.unit}
-                  </Text>
                   {Number.isFinite(selectedProduct.quantity) ? (
-                    <Text className="mt-2 text-sm font-medium text-brand-700">
-                      Current stock: {formatQuantity(selectedProduct.quantity)} {selectedProduct.unit}
+                    <Text className="mt-0.5 text-[13px] text-slate-500">
+                      Now in stock:{' '}
+                      {selectedProduct.portioningEnabled
+                        ? `${formatQuantity(Number(selectedProduct.sealedQuantity ?? 0))} sealed ${selectedProduct.containerUnit || 'containers'} · ${formatQuantity(Number(selectedProduct.openedQuantity ?? 0))} ${selectedProduct.unit} opened`
+                        : `${formatQuantity(selectedProduct.quantity)} ${pluralizeUnit(selectedProduct.quantity, selectedProduct.unit)}`}
                     </Text>
                   ) : null}
-                  {selectedProduct.portioningEnabled ? (
-                    <View className="mt-3 flex-row flex-wrap gap-2">
-                      <View className="rounded-lg bg-amber-50 px-2.5 py-1.5">
-                        <Text className="text-xs font-semibold text-amber-800">
-                          {formatQuantity(Number(selectedProduct.sealedQuantity ?? 0))} sealed {selectedProduct.containerUnit || 'containers'}
-                        </Text>
-                      </View>
-                      <View className="rounded-lg bg-brand-50 px-2.5 py-1.5">
-                        <Text className="text-xs font-semibold text-brand-800">
-                          {formatQuantity(Number(selectedProduct.openedQuantity ?? 0))} {selectedProduct.unit} opened
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
                 </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Change Product"
-                  onPress={() => {
-                    setSearch('');
-                    setIsChoosingProduct(true);
-                  }}
-                  className="min-h-10 items-center justify-center rounded-xl bg-brand-50 px-4 active:bg-brand-100"
-                >
-                  <Text className="text-xs font-semibold text-brand-700">Change</Text>
-                </Pressable>
-              </View>
+                <Text className="text-sm font-semibold text-brand-700">Change</Text>
+              </Pressable>
             ) : (
               <View className="p-4">
                 <Field
-                  label="Search Product"
-                  placeholder="Search by product name or SKU"
+                  label="Which item?"
+                  placeholder="Search by name or SKU"
                   value={search}
                   onChangeText={setSearch}
                   autoCapitalize="none"
@@ -325,7 +309,7 @@ function StockAdjustmentContent() {
 
                 {productsQuery.isLoading ? (
                   <View className="h-32">
-                    <LoadingState label="Loading Branch Inventory…" />
+                    <LoadingState label="Loading stock…" />
                   </View>
                 ) : productsQuery.isError ? (
                   <View className="min-h-36">
@@ -337,7 +321,7 @@ function StockAdjustmentContent() {
                 ) : productsQuery.data?.length ? (
                   <ScrollView
                     nestedScrollEnabled
-                    className="max-h-72 rounded-xl border border-slate-200"
+                    className="max-h-96 rounded-xl border border-slate-200"
                     contentContainerStyle={{ flexGrow: 0 }}
                   >
                     {productsQuery.data.map((product, index) => (
@@ -361,21 +345,159 @@ function StockAdjustmentContent() {
                             ? `${formatQuantity(Number(product.sealedQuantity ?? 0))} sealed · ${formatQuantity(Number(product.openedQuantity ?? 0))} ${product.unit} open`
                             : `${formatQuantity(product.quantity)} in stock`}
                         </Text>
-                        <Feather name="chevron-right" size={17} color="#1A593B" />
+                        <Feather name="chevron-right" size={17} color="#1E5B3F" />
                       </Pressable>
                     ))}
                   </ScrollView>
                 ) : (
                   <View className="items-center rounded-xl bg-slate-50 p-6">
-                    <Text className="text-sm font-medium text-slate-700">No Inventory Product Found</Text>
+                    <Text className="text-sm font-medium text-slate-700">No item found</Text>
                     <Text className="mt-1 text-center text-xs text-slate-500">
-                      Try another name or SKU. Only inventory-tracked products appear here.
+                      Try another name or SKU. Only items with stock tracking appear here.
                     </Text>
                   </View>
                 )}
               </View>
             )}
           </View>
+
+          {selectedProduct && !isChoosingProduct ? (
+            <>
+              {selectedProduct.portioningEnabled ? (
+                <View className="flex-row gap-1.5 rounded-2xl bg-slate-200 p-1">
+                  {(['sealed', 'opened'] as const).map((item) => {
+                    const active = pool === item;
+                    return (
+                      <Pressable
+                        key={item}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => {
+                          setPool(item);
+                          setQuantity('1');
+                        }}
+                        className={`min-h-11 flex-1 items-center justify-center rounded-xl ${active ? 'bg-white' : ''}`}
+                      >
+                        <Text
+                          className={`text-sm ${active ? 'font-bold text-slate-900' : 'font-semibold text-slate-600'}`}
+                        >
+                          {item === 'sealed'
+                            ? `Sealed ${selectedProduct.containerUnit || 'containers'}`
+                            : `Opened ${selectedProduct.unit}`}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <View className="flex-row gap-1.5 rounded-2xl bg-slate-200 p-1">
+                {(['deduct', 'add'] as const).map((item) => {
+                  const active = direction === item;
+                  return (
+                    <Pressable
+                      key={item}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      onPress={() => changeDirection(item)}
+                      className={`min-h-[46px] flex-1 items-center justify-center rounded-xl ${active ? 'bg-white' : ''}`}
+                    >
+                      <Text
+                        className={`text-[15px] ${active ? 'font-bold text-slate-900' : 'font-semibold text-slate-600'}`}
+                      >
+                        {item === 'deduct' ? 'Remove' : 'Add'}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <View className="flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white p-4">
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Less"
+                  onPress={() => stepQuantity(-1)}
+                  className="h-[60px] w-[60px] items-center justify-center rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
+                >
+                  <Feather name="minus" size={24} color="#15211A" />
+                </Pressable>
+                <View className="min-w-0 flex-1 items-center px-2">
+                  <TextInput
+                    accessibilityLabel={`Quantity in ${displayUnit}`}
+                    value={quantity}
+                    onChangeText={setQuantity}
+                    keyboardType="decimal-pad"
+                    selectTextOnFocus
+                    placeholder="0"
+                    placeholderTextColor="#7A857D"
+                    selectionColor="#1E5B3F"
+                    style={{ paddingVertical: 0 }}
+                    className="h-14 w-full text-center text-[42px] font-extrabold text-slate-900"
+                  />
+                  <Text
+                    className={`text-center text-[13px] ${
+                      projectedQuantity !== null && projectedQuantity < 0
+                        ? 'font-semibold text-red-700'
+                        : 'text-slate-500'
+                    }`}
+                  >
+                    {hasValidQuantity ? pluralizeUnit(numericQuantity, displayUnit) : displayUnit}
+                    {projectedQuantity !== null
+                      ? ` · new stock ${formatQuantity(projectedQuantity)}`
+                      : ''}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="More"
+                  onPress={() => stepQuantity(1)}
+                  className="h-[60px] w-[60px] items-center justify-center rounded-2xl bg-brand-50 active:bg-brand-100"
+                >
+                  <Feather name="plus" size={24} color="#1E5B3F" />
+                </Pressable>
+              </View>
+              {projectedQuantity !== null && projectedQuantity < 0 ? (
+                <Text className="text-[13px] font-medium text-red-700">
+                  This goes below zero. It saves only if negative stock is allowed in Settings.
+                </Text>
+              ) : null}
+
+              <View className="gap-2">
+                <Text className="text-[13px] font-bold uppercase text-slate-500">Why?</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {commonReasons.map((item) => {
+                    const active = reasonChoice === item;
+                    return (
+                      <Pressable
+                        key={item}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        onPress={() => setReasonChoice(active ? '' : item)}
+                        className={`min-h-11 items-center justify-center rounded-full border px-3.5 ${
+                          active
+                            ? 'border-brand-700 bg-brand-700'
+                            : 'border-slate-300 bg-white active:bg-slate-100'
+                        }`}
+                      >
+                        <Text
+                          className={`text-sm ${active ? 'font-bold text-white' : 'font-semibold text-slate-900'}`}
+                        >
+                          {item}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <Field
+                label={reasonChoice ? 'Note (optional)' : 'Note'}
+                placeholder="e.g. Torn packs from delivery"
+                value={note}
+                onChangeText={setNote}
+              />
+            </>
+          ) : null}
 
           {selectedProduct?.portioningEnabled ? (
             <View className="overflow-hidden rounded-2xl border border-amber-200 bg-white">
@@ -384,11 +506,11 @@ function StockAdjustmentContent() {
                   <Feather name="unlock" size={17} color="#92400E" />
                 </View>
                 <View className="ml-3 flex-1">
-                  <Text className="text-sm font-semibold text-amber-950">
-                    Open sealed stock for portioning
-                  </Text>
+                  <Text className="text-sm font-semibold text-amber-950">Open a sealed pack</Text>
                   <Text className="mt-1 text-xs leading-5 text-amber-800">
-                    One {selectedProduct.containerUnit || 'container'} transfers {formatQuantity(Number(selectedProduct.containerUnitsPerBase ?? 0))} {selectedProduct.unit} to opened stock. Total inventory and value do not change.
+                    One {selectedProduct.containerUnit || 'container'} transfers{' '}
+                    {formatQuantity(Number(selectedProduct.containerUnitsPerBase ?? 0))}{' '}
+                    {selectedProduct.unit} to opened stock. Total inventory and value do not change.
                   </Text>
                 </View>
               </View>
@@ -404,7 +526,7 @@ function StockAdjustmentContent() {
                 </View>
                 <View className="mb-3 sm:min-w-48">
                   <Button
-                    title={openContainers.isPending ? 'Opening…' : 'Open For Portioning'}
+                    title={openContainers.isPending ? 'Opening…' : 'Open pack'}
                     disabled={
                       openContainers.isPending ||
                       !Number.isInteger(Number(containersToOpen)) ||
@@ -418,7 +540,11 @@ function StockAdjustmentContent() {
                         type: 'warning',
                         buttons: [
                           { text: 'Cancel', style: 'cancel' },
-                          { text: 'Open stock', style: 'default', onPress: () => openContainers.mutate() },
+                          {
+                            text: 'Open stock',
+                            style: 'default',
+                            onPress: () => openContainers.mutate(),
+                          },
                         ],
                       })
                     }
@@ -427,144 +553,33 @@ function StockAdjustmentContent() {
               </View>
             </View>
           ) : null}
-
-          <View className={`overflow-hidden rounded-2xl border border-slate-200 bg-white ${!selectedProduct ? 'opacity-50' : ''}`}>
-            <View className="p-4">
-              {selectedProduct?.portioningEnabled ? (
-                <>
-                  <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                    Stock Pool To Adjust
-                  </Text>
-                  <View className="mb-4 flex-row rounded-xl bg-slate-100 p-1">
-                    {(['sealed', 'opened'] as const).map((item) => {
-                      const active = pool === item;
-                      return (
-                        <Pressable
-                          key={item}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected: active }}
-                          onPress={() => {
-                            setPool(item);
-                            setQuantity('');
-                          }}
-                          className={`min-h-11 flex-1 items-center justify-center rounded-lg ${active ? 'bg-white' : ''}`}
-                        >
-                          <Text className={`text-xs font-semibold ${active ? 'text-brand-800' : 'text-slate-500'}`}>
-                            {item === 'sealed'
-                              ? `Sealed ${selectedProduct.containerUnit || 'containers'}`
-                              : `Opened ${selectedProduct.unit}`}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </>
-              ) : null}
-              <Text className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Adjustment Type
-              </Text>
-              <View className="flex-row rounded-xl bg-slate-100 p-1">
-                {(['add', 'deduct'] as const).map((item) => {
-                  const active = direction === item;
-                  return (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active, disabled: !selectedProduct }}
-                      disabled={!selectedProduct}
-                      onPress={() => changeDirection(item)}
-                      className={`min-h-11 flex-1 flex-row items-center justify-center rounded-lg ${
-                        active ? (item === 'add' ? 'bg-brand-700' : 'bg-red-600') : ''
-                      }`}
-                    >
-                      <Feather
-                        name={item === 'add' ? 'plus' : 'minus'}
-                        size={16}
-                        color={active ? '#FFFFFF' : '#64748B'}
-                      />
-                      <Text className={`ml-2 text-sm font-semibold ${active ? 'text-white' : 'text-slate-600'}`}>
-                        {item === 'add' ? 'Add stock' : 'Deduct stock'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            <View className="border-t border-slate-100 p-4">
-              <Field
-                label={`Quantity${selectedProduct ? ` (${displayUnit})` : ''}`}
-                placeholder="Enter quantity"
-                keyboardType="decimal-pad"
-                value={quantity}
-                onChangeText={setQuantity}
-                editable={Boolean(selectedProduct)}
-              />
-              <Text className="-mt-1 mb-4 text-xs leading-5 text-slate-500">
-                Enter a positive amount. Ximo will {direction === 'deduct' ? 'subtract it from' : 'add it to'} the current stock automatically.
-              </Text>
-
-              {projectedQuantity !== null ? (
-                <View className={`mb-4 flex-row items-center justify-between rounded-xl p-3 ${projectedQuantity < 0 ? 'bg-red-50' : 'bg-brand-50'}`}>
-                  <Text className={`text-xs font-medium ${projectedQuantity < 0 ? 'text-red-700' : 'text-brand-700'}`}>
-                    Stock After Adjustment
-                  </Text>
-                  <Text className={`text-sm font-semibold ${projectedQuantity < 0 ? 'text-red-700' : 'text-brand-800'}`}>
-                    {formatQuantity(projectedQuantity)} {displayUnit}
-                  </Text>
-                </View>
-              ) : null}
-
-              <Field
-                label="Reason"
-                placeholder="Explain why the stock is changing"
-                value={reason}
-                onChangeText={setReason}
-                multiline
-                editable={Boolean(selectedProduct)}
-              />
-              <View className="mb-5 flex-row flex-wrap gap-2">
-                {commonReasons.map((item) => (
-                  <Pressable
-                    key={item}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: reason === item, disabled: !selectedProduct }}
-                    disabled={!selectedProduct}
-                    onPress={() => setReason(item)}
-                    className={`min-h-10 items-center justify-center rounded-full border px-4 ${
-                      reason === item
-                        ? direction === 'deduct'
-                          ? 'border-red-600 bg-red-600'
-                          : 'border-brand-700 bg-brand-700'
-                        : 'border-slate-200 bg-white'
-                    }`}
-                  >
-                    <Text className={`text-xs font-medium ${reason === item ? 'text-white' : 'text-slate-700'}`}>
-                      {item}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-
-              <Button
-                title={mutation.isPending ? 'Saving…' : 'Save Adjustment'}
-                disabled={
-                  mutation.isPending ||
-                  !selectedProduct ||
-                  !hasValidQuantity ||
-                  reason.trim().length < 3
-                }
-                onPress={confirmAdjustment}
-              />
-              {projectedQuantity !== null && projectedQuantity < 0 ? (
-                <Text className="mt-2 text-center text-xs font-medium text-red-600">
-                  This goes below zero and will save only if negative inventory is enabled in store settings.
-                </Text>
-              ) : null}
-            </View>
-          </View>
         </View>
       </ScrollView>
+      {selectedProduct && !isChoosingProduct ? (
+        <View className="border-t border-slate-200 bg-white px-4 pb-4 pt-3">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSave }}
+            disabled={!canSave}
+            onPress={confirmAdjustment}
+            className={`min-h-14 w-full max-w-2xl items-center justify-center self-center rounded-2xl bg-brand-700 ${
+              canSave ? 'active:bg-brand-800' : 'opacity-40'
+            }`}
+          >
+            <Text className="text-[17px] font-extrabold text-white">
+              {mutation.isPending
+                ? 'Saving…'
+                : !hasValidQuantity
+                  ? 'Enter a quantity'
+                  : reason.length < 3
+                    ? 'Pick a reason'
+                    : direction === 'deduct'
+                      ? `Remove ${formatQuantity(numericQuantity)} from stock`
+                      : `Add ${formatQuantity(numericQuantity)} to stock`}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
     </Screen>
   );
 }

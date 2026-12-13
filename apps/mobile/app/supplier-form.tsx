@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import Feather from '@expo/vector-icons/Feather';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -68,7 +69,7 @@ function SupplierFormContent() {
           <View className="rounded-2xl border border-slate-200 bg-white p-5">
             <View className="mb-5 flex-row items-center">
               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name="truck" size={18} color="#1A593B" />
+                <Feather name="truck" size={18} color="#1E5B3F" />
               </View>
               <View className="flex-1">
                 <Text className="font-semibold text-slate-900">Supplier Details</Text>

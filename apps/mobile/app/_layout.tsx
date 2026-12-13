@@ -24,7 +24,6 @@ function WorkspaceNavigator() {
     '/login',
     '/accept-invitation',
     '/change-password',
-    '/reports',
     '/audit',
     '/organization',
     '/branches',
@@ -48,7 +47,7 @@ function WorkspaceNavigator() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#F8F7F5' },
+          contentStyle: { backgroundColor: '#F4F6F3' },
           animation: Platform.OS === 'web' || width >= 768 ? 'none' : 'slide_from_right',
         }}
       >
