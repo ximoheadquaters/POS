@@ -73,7 +73,7 @@ const POS_ICONS = {
   gift: 'gift',
   droplet: 'water',
   coffee: 'coffee',
-  package: 'package-variant-closed',
+  package: 'package',
   crosshair: 'silverware-fork-knife',
   grid: 'view-grid',
   'shopping-cart': 'cart',
