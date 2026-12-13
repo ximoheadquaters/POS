@@ -721,10 +721,12 @@ export default function PosScreen() {
               accessibilityRole="button"
               accessibilityLabel="Scan product with camera"
               onPress={() => navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })}
-              className="min-h-11 flex-row items-center rounded-xl px-3 active:bg-brand-50"
+              className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl px-3 active:bg-brand-50"
             >
-              <Feather name="camera" size={17} color="#1A593B" />
-              <Text className="text-sm font-medium text-brand-700">Use camera</Text>
+              <Feather name="camera" size={18} color="#1A593B" />
+              <Text numberOfLines={1} className="text-sm font-medium leading-5 text-brand-700">
+                Use camera
+              </Text>
             </Pressable>
           ) : null}
         </View>
