@@ -723,7 +723,7 @@ export default function PosScreen() {
               onPress={() => navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })}
               className="min-h-11 flex-row items-center justify-center gap-2 rounded-xl px-3 active:bg-brand-50"
             >
-              <Feather name="camera" size={18} color="#1A593B" />
+              <Feather name="camera" size={20} color="#1A593B" />
               <Text numberOfLines={1} className="text-sm font-medium leading-5 text-brand-700">
                 Use camera
               </Text>

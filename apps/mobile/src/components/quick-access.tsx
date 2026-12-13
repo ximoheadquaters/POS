@@ -68,7 +68,7 @@ export function QuickAccess({
             className="min-h-11 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 hover:border-slate-300 hover:bg-slate-50 active:bg-brand-50"
           >
             <View className="h-7 w-7 items-center justify-center rounded-lg bg-slate-100">
-              <Feather name={item.icon} size={15} color="#637169" />
+              <Feather name={item.icon} size={18} color="#637169" />
             </View>
             <Text className="flex-1 text-sm font-medium text-slate-800">{item.label}</Text>
           </Pressable>
@@ -151,7 +151,7 @@ export function QuickActionBar() {
                 minWidth: 0,
               }}
             >
-              <Feather name={item.icon} size={17} color={active ? '#1A593B' : '#637169'} />
+              <Feather name={item.icon} size={20} color={active ? '#1A593B' : '#637169'} />
               <Text
                 numberOfLines={1}
                 className={`${phone ? 'text-[10px]' : 'text-[11px]'} font-semibold ${active ? 'text-brand-800' : 'text-slate-600'}`}

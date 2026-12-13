@@ -520,7 +520,7 @@ function SidebarMenu({ close }: { close(): void }) {
                           <View className="flex-row items-center flex-1 pr-2">
                             <Feather
                               name={group.icon}
-                              size={16}
+                              size={19}
                               color={isDirectActive ? '#1A593B' : '#7B8982'}
                             />
                             <Text
@@ -556,7 +556,7 @@ function SidebarMenu({ close }: { close(): void }) {
                           <View className="flex-row items-center">
                             <Feather
                               name={group.icon}
-                              size={16}
+                              size={19}
                               color={isAnyChildActive ? '#1A593B' : '#7B8982'}
                             />
                             <Text
