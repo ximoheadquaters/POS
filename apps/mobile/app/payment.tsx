@@ -366,7 +366,10 @@ export default function PaymentScreen() {
     ? 'Change'
     : tender === 'other' && !cashReceived.trim()
       ? 'Enter amount'
-      : 'Not enough';
+      : 'Still needed';
+  const changeAmount = canComplete
+    ? changeDue
+    : String(Math.max(0, Number(total) - Number(safeMoney(cashReceived))));
   const tenderOptions: Array<{ key: string; label: string; selected: boolean; pick(): void }> = [
     {
       key: 'exact',
@@ -524,7 +527,7 @@ export default function PaymentScreen() {
                     canComplete ? 'text-brand-700' : 'text-[#B42318]'
                   }`}
                 >
-                  {formatMoney(changeDue)}
+                  {formatMoney(changeAmount)}
                 </Text>
               </View>
             </View>

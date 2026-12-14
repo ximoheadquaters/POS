@@ -108,7 +108,7 @@ export default function ParkedSalesScreen() {
       queryClient.invalidateQueries({ queryKey: ['pos-held-sales-count'] });
       showAlert({
         title: 'Order Discarded',
-        message: 'The parked sale has been deleted.',
+        message: 'The held sale has been deleted.',
         type: 'success',
       });
     },
@@ -124,8 +124,8 @@ export default function ParkedSalesScreen() {
   return (
     <Screen>
       <Header
-        title="Parked Sales"
-        subtitle="Active held orders and parked carts"
+        title="Held sales"
+        subtitle="Sales waiting to be finished"
         showBack
         backLabel="POS"
         fallbackHref="/(tabs)/pos"
@@ -153,7 +153,7 @@ export default function ParkedSalesScreen() {
                       </Text>
                       <View className="mt-1 self-start rounded-full bg-amber-100 px-2.5 py-0.5">
                         <Text className="text-[10px] font-bold uppercase text-amber-800">
-                          Parked
+                          Held
                         </Text>
                       </View>
                     </View>
@@ -203,7 +203,7 @@ export default function ParkedSalesScreen() {
             )}
             ListEmptyComponent={
               <EmptyState
-                title="No Parked Sales"
+                title="No held sales"
                 message="Park active orders using the Hold button on POS to resume them later."
               />
             }

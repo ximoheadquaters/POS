@@ -1,9 +1,12 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./app/**/*.{js,jsx,ts,tsx}', './src/**/*.{js,jsx,ts,tsx}'],
+  darkMode: 'class',
   presets: [require('nativewind/preset')],
   theme: {
     extend: {
+      // Weights above 700 fall back to very heavy system fonts that blur the peso sign.
+      fontWeight: { extrabold: '700', black: '700' },
       boxShadow: {
         sm: '0 1px 2px rgba(21, 33, 26, 0.05)',
         lg: '0 6px 14px rgba(21, 33, 26, 0.08)',

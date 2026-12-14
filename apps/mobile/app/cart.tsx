@@ -105,8 +105,8 @@ export default function CartScreen() {
       queryClient.invalidateQueries({ queryKey: ['pos-held-sales-count'] });
       queryClient.invalidateQueries({ queryKey: ['food-parked-sales'] });
       showAlert({
-        title: 'Sale Parked',
-        message: `Order parked as ${data.receiptNumber}. You can resume it anytime from Parked Sales.`,
+        title: 'Sale held',
+        message: `Saved as ${data.receiptNumber}. Bring it back any time from held sales.`,
         type: 'success',
       });
       router.replace('/(tabs)/pos');
@@ -311,13 +311,13 @@ export default function CartScreen() {
         <View className="flex-row items-center gap-2">
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Open parked sales${heldCount ? `, ${heldCount} parked` : ''}`}
+            accessibilityLabel={`Open held sales${heldCount ? `, ${heldCount} saved` : ''}`}
             onPress={() => navigateOnce('/food/parked-sales')}
             className={`min-h-11 flex-row items-center justify-center rounded-xl border border-amber-200 bg-amber-50 active:bg-amber-100 ${narrow ? 'px-2' : 'px-3'}`}
           >
             <Feather name="pause-circle" size={16} color="#B45309" />
             <Text className="ml-1 text-xs font-bold text-amber-900">
-              {narrow ? 'Held' : 'Parked'}{heldCount > 0 ? ` (${heldCount})` : ''}
+              Held{heldCount > 0 ? ` (${heldCount})` : ''}
             </Text>
           </Pressable>
           <View className="flex-1">
@@ -346,7 +346,7 @@ export default function CartScreen() {
               <View className="mr-4 flex-1">
                 <Text className="text-lg font-bold text-slate-950">Hold Current Sale?</Text>
                 <Text className="mt-1 text-sm text-slate-500">
-                  Park this order to free up checkout for other customers. You can resume it anytime from Parked Sales.
+                  Serve other customers first, then bring it back from held sales.
                 </Text>
               </View>
               <Pressable onPress={() => setHoldModalVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">

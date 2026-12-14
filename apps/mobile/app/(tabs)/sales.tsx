@@ -180,7 +180,7 @@ export default function SalesHistoryScreen() {
       void queryClient.invalidateQueries({ queryKey: ['held-sales'] });
       void queryClient.invalidateQueries({ queryKey: ['voided-held-sales'] });
       showAlert({
-        title: 'Parked Order Discarded',
+        title: 'Held sale discarded',
         message: 'The held sale was removed.',
         type: 'info',
       });
@@ -389,7 +389,7 @@ export default function SalesHistoryScreen() {
         ) : heldSales.length === 0 ? (
           <EmptyState
             title="No held sales"
-            message="Parked orders will appear here when a cashier holds a sale at POS checkout."
+            message="Held sales will appear here when a cashier holds a sale at POS checkout."
           />
         ) : (
           <FlatList
@@ -419,7 +419,7 @@ export default function SalesHistoryScreen() {
                     ) : null}
 
                     <Text className="mt-1.5 text-xs font-medium text-slate-500">
-                      {item.itemCount} {item.itemCount === 1 ? 'item' : 'items'} · Parked by{' '}
+                      {item.itemCount} {item.itemCount === 1 ? 'item' : 'items'} · Held by{' '}
                       {item.cashierName}
                       {item.customerName ? ` for ${item.customerName}` : ''}
                     </Text>
@@ -441,7 +441,7 @@ export default function SalesHistoryScreen() {
                     onPress={() =>
                       showAlert({
                         title: 'Discard Held Sale?',
-                        message: `Discard parked order ${item.receiptNumber}? This action cannot be undone.`,
+                        message: `Discard held sale ${item.receiptNumber}? This action cannot be undone.`,
                         type: 'warning',
                         buttons: [
                           { text: 'Cancel', style: 'cancel' },
@@ -482,7 +482,7 @@ export default function SalesHistoryScreen() {
           ListEmptyComponent={
             <EmptyState
               title="No voided held sales"
-              message="Discarded and resumed parked orders will appear here for reference."
+              message="Discarded and resumed held sales will appear here for reference."
             />
           }
           renderItem={({ item }) => {

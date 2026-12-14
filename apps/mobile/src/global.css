@@ -7,3 +7,8 @@
   outline: 2px solid #1E5B3F !important;
   outline-offset: 2px;
 }
+
+/* Fields whose surrounding box already shows the focus border. */
+.focus-within\:border-brand-700 :is(input, textarea):focus-visible {
+  outline: none !important;
+}

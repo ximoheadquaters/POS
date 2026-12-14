@@ -52,12 +52,12 @@ export function billSuggestions(total: string): number[] {
   const due = Number(total);
   if (!(due > 0)) return [];
   const bills = new Set<number>();
-  for (const step of [50, 100, 500, 1000]) {
+  for (const step of [50, 100, 200, 500, 1000]) {
     bills.add((Math.floor(due / step) + 1) * step);
   }
   let next = Math.max(...bills);
   while (bills.size < 4) bills.add((next += 500));
-  return [...bills].sort((a, b) => a - b);
+  return [...bills].sort((a, b) => a - b).slice(0, 4);
 }
 
 export const PAYMENT_LABELS: Record<string, string> = {

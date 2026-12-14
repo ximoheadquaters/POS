@@ -35,7 +35,8 @@ describe('sell display', () => {
 
   it('suggests the bills a customer would hand over', () => {
     expect(billSuggestions('101.00')).toEqual([150, 200, 500, 1000]);
-    expect(billSuggestions('45.00')).toEqual([50, 100, 500, 1000]);
+    expect(billSuggestions('45.00')).toEqual([50, 100, 200, 500]);
+    expect(billSuggestions('85.00')).toEqual([100, 200, 500, 1000]);
     expect(billSuggestions('980.00')).toEqual([1000, 1500, 2000, 2500]);
     expect(billSuggestions('0.00')).toEqual([]);
   });

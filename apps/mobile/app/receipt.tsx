@@ -156,7 +156,7 @@ export default function ReceiptScreen() {
         void queryClient.invalidateQueries({ queryKey: [key] });
       }
       setUndoVisible(false);
-      router.replace('/(tabs)/pos');
+      router.dismissTo('/(tabs)/pos');
       appAlert(
         'Sale undone',
         `${formatMoney(params.total)} to give back${
@@ -164,7 +164,6 @@ export default function ReceiptScreen() {
         }. The items are back in stock.`,
       );
     },
-    onError: (error) => appAlert('Could not undo the sale', error.message),
   });
 
   const receipt = useMemo((): ReceiptContent | null => {
@@ -180,7 +179,8 @@ export default function ReceiptScreen() {
       date: formatDate(sale.data.completedAt),
       items: items.map((item) => ({
         label: `${item.quantity} × ${item.productName}`,
-        amount: amount(item.lineTotal),
+        // Full price: the discount has its own line below.
+        amount: amount(Number(item.unitPrice) * Number(item.quantity)),
       })),
       totals: [
         ...(Number(discountTotal) > 0
@@ -343,7 +343,7 @@ export default function ReceiptScreen() {
           ) : null}
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.replace('/(tabs)/pos')}
+            onPress={() => router.dismissTo('/(tabs)/pos')}
             className="h-16 items-center justify-center rounded-[18px] bg-brand-700 active:bg-brand-800"
           >
             <Text className="text-[19px] font-extrabold text-white">New sale</Text>
@@ -353,6 +353,7 @@ export default function ReceiptScreen() {
               accessibilityRole="button"
               onPress={() => {
                 setManagerPin('');
+                undo.reset();
                 setUndoVisible(true);
               }}
               className="h-11 items-center justify-center rounded-xl active:bg-slate-100"
@@ -386,6 +387,7 @@ export default function ReceiptScreen() {
               autoFocus
               keyboardType="number-pad"
               maxLength={8}
+              error={undo.error?.message}
             />
             <View className="mt-2 flex-row gap-3">
               <View className="flex-1">

@@ -268,7 +268,7 @@ const sidebarSections: SidebarSection[] = [
             permission: 'products:manage',
           },
           {
-            title: 'Parked / Held Sales',
+            title: 'Held sales',
             href: '/held-sales' as Href,
             module: 'held_sales',
             permission: 'sales:create',
@@ -299,6 +299,9 @@ export function isPathActive(pathname: string, href: Href): boolean {
 
   // Sub-routes must match with slash delimiter (e.g. /products/new matches /products, but NOT /product-variants or /production)
   if (current.startsWith(`${target}/`)) return true;
+
+  // Steps of one sale belong to Sell.
+  if (target === '/pos' && ['/payment', '/receipt', '/cart', '/food/parked-sales'].includes(current)) return true;
 
   // Specific alias routes where details pages belong exclusively to a parent group
   if (

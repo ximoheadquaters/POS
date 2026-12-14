@@ -164,13 +164,15 @@ export default function PosScreen() {
   const setActiveShift = useShiftStore((state) => state.setActive);
   const clearActiveShift = useShiftStore((state) => state.clear);
 
+  const userId = currentUser?.id;
+  const canReadRegisters = Boolean(
+    currentUser?.permissions.some((permission) =>
+      ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission),
+    ) && currentUser.modules.some((module) => module === 'registers' || module === 'pos'),
+  );
   useFocusEffect(
     useCallback(() => {
-      const canReadRegisters =
-        currentUser?.permissions.some((permission) =>
-          ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission),
-        ) && currentUser.modules.some((module) => module === 'registers' || module === 'pos');
-      if (!branch?.id || !currentUser?.id || !canReadRegisters) return;
+      if (!branch?.id || !userId || !canReadRegisters) return;
       let cancelled = false;
       void (async () => {
         await hydrateShift();
@@ -184,7 +186,7 @@ export default function PosScreen() {
           }>
         >(`/registers?branchId=${branch.id}`);
         if (cancelled) return;
-        const mine = registers.find((register) => register.activeCashierId === currentUser.id);
+        const mine = registers.find((register) => register.activeCashierId === userId);
         const stored = useShiftStore.getState().activeShift;
         if (
           mine?.activeShiftId &&
@@ -204,15 +206,7 @@ export default function PosScreen() {
       return () => {
         cancelled = true;
       };
-    }, [
-      branch?.id,
-      currentUser?.id,
-      currentUser?.permissions,
-      currentUser?.modules,
-      hydrateShift,
-      setActiveShift,
-      clearActiveShift,
-    ]),
+    }, [branch?.id, userId, canReadRegisters, hydrateShift, setActiveShift, clearActiveShift]),
   );
   const reservedByProduct = useConnectivityStore((state) => state.reservedByProduct);
   const isOnline = useConnectivityStore((state) => state.isOnline);
@@ -284,8 +278,8 @@ export default function PosScreen() {
       queryClient.invalidateQueries({ queryKey: ['pos-held-sales-count'] });
       queryClient.invalidateQueries({ queryKey: ['food-parked-sales'] });
       showAlert({
-        title: 'Sale Parked',
-        message: `Order parked as ${data.receiptNumber}. You can resume it anytime from Parked Sales.`,
+        title: 'Sale held',
+        message: `Saved as ${data.receiptNumber}. Bring it back any time from held sales.`,
         type: 'success',
       });
     },
@@ -669,7 +663,10 @@ export default function PosScreen() {
     !activeShift
       ? 'No open shift'
       : activeShift.openedAt && isTablet
-        ? `Shift open since ${new Date(activeShift.openedAt).toLocaleTimeString('en-US', {
+        ? `Shift open since ${new Date(activeShift.openedAt).toLocaleString('en-US', {
+            ...(new Date(activeShift.openedAt).toDateString() === new Date().toDateString()
+              ? {}
+              : { month: 'short', day: 'numeric' }),
             hour: 'numeric',
             minute: '2-digit',
           })}`
