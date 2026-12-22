@@ -1,5 +1,6 @@
 import { appStorage } from './storage';
 import { ApiError, api } from './api';
+import type { InvoiceSale } from './invoice';
 
 const QUEUE_KEY = 'ximo.offline-sales.v1';
 
@@ -9,6 +10,10 @@ export interface QueuedCheckout {
   createdAt: string;
   total: string;
   body: Record<string, unknown>;
+  receiptNumber?: string;
+  /** True when the customer already holds an invoice with this number. */
+  isInvoice?: boolean;
+  receipt?: InvoiceSale;
   status?: 'pending' | 'failed';
   attempts?: number;
   lastAttemptAt?: string;
@@ -61,6 +66,7 @@ export async function removeOfflineSale(id: string): Promise<void> {
 export async function syncOfflineSales(): Promise<OfflineSyncResult> {
   const queue = await getOfflineSales();
   const remaining: QueuedCheckout[] = [];
+  const sent = new Set<string>();
   let synced = 0;
   for (const sale of queue) {
     if (sale.status === 'failed') {
@@ -74,6 +80,7 @@ export async function syncOfflineSales(): Promise<OfflineSyncResult> {
         body: JSON.stringify(sale.body),
       });
       synced += 1;
+      sent.add(sale.id);
     } catch (error) {
       const permanent =
         error instanceof ApiError &&
@@ -94,7 +101,13 @@ export async function syncOfflineSales(): Promise<OfflineSyncResult> {
       }
     }
   }
-  await saveOfflineSales(remaining);
+  // Sales can be added or removed while these were being sent, so update the latest queue.
+  const results = new Map(remaining.map((sale) => [sale.id, sale]));
+  await saveOfflineSales(
+    (await getOfflineSales())
+      .filter((sale) => !sent.has(sale.id))
+      .map((sale) => results.get(sale.id) ?? sale),
+  );
   return {
     pending: remaining.filter((sale) => sale.status !== 'failed').length,
     failed: remaining.filter((sale) => sale.status === 'failed').length,

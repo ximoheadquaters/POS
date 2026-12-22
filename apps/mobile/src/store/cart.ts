@@ -21,6 +21,7 @@ export interface CartProduct {
   sellingPrice: string;
   taxRate: string;
   isTaxInclusive: boolean;
+  isZeroRated?: boolean;
   status?: string;
   availableQuantity?: number | null;
   baseAvailableQuantity?: number | null;

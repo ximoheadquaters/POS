@@ -20,6 +20,12 @@ const envSchema = z
     SUPABASE_STORAGE_BUCKET: z.string().default('product-images'),
     PLATFORM_OWNER_INVITE_REDIRECT_URL: z.url(),
     LOG_LEVEL: z.string().default('info'),
+    INVOICE_SUPPLIER_NAME: z.string().default(''),
+    INVOICE_SUPPLIER_ADDRESS: z.string().default(''),
+    INVOICE_SUPPLIER_TIN: z.string().default(''),
+    INVOICE_ACCREDITATION_NUMBER: z.string().default(''),
+    INVOICE_ACCREDITATION_ISSUED: z.string().default(''),
+    INVOICE_ACCREDITATION_VALID_UNTIL: z.string().default(''),
   })
   .superRefine((environment, context) => {
     const redirect = new URL(environment.PLATFORM_OWNER_INVITE_REDIRECT_URL);

@@ -89,6 +89,35 @@ export function buildReceiptHtml(job: ReceiptPrintJob): string {
          .footer { margin-top: 16px; text-align: center; }
          @media print { body { width: 100%; max-width: 186mm; margin: 0 auto; } }`;
 
+  const { invoice } = job;
+  const pair = (line: { label: string; amount: string }) =>
+    `<div class="row"><span>${escapeHtml(line.label)}</span><span${
+      line.amount ? '' : ' class="blank"'
+    }>${escapeHtml(line.amount)}</span></div>`;
+  const divider = '<div class="divider"></div>';
+  const invoiceBody = invoice
+    ? [
+        `<h1>${escapeHtml(invoice.businessName)}</h1>`,
+        ...invoice.heading.map((line) => `<div class="center">${escapeHtml(line)}</div>`),
+        divider,
+        `<div class="center"><strong>${invoice.title}</strong></div>`,
+        `<div>No. ${escapeHtml(invoice.number)}</div>`,
+        `<div>${escapeHtml(invoice.date)}</div>`,
+        `<div>Cashier: ${escapeHtml(invoice.cashier)}</div>`,
+        divider,
+        ...invoice.items.map(pair),
+        divider,
+        ...invoice.totals.map(pair),
+        `<div class="row total"><span>${invoice.totalLabel}</span><span>${escapeHtml(invoice.total)}</span></div>`,
+        ...invoice.payments.map(pair),
+        ...(invoice.vat.length ? [divider, ...invoice.vat.map(pair)] : []),
+        ...(invoice.people.length ? [divider, ...invoice.people.map(pair)] : []),
+        ...(invoice.footer.length || includeFooter ? [divider] : []),
+        ...invoice.footer.map((line) => `<div class="center">${escapeHtml(line)}</div>`),
+        includeFooter ? '<div class="footer">Thank you!</div>' : '',
+      ].join('\n    ')
+    : null;
+
   return `<!doctype html>
 <html>
   <head>
@@ -98,11 +127,15 @@ export function buildReceiptHtml(job: ReceiptPrintJob): string {
       * { box-sizing: border-box; }
       .center { text-align: center; }
       .muted { color: #333; }
+      .row > span:last-child { text-align: right; overflow-wrap: anywhere; }
+      .blank { flex: 1; border-bottom: 1px solid #000; min-height: 1.6em; }
       ${pageCss}
     </style>
   </head>
   <body>
-    <h1>${escapeHtml(job.businessName ?? 'Ximo POS')}</h1>
+    ${
+      invoiceBody ??
+      `<h1>${escapeHtml(job.businessName ?? 'Ximo POS')}</h1>
     ${job.branchName ? `<div class="center">${escapeHtml(job.branchName)}</div>` : ''}
     ${includeBranchAddress && job.branchAddress ? `<div class="center muted">${escapeHtml(job.branchAddress)}</div>` : ''}
     <div class="divider"></div>
@@ -130,7 +163,8 @@ export function buildReceiptHtml(job: ReceiptPrintJob): string {
     <div class="row total"><span>TOTAL</span><span>${escapeHtml(money(job.total, job.currency))}</span></div>
     ${paymentRows ? `<div class="divider"></div>${paymentRows}` : ''}
     <div class="row"><span>Change</span><span>${escapeHtml(money(job.changeDue, job.currency))}</span></div>
-    ${includeFooter ? '<div class="divider"></div><div class="footer">Thank you!</div><div class="footer muted">Powered by Ximo POS</div>' : ''}
+    ${includeFooter ? '<div class="divider"></div><div class="footer">Thank you!</div><div class="footer muted">Powered by Ximo POS</div>' : ''}`
+    }
   </body>
 </html>`;
 }

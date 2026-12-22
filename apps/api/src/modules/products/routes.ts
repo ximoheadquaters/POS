@@ -107,6 +107,11 @@ function normalizeRecipeUnit(unit: string): string {
   return aliases[normalized] ?? normalized;
 }
 
+/** Zero-rated only has a meaning when no VAT is charged. */
+function isZeroRated(input: { taxRate: string; isZeroRated?: boolean | undefined }): boolean {
+  return Boolean(input.isZeroRated) && Number(input.taxRate) === 0;
+}
+
 export function productsRouter(database: Database): Router {
   const router = Router();
   router.use(requireModule('products'));
@@ -133,7 +138,7 @@ export function productsRouter(database: Database): Router {
           pu.default_step::float8 as "defaultStep",p.category_id as "categoryId",
           p.brand_id as "brandId",p.track_inventory as "trackInventory",
           p.selling_price::text as "sellingPrice",
-          p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",p.status,
+          p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",p.is_zero_rated as "isZeroRated",p.status,
           case when not p.track_inventory or $3::uuid is null then null else coalesce((
             select bi.quantity::float8 from branch_inventory bi
             where bi.organization_id=p.organization_id and bi.branch_id=$3
@@ -212,7 +217,10 @@ export function productsRouter(database: Database): Router {
           .optional()
           .transform((val, ctx) => {
             if (!val) return undefined;
-            const parts = val.split(',').map((s) => s.trim()).filter(Boolean);
+            const parts = val
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
             const valid = ['active', 'inactive', 'pending_receipt'];
             for (const p of parts) {
               if (!valid.includes(p)) {
@@ -231,11 +239,17 @@ export function productsRouter(database: Database): Router {
           .optional()
           .transform((val, ctx) => {
             if (!val) return undefined;
-            const parts = val.split(',').map((s) => s.trim()).filter(Boolean);
+            const parts = val
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
             const valid = ['sellable', 'ingredient', 'both'];
             for (const p of parts) {
               if (!valid.includes(p)) {
-                ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid inventoryRole filter value: ${p}` });
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: `Invalid inventoryRole filter value: ${p}`,
+                });
                 return z.NEVER;
               }
             }
@@ -246,11 +260,17 @@ export function productsRouter(database: Database): Router {
           .optional()
           .transform((val, ctx) => {
             if (!val) return undefined;
-            const parts = val.split(',').map((s) => s.trim()).filter(Boolean);
+            const parts = val
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
             const valid = ['standard', 'cook_to_order', 'preproduced'];
             for (const p of parts) {
               if (!valid.includes(p)) {
-                ctx.addIssue({ code: z.ZodIssueCode.custom, message: `Invalid preparationBehavior filter value: ${p}` });
+                ctx.addIssue({
+                  code: z.ZodIssueCode.custom,
+                  message: `Invalid preparationBehavior filter value: ${p}`,
+                });
                 return z.NEVER;
               }
             }
@@ -311,7 +331,7 @@ export function productsRouter(database: Database): Router {
             else ((p.selling_price-effective.cost)/p.selling_price*100)
               < os.low_margin_threshold_percent
           end as "isLowMargin",
-          p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",
+          p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",p.is_zero_rated as "isZeroRated",
           p.status,p.image_path as "imagePath",c.name as "categoryName",br.name as "brandName",
           case when not p.track_inventory or $5::uuid is null then null else coalesce((
             select bi.quantity::float8 from branch_inventory bi
@@ -414,35 +434,35 @@ export function productsRouter(database: Database): Router {
     validateQuery(z.object({ branchId: uuidSchema })),
     requireBranchAccess('query'),
     async (request, response) => {
-    const { branchId } = request.query as { branchId: string };
-    const result = await database.query<{
-      all: number;
-      sellable: number;
-      ingredient: number;
-      both: number;
-      enabled: number;
-      disabled: number;
-    }>(
-      `select count(*)::int as all,
+      const { branchId } = request.query as { branchId: string };
+      const result = await database.query<{
+        all: number;
+        sellable: number;
+        ingredient: number;
+        both: number;
+        enabled: number;
+        disabled: number;
+      }>(
+        `select count(*)::int as all,
         count(*) filter (where coalesce(inventory_role, 'sellable')='sellable')::int as sellable,
         count(*) filter (where inventory_role='ingredient')::int as ingredient,
         count(*) filter (where inventory_role='both')::int as both,
         count(*) filter (where status='active')::int as enabled,
         count(*) filter (where status='inactive')::int as disabled
        from products where organization_id=$1 and branch_id=$2`,
-      [request.authUser!.organization.id, branchId],
-    );
-    sendData(
-      response,
-      result.rows[0] ?? {
-        all: 0,
-        sellable: 0,
-        ingredient: 0,
-        both: 0,
-        enabled: 0,
-        disabled: 0,
-      },
-    );
+        [request.authUser!.organization.id, branchId],
+      );
+      sendData(
+        response,
+        result.rows[0] ?? {
+          all: 0,
+          sellable: 0,
+          ingredient: 0,
+          both: 0,
+          enabled: 0,
+          disabled: 0,
+        },
+      );
     },
   );
   router.post(
@@ -509,8 +529,9 @@ export function productsRouter(database: Database): Router {
         }>(
           `insert into products (
             organization_id,branch_id,category_id,brand_id,name,sku,unit,inventory_role,preparation_behavior,
-            track_inventory,description,cost,selling_price,tax_rate,is_tax_inclusive,status,image_path
-           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+            track_inventory,description,cost,selling_price,tax_rate,is_tax_inclusive,status,image_path,
+            is_zero_rated
+           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
            returning id,name,sku,unit,inventory_role as "inventoryRole",
              preparation_behavior as "preparationBehavior",track_inventory as "trackInventory",
              selling_price::text as "sellingPrice",tax_rate::text as "taxRate",
@@ -533,6 +554,7 @@ export function productsRouter(database: Database): Router {
             input.isTaxInclusive,
             input.status,
             input.imagePath ?? null,
+            isZeroRated(input),
           ],
         );
         if (input.barcode) {
@@ -573,7 +595,13 @@ export function productsRouter(database: Database): Router {
               `insert into product_barcodes (
                 organization_id,branch_id,product_id,variant_id,barcode
                ) values ($1,$2,$3,$4,$5)`,
-              [organizationId, branchId, created.rows[0]!.id, variant.rows[0]!.id, sellingUnit.barcode],
+              [
+                organizationId,
+                branchId,
+                created.rows[0]!.id,
+                variant.rows[0]!.id,
+                sellingUnit.barcode,
+              ],
             );
           }
         }
@@ -655,7 +683,7 @@ export function productsRouter(database: Database): Router {
         p.name,p.sku,p.unit,p.inventory_role as "inventoryRole",
         p.track_inventory as "trackInventory",p.description,
         p.cost::text,p.selling_price::text as "sellingPrice",
-        p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",
+        p.tax_rate::text as "taxRate",p.is_tax_inclusive as "isTaxInclusive",p.is_zero_rated as "isZeroRated",
         p.status,p.image_path as "imagePath",
         exists(
           select 1 from product_variants pv
@@ -672,7 +700,11 @@ export function productsRouter(database: Database): Router {
             and pb.variant_id is null order by pb.created_at limit 1) as barcode
        from products p where p.id=$1 and p.organization_id=$2
          and p.branch_id=any($3::uuid[])`,
-      [id, request.authUser!.organization.id, request.authUser!.branches.map((branch) => branch.id)],
+      [
+        id,
+        request.authUser!.organization.id,
+        request.authUser!.branches.map((branch) => branch.id),
+      ],
     );
     if (!result.rows[0]) throw notFound('Product');
     sendData(response, result.rows[0]);
@@ -705,7 +737,7 @@ export function productsRouter(database: Database): Router {
       const existing = await database.query<any>(
         `select *,selling_price::text as "sellingPrice",tax_rate::text as "taxRate",
           inventory_role as "inventoryRole",track_inventory as "trackInventory",
-          is_tax_inclusive as "isTaxInclusive",
+          is_tax_inclusive as "isTaxInclusive",is_zero_rated as "isZeroRated",
           category_id as "categoryId",brand_id as "brandId",image_path as "imagePath"
          from products where id=$1 and organization_id=$2 and branch_id=any($3::uuid[])`,
         [id, organizationId, request.authUser!.branches.map((branch) => branch.id)],
@@ -745,7 +777,8 @@ export function productsRouter(database: Database): Router {
         const row = await tx.query(
           `update products set category_id=$3,brand_id=$4,name=$5,sku=$6,unit=$7,
             inventory_role=$8,track_inventory=$9,description=$10,cost=$11,selling_price=$12,
-            tax_rate=$13,is_tax_inclusive=$14,status=$15,image_path=$16
+            tax_rate=$13,is_tax_inclusive=$14,status=$15,image_path=$16,
+            is_zero_rated=$17
            where id=$1 and organization_id=$2
            returning id,name,sku,unit,inventory_role as "inventoryRole",
              track_inventory as "trackInventory",
@@ -767,6 +800,7 @@ export function productsRouter(database: Database): Router {
             input.isTaxInclusive,
             input.status,
             input.imagePath ?? null,
+            isZeroRated(input),
           ],
         );
         if (barcodeWasProvided) {
@@ -777,7 +811,7 @@ export function productsRouter(database: Database): Router {
           );
           if (input.barcode) {
             await tx.query(
-          `insert into product_barcodes (organization_id,branch_id,product_id,barcode)
+              `insert into product_barcodes (organization_id,branch_id,product_id,barcode)
                values ($1,$2,$3,$4)`,
               [organizationId, existing.rows[0].branch_id, id, input.barcode],
             );
@@ -866,11 +900,7 @@ export function productsRouter(database: Database): Router {
         const parent = await tx.query<{ branchId: string }>(
           `select branch_id as "branchId" from products
            where id=$1 and organization_id=$2 and branch_id=any($3::uuid[])`,
-          [
-            parentProductId,
-            organizationId,
-            request.authUser!.branches.map((branch) => branch.id),
-          ],
+          [parentProductId, organizationId, request.authUser!.branches.map((branch) => branch.id)],
         );
         if (!parent.rows[0]) throw notFound('Product');
         const parentBranchId = parent.rows[0].branchId;
@@ -995,10 +1025,15 @@ export function productsRouter(database: Database): Router {
 
         const conversionCheck = validateUnitConversion(parentUnit, input.unit, input.unitsPerBase);
         if (!conversionCheck.valid) {
-          throw badRequest('INVALID_UNIT_CONVERSION', conversionCheck.reason || 'Invalid unit conversion');
+          throw badRequest(
+            'INVALID_UNIT_CONVERSION',
+            conversionCheck.reason || 'Invalid unit conversion',
+          );
         }
 
-        await validateProductMasters(tx, organizationId, parentRes.rows[0]!.branchId, { unit: input.unit });
+        await validateProductMasters(tx, organizationId, parentRes.rows[0]!.branchId, {
+          unit: input.unit,
+        });
         if (input.isPortioningContainer && input.unitsPerBase <= 1) {
           throw badRequest(
             'INVALID_PORTIONING_CONTAINER',
@@ -1053,7 +1088,13 @@ export function productsRouter(database: Database): Router {
           await tx.query(
             `insert into product_barcodes (organization_id,branch_id,product_id,variant_id,barcode)
              values ($1,$2,$3,$4,$5)`,
-            [organizationId, parentRes.rows[0]!.branchId, productId, result.rows[0].id, input.barcode],
+            [
+              organizationId,
+              parentRes.rows[0]!.branchId,
+              productId,
+              result.rows[0].id,
+              input.barcode,
+            ],
           );
         }
         await tx.query(
@@ -1100,12 +1141,21 @@ export function productsRouter(database: Database): Router {
         );
         const parentUnit = parentRes.rows[0]?.unit;
         if (parentUnit) {
-          const conversionCheck = validateUnitConversion(parentUnit, input.unit, input.unitsPerBase);
+          const conversionCheck = validateUnitConversion(
+            parentUnit,
+            input.unit,
+            input.unitsPerBase,
+          );
           if (!conversionCheck.valid) {
-            throw badRequest('INVALID_UNIT_CONVERSION', conversionCheck.reason || 'Invalid unit conversion');
+            throw badRequest(
+              'INVALID_UNIT_CONVERSION',
+              conversionCheck.reason || 'Invalid unit conversion',
+            );
           }
         }
-        await validateProductMasters(tx, organizationId, parentRes.rows[0]!.branchId, { unit: input.unit });
+        await validateProductMasters(tx, organizationId, parentRes.rows[0]!.branchId, {
+          unit: input.unit,
+        });
         const wasPortioningContainer = Boolean(existing.rows[0].isPortioningContainer);
         const willBePortioningContainer = Boolean(input.isPortioningContainer);
         const conversionChanged =
@@ -1191,7 +1241,13 @@ export function productsRouter(database: Database): Router {
             await tx.query(
               `insert into product_barcodes (organization_id,branch_id,product_id,variant_id,barcode)
                values ($1,$2,$3,$4,$5)`,
-              [organizationId, parentRes.rows[0]!.branchId, productId, variantId, request.body.barcode],
+              [
+                organizationId,
+                parentRes.rows[0]!.branchId,
+                productId,
+                variantId,
+                request.body.barcode,
+              ],
             );
           }
         }
@@ -1227,13 +1283,13 @@ export function categoriesRouter(database: Database): Router {
     validateQuery(z.object({ branchId: uuidSchema })),
     requireBranchAccess('query'),
     async (request, response) => {
-    const { branchId } = request.query as { branchId: string };
-    const result = await database.query(
-      `select id,name,description,is_active as "isActive" from categories
+      const { branchId } = request.query as { branchId: string };
+      const result = await database.query(
+        `select id,name,description,is_active as "isActive" from categories
        where organization_id=$1 and branch_id=$2 order by name`,
-      [request.authUser!.organization.id, branchId],
-    );
-    sendData(response, result.rows);
+        [request.authUser!.organization.id, branchId],
+      );
+      sendData(response, result.rows);
     },
   );
   router.post(
@@ -1246,7 +1302,13 @@ export function categoriesRouter(database: Database): Router {
       const result = await database.query(
         `insert into categories (organization_id,branch_id,name,description,is_active)
          values ($1,$2,$3,$4,$5) returning id,name,description,is_active as "isActive"`,
-        [request.authUser!.organization.id, input.branchId, input.name, input.description ?? null, input.isActive],
+        [
+          request.authUser!.organization.id,
+          input.branchId,
+          input.name,
+          input.description ?? null,
+          input.isActive,
+        ],
       );
       sendData(response, result.rows[0], 201);
     },
@@ -1291,13 +1353,13 @@ export function brandsRouter(database: Database): Router {
     validateQuery(z.object({ branchId: uuidSchema })),
     requireBranchAccess('query'),
     async (request, response) => {
-    const { branchId } = request.query as { branchId: string };
-    const result = await database.query(
-      `select id,name,description,is_active as "isActive" from brands
+      const { branchId } = request.query as { branchId: string };
+      const result = await database.query(
+        `select id,name,description,is_active as "isActive" from brands
        where organization_id=$1 and branch_id=$2 order by name`,
-      [request.authUser!.organization.id, branchId],
-    );
-    sendData(response, result.rows);
+        [request.authUser!.organization.id, branchId],
+      );
+      sendData(response, result.rows);
     },
   );
   router.post(
@@ -1311,7 +1373,13 @@ export function brandsRouter(database: Database): Router {
         `insert into brands (organization_id,branch_id,name,description,is_active)
          values ($1,$2,$3,$4,$5)
          returning id,name,description,is_active as "isActive"`,
-        [request.authUser!.organization.id, input.branchId, input.name, input.description ?? null, input.isActive],
+        [
+          request.authUser!.organization.id,
+          input.branchId,
+          input.name,
+          input.description ?? null,
+          input.isActive,
+        ],
       );
       sendData(response, result.rows[0], 201);
     },

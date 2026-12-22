@@ -30,6 +30,8 @@ function CustomersContent() {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+  const [tin, setTin] = useState('');
   const client = useQueryClient();
   const [trimmedSearch, setTrimmedSearch] = useState('');
   useEffect(() => {
@@ -57,6 +59,8 @@ function CustomersContent() {
           name: name.trim(),
           ...(trimmedPhone ? { phone: trimmedPhone } : {}),
           ...(trimmedEmail ? { email: trimmedEmail } : {}),
+          ...(address.trim() ? { address: address.trim() } : {}),
+          ...(tin.trim() ? { tin: tin.trim() } : {}),
         }),
       });
     },
@@ -64,6 +68,8 @@ function CustomersContent() {
       setName('');
       setPhone('');
       setEmail('');
+      setAddress('');
+      setTin('');
       await client.invalidateQueries({ queryKey: ['customers'] });
     },
     onError: (error) => appAlert('Could not create customer', error.message),
@@ -132,6 +138,29 @@ function CustomersContent() {
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
+              style={customerInputStyle}
+              underlineColorAndroid="transparent"
+              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+            />
+          </View>
+          <View className="gap-2 sm:flex-row">
+            <TextInput
+              value={address}
+              onChangeText={setAddress}
+              placeholder="Address (for invoices)"
+              placeholderTextColor="#56625A"
+              selectionColor="#1E5B3F"
+              style={customerInputStyle}
+              underlineColorAndroid="transparent"
+              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+            />
+            <TextInput
+              value={tin}
+              onChangeText={setTin}
+              placeholder="TIN (for invoices)"
+              placeholderTextColor="#56625A"
+              selectionColor="#1E5B3F"
+              keyboardType="numbers-and-punctuation"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
               className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"

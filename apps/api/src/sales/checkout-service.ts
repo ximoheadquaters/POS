@@ -1,12 +1,34 @@
 import type { CheckoutInput } from '@ximo/shared';
-import { convertRecipeQuantity, minorToMoney, moneyToMinor } from '@ximo/shared';
+import {
+  computeSale,
+  convertRecipeQuantity,
+  isStatutoryDiscount,
+  STATUTORY_DISCOUNTS,
+  mergeSaleLines,
+  minorToMoney,
+  moneyToMinor,
+} from '@ximo/shared';
 import type { Database, Queryable } from '../database/types.js';
 import { badRequest, conflict, forbidden, notFound } from '../shared/errors.js';
+import {
+  buildInvoiceDetails,
+  INVOICE_SOURCE_COLUMNS,
+  issuesInvoices,
+  type InvoiceBuyer,
+  type InvoiceDetails,
+  type InvoiceSource,
+  type InvoiceSupplier,
+} from './invoice-details.js';
 
-interface CheckoutContext {
+interface CheckoutContext extends InvoiceSource {
   branch_code: string;
   allow_negative_inventory: boolean;
+  buyer: InvoiceBuyer | null;
+  invoice_device_id?: string | null;
 }
+
+/** A device that skips further ahead than this has a damaged counter. */
+const MAX_INVOICE_NUMBERS_AHEAD = 1_000;
 
 interface ProductRow {
   product_id: string;
@@ -17,6 +39,7 @@ interface ProductRow {
   unit_cost: string;
   tax_rate: string;
   is_tax_inclusive: boolean;
+  is_zero_rated: boolean;
   track_inventory: boolean;
   preparation_behavior: 'standard' | 'cook_to_order' | 'preproduced';
   units_per_base: number;
@@ -45,6 +68,8 @@ export interface CheckoutResult {
   changeDue: string;
   status: 'completed';
   replayed: boolean;
+  /** Details the device needs to issue invoices by itself while offline. */
+  invoiceDetails?: InvoiceDetails;
 }
 
 function divideRounded(numerator: bigint, denominator: bigint): bigint {
@@ -84,7 +109,10 @@ export function calculateLine(
 }
 
 export class CheckoutService {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly invoiceSupplier?: InvoiceSupplier,
+  ) {}
 
   async complete(
     actor: CheckoutActor,
@@ -109,39 +137,16 @@ export class CheckoutService {
       if (previous.rows[0]) return { ...previous.rows[0], replayed: true };
 
       const context = await this.validateContext(transaction, actor, input);
-      const requested = new Map<
-        string,
-        { productId: string; variantId: string | null; quantity: number; unitPrice?: string }
-      >();
-      for (const item of input.items) {
-        const key = `${item.productId}:${item.variantId ?? ''}`;
-        const existing = requested.get(key);
-        if (existing) {
-          if (item.unitPrice && existing.unitPrice) {
-            const oldTotal =
-              moneyToMinor(existing.unitPrice) * BigInt(Math.round(existing.quantity * 1_000));
-            const addTotal =
-              moneyToMinor(item.unitPrice) * BigInt(Math.round(item.quantity * 1_000));
-            const nextThousandths = BigInt(
-              Math.round((existing.quantity + item.quantity) * 1_000),
-            );
-            existing.unitPrice =
-              nextThousandths > 0n
-                ? minorToMoney((oldTotal + addTotal + nextThousandths / 2n) / nextThousandths)
-                : item.unitPrice;
-          } else if (item.unitPrice && !existing.unitPrice) {
-            existing.unitPrice = item.unitPrice;
-          }
-          existing.quantity += item.quantity;
-        } else {
-          requested.set(key, {
-            productId: item.productId,
-            variantId: item.variantId ?? null,
-            quantity: item.quantity,
-            ...(item.unitPrice ? { unitPrice: item.unitPrice } : {}),
-          });
-        }
+      const requested = mergeSaleLines(input.items);
+      const holder = isStatutoryDiscount(input.discount?.type)
+        ? (input.discount as Extract<CheckoutInput['discount'], { idNumber: string }>)
+        : null;
+      if (holder && requested.every((item) => item.fullPrice)) {
+        throw badRequest('DISCOUNT_ITEMS_REQUIRED', 'Choose at least one item for the discount');
       }
+      // An invoice issued offline is already with the customer, so stock can no longer stop it.
+      const allowNegative =
+        context.allow_negative_inventory || Boolean(input.offline?.invoiceNumber);
 
       const rows: Array<{
         product: ProductRow;
@@ -149,19 +154,20 @@ export class CheckoutService {
         inventoryQuantity: number;
         inventoryPool: InventoryPool;
         unitPrice: string;
+        fullPrice: boolean;
       }> = [];
-      for (const item of requested.values()) {
+      for (const item of requested) {
         const result = await transaction.query<ProductRow>(
           `select p.id as product_id, v.id as variant_id, p.name,
             coalesce(v.sku, p.sku) as sku,
             coalesce(v.selling_price, p.selling_price)::text as unit_price,
-            coalesce(
+            round(coalesce(
               case when p.track_inventory
                 then coalesce(bi.average_cost, v.cost, p.cost, 0) * coalesce(v.units_per_base,1)
                 else coalesce(v.cost, p.cost, 0) * coalesce(v.units_per_base,1)
               end, 0
-            )::text as unit_cost,
-            p.tax_rate::text, p.is_tax_inclusive, p.track_inventory,
+            ), 2)::text as unit_cost,
+            p.tax_rate::text, p.is_tax_inclusive, p.is_zero_rated, p.track_inventory,
             coalesce(p.preparation_behavior, 'standard') as preparation_behavior,
             coalesce(v.units_per_base,1)::float8 as units_per_base,
             coalesce(v.unit,p.unit) as selling_unit,
@@ -184,7 +190,7 @@ export class CheckoutService {
            where p.organization_id = $1 and p.branch_id = $2
              and p.id = $3 and p.status = 'active'
              and ($4::uuid is null or v.id is not null)`,
-          [actor.organizationId, input.branchId, item.productId, item.variantId],
+          [actor.organizationId, input.branchId, item.productId, item.variantId ?? null],
         );
         const product = result.rows[0];
         if (!product) throw notFound('Product or branch inventory');
@@ -208,11 +214,7 @@ export class CheckoutService {
               ? product.opened_quantity
               : product.quantity;
         const requiredQuantity = inventoryPool === 'sealed' ? item.quantity : inventoryQuantity;
-        if (
-          product.track_inventory &&
-          !context.allow_negative_inventory &&
-          availableQuantity < requiredQuantity
-        ) {
+        if (product.track_inventory && !allowNegative && availableQuantity < requiredQuantity) {
           const poolLabel =
             inventoryPool === 'sealed'
               ? 'sealed container'
@@ -230,9 +232,10 @@ export class CheckoutService {
           inventoryQuantity,
           inventoryPool,
           unitPrice,
+          fullPrice: Boolean(item.fullPrice),
         });
       }
-      if (!context.allow_negative_inventory) {
+      if (!allowNegative) {
         const inventoryDemand = new Map<
           string,
           { name: string; requested: number; available: number; tracked: boolean }
@@ -268,36 +271,33 @@ export class CheckoutService {
         }
       }
 
-      let subtotal = 0n;
-      let taxTotal = 0n;
-      let totalBeforeDiscount = 0n;
-      let costTotal = 0n;
-      const calculated = rows.map(({ product, quantity, inventoryQuantity, inventoryPool, unitPrice }) => {
-        const line = calculateLine(
+      // A business that is not VAT-registered never charges VAT, whatever the product says.
+      const chargesVat = context.vat_registered !== false;
+      const amounts = computeSale(
+        rows.map(({ product, quantity, unitPrice, fullPrice }) => ({
           unitPrice,
-          product.unit_cost,
           quantity,
-          product.tax_rate,
-          product.is_tax_inclusive,
-        );
-        subtotal += line.subtotal;
-        taxTotal += line.tax;
-        totalBeforeDiscount += line.total;
-        costTotal += line.cost;
-        return { product, quantity, inventoryQuantity, inventoryPool, unitPrice, line };
-      });
-
-      let discountTotal = 0n;
-      if (input.discount?.type === 'fixed') {
-        discountTotal = moneyToMinor(input.discount.value);
-      } else if (input.discount?.type === 'percentage') {
-        const rate = percentToHundredths(input.discount.value);
-        discountTotal = divideRounded(totalBeforeDiscount * rate, 10_000n);
-      }
-      if (discountTotal > totalBeforeDiscount) {
+          taxRate: chargesVat ? product.tax_rate : '0',
+          isTaxInclusive: !chargesVat || product.is_tax_inclusive,
+          isZeroRated: chargesVat && product.is_zero_rated,
+          fullPrice,
+        })),
+        input.discount,
+      );
+      if (amounts.discountTotal > amounts.gross) {
         throw badRequest('INVALID_DISCOUNT', 'Discount cannot exceed the sale total');
       }
-      const finalTotal = totalBeforeDiscount - discountTotal;
+      const cap = holder ? STATUTORY_DISCOUNTS[holder.type].weeklyCap : undefined;
+      // An invoice issued offline is already with the customer, so the limit can no longer stop it.
+      if (holder && cap && !input.offline?.invoiceNumber) {
+        await this.checkWeeklyCap(transaction, actor, holder, cap, amounts.discountTotal);
+      }
+      const finalTotal = amounts.total;
+      const costTotal = rows.reduce(
+        (sum, { product, quantity }) =>
+          sum + calculateLine('0', product.unit_cost, quantity, '0', true).cost,
+        0n,
+      );
       const paidTotal = input.payments.reduce(
         (sum, payment) => sum + moneyToMinor(payment.amount),
         0n,
@@ -322,18 +322,30 @@ export class CheckoutService {
         }
       }
 
-      const receipt = await transaction.query<{ receipt_number: string }>(
-        `select $1 || '-' || to_char(now() at time zone 'UTC','YYYYMMDD') || '-' ||
-          lpad(nextval('receipt_number_seq')::text, 8, '0') as receipt_number`,
-        [context.branch_code],
+      const invoiceDetails = buildInvoiceDetails(context, context.buyer, this.invoiceSupplier);
+      const receiptNumber = await this.nextReceiptNumber(
+        transaction,
+        actor,
+        input,
+        context,
+        issuesInvoices(invoiceDetails),
       );
-      const receiptNumber = receipt.rows[0]!.receipt_number;
+      const child = input.discount?.type === 'solo_parent' ? input.discount : null;
       const sale = await transaction.query<{ id: string }>(
         `insert into sales (
           organization_id, branch_id, register_id, shift_id, cashier_id, customer_id,
           receipt_number, idempotency_key, status, subtotal, discount_total, tax_total,
-          total, cost_total, change_due, note, completed_at
-         ) values ($1,$2,$3,$4,$5,$6,$7,$8,'completed',$9,$10,$11,$12,$13,$14,$15,now())
+          total, cost_total, change_due, note, completed_at, vatable_sales, vat_exempt_sales,
+          zero_rated_sales, vat_exemption, discount_kind, discount_holder_name,
+          discount_holder_id, discount_holder_tin, invoice_details,
+          discount_child_name, discount_child_birth_date
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,'completed',$9,$10,$11,$12,$13,$14,$15,
+          -- A device clock can be wrong, so keep the time within the shift.
+          greatest(
+            least(coalesce($24::timestamptz, now()), now()),
+            (select opened_at from register_shifts where id = $4)
+          ),
+          $16,$17,$25,$18,$19,$20,$21,$22,$23::jsonb,$26,$27::date)
          returning id`,
         [
           actor.organizationId,
@@ -344,31 +356,37 @@ export class CheckoutService {
           input.customerId ?? null,
           receiptNumber,
           idempotencyKey,
-          minorToMoney(subtotal),
-          minorToMoney(discountTotal),
-          minorToMoney(taxTotal),
+          minorToMoney(amounts.subtotal),
+          minorToMoney(amounts.discountTotal),
+          minorToMoney(amounts.tax),
           minorToMoney(finalTotal),
           minorToMoney(costTotal),
           minorToMoney(changeDue),
           input.note ?? null,
+          minorToMoney(amounts.vatableSales),
+          minorToMoney(amounts.vatExemptSales),
+          minorToMoney(amounts.vatExemption),
+          holder?.type ?? null,
+          holder?.name ?? null,
+          holder?.idNumber ?? null,
+          holder?.tin ?? null,
+          JSON.stringify(invoiceDetails),
+          input.offline?.issuedAt ?? null,
+          minorToMoney(amounts.zeroRatedSales),
+          child?.childName ?? null,
+          child?.childBirthDate ?? null,
         ],
       );
       const saleId = sale.rows[0]!.id;
 
-      let allocatedSoFar = 0n;
-      for (const [index, item] of calculated.entries()) {
-        const allocatedDiscount =
-          index === calculated.length - 1
-            ? discountTotal - allocatedSoFar
-            : totalBeforeDiscount === 0n
-              ? 0n
-              : divideRounded(discountTotal * item.line.total, totalBeforeDiscount);
-        allocatedSoFar += allocatedDiscount;
+      for (const [index, item] of rows.entries()) {
+        const line = amounts.lines[index]!;
         await transaction.query(
           `insert into sale_items (
             organization_id, sale_id, product_id, variant_id, product_name, sku, quantity,
-            unit_price, unit_cost, discount_total, tax_total, line_total, units_per_base
-           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+            unit_price, unit_cost, discount_total, tax_total, line_total, units_per_base,
+            vat_type, has_statutory_discount
+           ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
           [
             actor.organizationId,
             saleId,
@@ -379,10 +397,12 @@ export class CheckoutService {
             item.quantity,
             item.unitPrice,
             item.product.unit_cost ?? '0.00',
-            minorToMoney(allocatedDiscount),
-            minorToMoney(item.line.tax),
-            minorToMoney(item.line.total - allocatedDiscount),
+            minorToMoney(line.discount),
+            minorToMoney(line.tax),
+            minorToMoney(line.total),
             item.product.units_per_base,
+            line.vatType,
+            line.hasStatutoryDiscount,
           ],
         );
         if (item.product.track_inventory) {
@@ -475,16 +495,17 @@ export class CheckoutService {
 
         // Cooked-to-order products consume their BOM at checkout. Preproduced and standard
         // products do not consume BOM at checkout.
-        const recipeRes = item.product.preparation_behavior === 'cook_to_order'
-          ? await transaction.query<{
-              ingredient_product_id: string;
-              ingredient_variant_id: string | null;
-              quantity_required: number;
-              unit: string;
-              base_unit: string;
-              portioning_variant_id: string | null;
-            }>(
-              `select pr.ingredient_product_id, pr.ingredient_variant_id, pr.quantity_required::float8 as quantity_required,
+        const recipeRes =
+          item.product.preparation_behavior === 'cook_to_order'
+            ? await transaction.query<{
+                ingredient_product_id: string;
+                ingredient_variant_id: string | null;
+                quantity_required: number;
+                unit: string;
+                base_unit: string;
+                portioning_variant_id: string | null;
+              }>(
+                `select pr.ingredient_product_id, pr.ingredient_variant_id, pr.quantity_required::float8 as quantity_required,
                   pr.unit, p.unit as base_unit,portioning.id as portioning_variant_id
            from product_recipes pr
            join products p on p.id = pr.ingredient_product_id and p.organization_id = pr.organization_id
@@ -492,9 +513,9 @@ export class CheckoutService {
              on portioning.organization_id=p.organization_id
              and portioning.product_id=p.id and portioning.is_portioning_container
            where pr.organization_id = $1 and pr.parent_product_id = $2`,
-              [actor.organizationId, item.product.product_id],
-            )
-          : { rows: [] };
+                [actor.organizationId, item.product.product_id],
+              )
+            : { rows: [] };
 
         for (const ingredient of recipeRes.rows) {
           const effectiveQty = convertRecipeQuantity(
@@ -526,7 +547,7 @@ export class CheckoutService {
               ingredient.ingredient_product_id,
               totalDeduction,
               ingredient.ingredient_variant_id ?? null,
-              context.allow_negative_inventory,
+              allowNegative,
               ingredient.portioning_variant_id,
             ],
           );
@@ -616,15 +637,114 @@ export class CheckoutService {
       return {
         id: saleId,
         receiptNumber,
-        subtotal: minorToMoney(subtotal),
-        discountTotal: minorToMoney(discountTotal),
-        taxTotal: minorToMoney(taxTotal),
+        subtotal: minorToMoney(amounts.subtotal),
+        discountTotal: minorToMoney(amounts.discountTotal),
+        taxTotal: minorToMoney(amounts.tax),
         total: minorToMoney(finalTotal),
         changeDue: minorToMoney(changeDue),
         status: 'completed',
         replayed: false,
+        invoiceDetails: { ...invoiceDetails, buyer: null },
       };
     });
+  }
+
+  /** Some discounts have a most-per-week for each ID, counted Monday to Sunday in the shop's time zone. */
+  private async checkWeeklyCap(
+    transaction: Queryable,
+    actor: CheckoutActor,
+    holder: { type: string; idNumber: string },
+    cap: string,
+    discount: bigint,
+  ): Promise<void> {
+    // "OSCA 77" and "osca-77" are the same ID.
+    const idNumber = holder.idNumber.replace(/[^a-z0-9]/gi, '').toUpperCase();
+    // Two registers selling to the same ID at once must not both pass the check.
+    await transaction.query(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [
+      `${actor.organizationId}:${holder.type}:${idNumber}`,
+    ]);
+    const used = await transaction.query<{ used: string }>(
+      `select coalesce(sum(s.discount_total),0)::text as used
+       from sales s join organizations o on o.id = s.organization_id
+       where s.organization_id = $1 and s.discount_kind = $2
+         and upper(regexp_replace(s.discount_holder_id, '[^a-zA-Z0-9]', '', 'g')) = $3
+         and s.completed_at >= date_trunc('week', now() at time zone o.timezone)
+           at time zone o.timezone`,
+      [actor.organizationId, holder.type, idNumber],
+    );
+    const left = moneyToMinor(cap) - moneyToMinor(used.rows[0]?.used ?? '0');
+    if (discount > left) {
+      throw badRequest(
+        'WEEKLY_DISCOUNT_LIMIT',
+        left > 0n
+          ? `This ID can get ₱${minorToMoney(left)} more off this week. Remove some items from the discount.`
+          : 'This ID has used its discount for this week.',
+      );
+    }
+  }
+
+  /**
+   * The counter moves inside the sale's transaction, so a failed sale leaves no gap.
+   * A registered register serves one device, which can then number invoices while offline.
+   */
+  private async nextReceiptNumber(
+    transaction: Queryable,
+    actor: CheckoutActor,
+    input: CheckoutInput,
+    context: CheckoutContext,
+    registered: boolean,
+  ): Promise<string> {
+    const issued = input.offline?.invoiceNumber;
+    if (registered && !issued) {
+      if (!input.deviceId) {
+        throw badRequest('APP_UPDATE_REQUIRED', 'Update the app to sell on this register');
+      }
+      if (context.invoice_device_id && context.invoice_device_id !== input.deviceId) {
+        throw conflict(
+          'REGISTER_ON_ANOTHER_DEVICE',
+          'This register belongs to another device. Sell there, or move the register in Settings > Invoice & BIR details.',
+        );
+      }
+    }
+    const register = await transaction.query<{ prefix: string; last_number: string }>(
+      `select case when starts_with(code, $3::text || '-') then code
+         else $3::text || '-' || code end || '-' as prefix,
+         last_invoice_number::text as last_number
+       from registers where id = $1 and organization_id = $2 for update`,
+      [input.registerId, actor.organizationId, context.branch_code],
+    );
+    const { prefix, last_number: lastNumber } = register.rows[0]!;
+    const last = Number(lastNumber);
+    // Numbers this device used offline may not have arrived yet. Never give them out again.
+    const number = issued ?? Math.max(last, registered ? (input.lastInvoiceNumber ?? 0) : 0) + 1;
+    if (number > last + MAX_INVOICE_NUMBERS_AHEAD) {
+      throw badRequest(
+        'INVALID_INVOICE_NUMBER',
+        'The invoice number on this device is too far ahead',
+      );
+    }
+    const receiptNumber = `${prefix}${String(number).padStart(8, '0')}`;
+    if (issued) {
+      const used = await transaction.query(
+        `select 1 from sales where organization_id = $1 and receipt_number = $2`,
+        [actor.organizationId, receiptNumber],
+      );
+      if (used.rowCount) {
+        throw conflict('INVOICE_NUMBER_USED', `Invoice ${receiptNumber} was already recorded`);
+      }
+    }
+    await transaction.query(
+      `update registers set last_invoice_number = greatest(last_invoice_number, $3::bigint),
+         invoice_device_id = coalesce(invoice_device_id, $4)
+       where id = $1 and organization_id = $2`,
+      [
+        input.registerId,
+        actor.organizationId,
+        number,
+        registered && !issued ? input.deviceId : null,
+      ],
+    );
+    return receiptNumber;
   }
 
   private async validateContext(
@@ -633,7 +753,8 @@ export class CheckoutService {
     input: CheckoutInput,
   ): Promise<CheckoutContext> {
     const result = await transaction.query<CheckoutContext>(
-      `select b.code as branch_code, os.allow_negative_inventory
+      `select b.code as branch_code, os.allow_negative_inventory, r.invoice_device_id,
+         ${INVOICE_SOURCE_COLUMNS}
        from branches b
        join registers r on r.organization_id = b.organization_id and r.branch_id = b.id
        join register_shifts rs on rs.organization_id = r.organization_id and rs.register_id = r.id
@@ -647,14 +768,16 @@ export class CheckoutService {
     if (!result.rows[0]) {
       throw forbidden('INVALID_CHECKOUT_CONTEXT', 'Branch, register, or active shift is invalid');
     }
+    let buyer: InvoiceBuyer | null = null;
     if (input.customerId) {
-      const customer = await transaction.query(
-        `select 1 from customers
+      const customer = await transaction.query<InvoiceBuyer>(
+        `select name, address, tin from customers
          where id = $1 and organization_id = $2 and branch_id = $3 and is_active`,
         [input.customerId, actor.organizationId, input.branchId],
       );
-      if (!customer.rowCount) throw notFound('Customer');
+      if (!customer.rows[0]) throw notFound('Customer');
+      buyer = customer.rows[0];
     }
-    return result.rows[0];
+    return { ...result.rows[0], buyer };
   }
 }

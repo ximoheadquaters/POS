@@ -196,15 +196,67 @@ const sidebarSections: SidebarSection[] = [
         module: 'reports',
         permission: 'reports:read',
         children: [
-          { title: 'Overview', href: '/reports/overview', module: 'reports', permission: 'reports:read' },
+          {
+            title: 'Overview',
+            href: '/reports/overview',
+            module: 'reports',
+            permission: 'reports:read',
+          },
           { title: 'Sales', href: '/reports/sales', module: 'reports', permission: 'reports:read' },
-          { title: 'Products', href: '/reports/products', module: 'reports', permission: 'reports:read' },
-          { title: 'Inventory', href: '/reports/inventory' as Href, module: 'reports', permission: 'reports:read' },
-          { title: 'Purchasing', href: '/reports/purchasing' as Href, module: 'reports', permission: 'purchasing:read' },
-          { title: 'Profit', href: '/reports/profit' as Href, module: 'reports', permission: 'reports:view_profit' },
-          { title: 'Cash & shifts', href: '/reports/cash' as Href, module: 'reports', permission: 'reports:read' },
-          { title: 'Audit', href: '/reports/audit' as Href, module: 'audit', permission: 'audit:read' },
-          { title: 'Repacking', href: '/reports/repacking' as Href, module: 'reports', permission: 'reports:read' },
+          {
+            title: 'Products',
+            href: '/reports/products',
+            module: 'reports',
+            permission: 'reports:read',
+          },
+          {
+            title: 'Inventory',
+            href: '/reports/inventory' as Href,
+            module: 'reports',
+            permission: 'reports:read',
+          },
+          {
+            title: 'Purchasing',
+            href: '/reports/purchasing' as Href,
+            module: 'reports',
+            permission: 'purchasing:read',
+          },
+          {
+            title: 'Profit',
+            href: '/reports/profit' as Href,
+            module: 'reports',
+            permission: 'reports:view_profit',
+          },
+          {
+            title: 'Cash & shifts',
+            href: '/reports/cash' as Href,
+            module: 'reports',
+            permission: 'reports:read',
+          },
+          {
+            title: 'Audit',
+            href: '/reports/audit' as Href,
+            module: 'audit',
+            permission: 'audit:read',
+          },
+          {
+            title: 'VAT & ID discounts',
+            href: '/reports/tax' as Href,
+            module: 'reports',
+            permission: 'reports:view_tax',
+          },
+          {
+            title: 'BIR readings & journal',
+            href: '/readings' as Href,
+            module: 'reports',
+            permission: 'reports:view_tax',
+          },
+          {
+            title: 'Repacking',
+            href: '/reports/repacking' as Href,
+            module: 'reports',
+            permission: 'reports:read',
+          },
         ],
       },
       {
@@ -301,7 +353,11 @@ export function isPathActive(pathname: string, href: Href): boolean {
   if (current.startsWith(`${target}/`)) return true;
 
   // Steps of one sale belong to Sell.
-  if (target === '/pos' && ['/payment', '/receipt', '/cart', '/food/parked-sales'].includes(current)) return true;
+  if (
+    target === '/pos' &&
+    ['/payment', '/receipt', '/cart', '/food/parked-sales'].includes(current)
+  )
+    return true;
 
   // Specific alias routes where details pages belong exclusively to a parent group
   if (
@@ -319,7 +375,9 @@ export function useVisibleNavigation(): SidebarSection[] {
   const hasModuleAccess = (module?: ModuleCode, groupId?: string) => {
     if (!module) return true;
     if (module === 'registers') {
-      return Boolean(currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos'));
+      return Boolean(
+        currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos'),
+      );
     }
     if (groupId === 'dashboard') {
       return (
@@ -672,7 +730,6 @@ function SidebarMenu({ close }: { close(): void }) {
               </Text>
             </View>
           </Pressable>
-
         </View>
 
         <Pressable
@@ -686,7 +743,9 @@ function SidebarMenu({ close }: { close(): void }) {
           className="min-h-11 w-full flex-row items-center justify-center rounded-xl border border-red-200/80 bg-red-50/80 px-3 py-2.5 active:bg-red-100"
         >
           <Feather name="log-out" size={15} color="#DC2626" />
-          <Text numberOfLines={1} className="ml-2 text-sm font-bold text-red-700">Sign Out</Text>
+          <Text numberOfLines={1} className="ml-2 text-sm font-bold text-red-700">
+            Sign Out
+          </Text>
         </Pressable>
       </View>
     </View>

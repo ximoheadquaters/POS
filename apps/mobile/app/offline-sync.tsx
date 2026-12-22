@@ -106,6 +106,7 @@ function OfflineSyncContent() {
                   {item.status === 'failed' ? 'Needs attention' : 'Waiting to sync'}
                 </Text>
                 <Text className="mt-1 text-xs text-slate-500">
+                  {item.isInvoice ? `${item.receiptNumber} · ` : ''}
                   {new Date(item.createdAt).toLocaleString()} · {item.attempts ?? 0} Attempts
                 </Text>
               </View>
@@ -116,6 +117,12 @@ function OfflineSyncContent() {
                 {item.lastError}
               </Text>
             ) : null}
+            {item.status === 'failed' && item.isInvoice ? (
+              <Text className="mt-3 text-xs leading-5 text-slate-600">
+                The customer already has this invoice, so it cannot be removed. Fix the problem
+                above, then retry.
+              </Text>
+            ) : null}
             {item.status === 'failed' ? (
               <View className="mt-3 flex-row gap-2">
                 <Pressable
@@ -124,25 +131,27 @@ function OfflineSyncContent() {
                 >
                   <Text className="font-medium text-brand-700">Retry</Text>
                 </Pressable>
-                <Pressable
-                  onPress={() =>
-                    appAlert(
-                      'Remove unsynced sale?',
-                      'Only remove it after confirming the transaction should not be recorded.',
-                      [
-                        { text: 'Cancel', style: 'cancel' },
-                        {
-                          text: 'Remove',
-                          style: 'destructive',
-                          onPress: () => void removeOfflineSale(item.id).then(refresh),
-                        },
-                      ],
-                    )
-                  }
-                  className="min-h-10 flex-1 items-center justify-center rounded-xl bg-red-50"
-                >
-                  <Text className="font-medium text-red-700">Remove</Text>
-                </Pressable>
+                {item.isInvoice ? null : (
+                  <Pressable
+                    onPress={() =>
+                      appAlert(
+                        'Remove unsynced sale?',
+                        'Only remove it after confirming the transaction should not be recorded.',
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Remove',
+                            style: 'destructive',
+                            onPress: () => void removeOfflineSale(item.id).then(refresh),
+                          },
+                        ],
+                      )
+                    }
+                    className="min-h-10 flex-1 items-center justify-center rounded-xl bg-red-50"
+                  >
+                    <Text className="font-medium text-red-700">Remove</Text>
+                  </Pressable>
+                )}
               </View>
             ) : null}
           </View>

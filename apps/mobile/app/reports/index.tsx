@@ -241,6 +241,26 @@ export default function ReportsHubScreen() {
           })
         )}
 
+        {can('reports:view_tax') ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigateOnce('/reports/tax' as Href)}
+            className="min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
+          >
+            <Text className="text-[15px] font-bold text-slate-900">VAT & ID discounts</Text>
+          </Pressable>
+        ) : null}
+        {can('reports:view_tax') || can('registers:manage') ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => navigateOnce('/readings' as Href)}
+            className="min-h-12 items-center justify-center rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
+          >
+            <Text className="text-[15px] font-bold text-slate-900">
+              BIR readings, sales summary & e-journal
+            </Text>
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           onPress={() => navigateOnce('/reports/overview' as Href)}

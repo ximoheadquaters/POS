@@ -12,6 +12,14 @@ const app = createApp({
   verifyToken: auth.verifyToken,
   authActions: auth.actions,
   assetStorage: createSupabaseAssetStorage(config),
+  invoiceSupplier: {
+    name: config.INVOICE_SUPPLIER_NAME,
+    address: config.INVOICE_SUPPLIER_ADDRESS,
+    tin: config.INVOICE_SUPPLIER_TIN,
+    accreditationNumber: config.INVOICE_ACCREDITATION_NUMBER,
+    accreditationIssued: config.INVOICE_ACCREDITATION_ISSUED,
+    accreditationValidUntil: config.INVOICE_ACCREDITATION_VALID_UNTIL,
+  },
 });
 
 const server = app.listen(config.PORT, () => {

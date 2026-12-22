@@ -1,6 +1,8 @@
 import type { CashMovementInput, CloseShiftInput, OpenShiftInput } from '@ximo/shared';
 import { minorToMoney, moneyToMinor } from '@ximo/shared';
 import type { Database } from '../database/types.js';
+import { ReadingService } from '../readings/reading-service.js';
+import type { InvoiceSupplier } from '../sales/invoice-details.js';
 import { conflict, forbidden, notFound } from '../shared/errors.js';
 
 interface ShiftActor {
@@ -10,7 +12,14 @@ interface ShiftActor {
 }
 
 export class ShiftService {
-  constructor(private readonly database: Database) {}
+  private readonly readings: ReadingService;
+
+  constructor(
+    private readonly database: Database,
+    invoiceSupplier?: InvoiceSupplier,
+  ) {
+    this.readings = new ReadingService(database, invoiceSupplier);
+  }
 
   open(actor: ShiftActor, branchId: string, input: OpenShiftInput) {
     return this.database.transaction(async (tx) => {
@@ -42,6 +51,7 @@ export class ShiftService {
       );
       if (active.rowCount)
         throw conflict('SHIFT_ALREADY_OPEN', 'Register or cashier already has an open shift');
+      const earlierDay = await this.readings.startDay(tx, actor, branchId, input.registerId);
       const shift = await tx.query(
         `insert into register_shifts (
           organization_id, branch_id, register_id, cashier_id, starting_cash
@@ -53,9 +63,20 @@ export class ShiftService {
         `insert into audit_logs (
           organization_id, branch_id, actor_id, action, entity_type, entity_id, after_data
          ) values ($1,$2,$3,'shift.opened','register_shift',$4,$5::jsonb)`,
-        [actor.organizationId, branchId, actor.userId, shift.rows[0]!.id, JSON.stringify({ ...input, cashierId })],
+        [
+          actor.organizationId,
+          branchId,
+          actor.userId,
+          shift.rows[0]!.id,
+          JSON.stringify({ ...input, cashierId }),
+        ],
       );
-      return { ...shift.rows[0], cashierId };
+      return {
+        ...shift.rows[0],
+        cashierId,
+        /** Set when the Z reading of an earlier day was still missing and has now been done. */
+        closedDay: earlierDay?.businessDate ?? null,
+      };
     });
   }
 

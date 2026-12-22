@@ -501,6 +501,13 @@ function SettingsContent() {
               value={saved.receiptHeader || saved.receiptFooter ? 'Custom message' : 'Standard'}
               onPress={() => setSection('receipt')}
             />
+            {editable ? (
+              <Row
+                label="Invoice & BIR details"
+                value="TIN, MIN and permit"
+                onPress={() => navigateOnce('/invoice-setup' as Href)}
+              />
+            ) : null}
           </Group>
 
           <Group title="Selling">

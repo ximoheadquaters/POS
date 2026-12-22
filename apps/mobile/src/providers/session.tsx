@@ -242,6 +242,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
       async signOut() {
         if (previewMode) return;
         const userId = sessionRef.current?.user.id;
+        // For the activity log. Signing out must not wait for a slow or missing connection.
+        await Promise.race([
+          api('/auth/logout', { method: 'POST' }).catch(() => undefined),
+          new Promise((resolve) => setTimeout(resolve, 1_500)),
+        ]);
         try {
           await supabase.auth.signOut();
         } finally {

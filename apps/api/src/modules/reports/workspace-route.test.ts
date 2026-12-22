@@ -33,6 +33,37 @@ class ParameterCheckingDatabase implements Database {
 }
 
 describe('Reports workspace route', () => {
+  it('opens the tax report only with tax permission and for an allowed branch', async () => {
+    const open = async (permissions: string[], otherBranch = false) => {
+      const database = new ParameterCheckingDatabase();
+      const authUser = testUser({
+        modules: ['reports'],
+        permissions: permissions as ReturnType<typeof testUser>['permissions'],
+      });
+      const app = express();
+      app.use((request_, _response, next) => {
+        request_.authUser = authUser;
+        next();
+      });
+      app.use('/reports', reportsRouter(database));
+      app.use(errorHandler);
+      const branchId = otherBranch
+        ? '99999999-9999-4999-8999-999999999999'
+        : authUser.branches[0]!.id;
+      const response = await request(app).get(
+        `/reports/tax?from=2026-12-01&to=2026-12-31&branchId=${branchId}`,
+      );
+      return { status: response.status, queries: database.statements.length };
+    };
+
+    expect(await open(['reports:read', 'reports:view_tax'])).toEqual({ status: 200, queries: 4 });
+    expect(await open(['reports:read'])).toEqual({ status: 403, queries: 0 });
+    expect(await open(['reports:read', 'reports:view_tax'], true)).toEqual({
+      status: 403,
+      queries: 0,
+    });
+  });
+
   it('keeps every workspace SQL statement aligned with its supplied scope parameters', async () => {
     const database = new ParameterCheckingDatabase();
     const authUser = testUser({

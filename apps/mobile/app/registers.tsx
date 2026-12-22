@@ -81,6 +81,7 @@ function RegistersContent() {
   const clear = useShiftStore((state) => state.clear);
   const pendingOfflineSales = useConnectivityStore((state) => state.pendingSales);
   const failedOfflineSales = useConnectivityStore((state) => state.failedSales);
+  const isOnline = useConnectivityStore((state) => state.isOnline);
   const [startingCash, setStartingCash] = useState('0.00');
   const [actualCash, setActualCash] = useState('');
   const [movementType, setMovementType] = useState<'cash_in' | 'cash_out'>('cash_in');
@@ -99,9 +100,12 @@ function RegistersContent() {
   const canMoveCash = Boolean(currentUser?.permissions.includes('cash:move'));
   const canAssignCashier =
     ['owner', 'administrator', 'manager'].includes(currentUser?.role ?? '') &&
-    Boolean(currentUser?.permissions.includes('users:manage')) && canOpenShift;
-  const canAccessRegisterScreen = currentUser?.permissions.some((permission) =>
-    ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission)) ?? false;
+    Boolean(currentUser?.permissions.includes('users:manage')) &&
+    canOpenShift;
+  const canAccessRegisterScreen =
+    currentUser?.permissions.some((permission) =>
+      ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission),
+    ) ?? false;
 
   useEffect(() => void hydrateBranch(), [hydrateBranch]);
   useEffect(() => void hydrate(), [hydrate]);
@@ -139,13 +143,16 @@ function RegistersContent() {
   });
 
   const shiftDetail = shiftDetailQuery.data;
-  const isModuleEnabled = currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos');
+  const isModuleEnabled =
+    currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos');
 
-  useFocusEffect(useCallback(() => {
-    if (branch && isModuleEnabled && canAccessRegisterScreen) {
-      void query.refetch();
-    }
-  }, [branch?.id, isModuleEnabled, canAccessRegisterScreen, query.refetch]));
+  useFocusEffect(
+    useCallback(() => {
+      if (branch && isModuleEnabled && canAccessRegisterScreen) {
+        void query.refetch();
+      }
+    }, [branch?.id, isModuleEnabled, canAccessRegisterScreen, query.refetch]),
+  );
 
   const refreshShiftData = async () => {
     if (!branch) return;
@@ -202,7 +209,11 @@ function RegistersContent() {
   const open = useMutation({
     mutationFn: async (register: Register) => {
       if (!branch) throw new Error('Select a branch before opening a shift.');
-      const opened = await api<{ id: string; cashierId: string }>('/registers/shifts/open', {
+      const opened = await api<{
+        id: string;
+        cashierId: string;
+        closedDay: string | null;
+      }>('/registers/shifts/open', {
         method: 'POST',
         body: JSON.stringify({
           branchId: branch.id,
@@ -223,6 +234,12 @@ function RegistersContent() {
     },
     onSuccess: (opened) => {
       void refreshShiftData();
+      if (opened.closedDay) {
+        appAlert(
+          'Z reading done',
+          `The Z reading for ${opened.closedDay} was missing, so it was done before this shift opened. You can print it from Reports, BIR readings.`,
+        );
+      }
       if (opened.cashierId === currentUser?.id) {
         // Opening your own shift means you are about to sell: go straight back to Sell.
         navigateOnce('/(tabs)/pos');
@@ -231,6 +248,16 @@ function RegistersContent() {
       appAlert('Shift opened', 'The assigned cashier can open Shift & cash to use this counter.');
     },
     onError: (error) => appAlert('Could not open shift', error.message),
+  });
+
+  const xReading = useMutation({
+    mutationFn: () =>
+      api<{ id: string }>('/readings/x', {
+        method: 'POST',
+        body: JSON.stringify({ branchId: branch!.id, shiftId: shift!.id }),
+      }),
+    onSuccess: (reading) => router.push({ pathname: '/reading', params: { id: reading.id } }),
+    onError: (error) => appAlert('Could not print the X reading', error.message),
   });
 
   const close = useMutation({
@@ -431,136 +458,154 @@ function RegistersContent() {
                   </View>
                 ) : null}
 
-                {canMoveCash ? <View className="border-t border-slate-100 p-5">
-                  <View className="mb-3 flex-row items-center">
-                    <Feather name="repeat" size={15} color="#56625A" />
-                    <Text className="ml-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
-                      Cash Movement
+                {canMoveCash ? (
+                  <View className="border-t border-slate-100 p-5">
+                    <View className="mb-3 flex-row items-center">
+                      <Feather name="repeat" size={15} color="#56625A" />
+                      <Text className="ml-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                        Cash Movement
+                      </Text>
+                    </View>
+                    <Text className="mb-4 text-sm leading-5 text-slate-500">
+                      Record money added to or removed from the drawer outside of a sale.
                     </Text>
-                  </View>
-                  <Text className="mb-4 text-sm leading-5 text-slate-500">
-                    Record money added to or removed from the drawer outside of a sale.
-                  </Text>
 
-                  <View className="mb-5 flex-row rounded-xl bg-slate-100 p-1">
-                    {(['cash_in', 'cash_out'] as const).map((type) => {
-                      const selected = movementType === type;
-                      const cashIn = type === 'cash_in';
-                      return (
-                        <Pressable
-                          key={type}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          onPress={() => setMovementType(type)}
-                          className={`min-h-11 flex-1 flex-row items-center justify-center rounded-lg ${
-                            selected ? 'bg-brand-700' : ''
-                          }`}
-                        >
-                          <Feather
-                            name={cashIn ? 'arrow-down-left' : 'arrow-up-right'}
-                            size={16}
-                            color={selected ? '#FFFFFF' : '#56625A'}
-                          />
-                          <Text
-                            className={`ml-2 text-sm font-medium ${
-                              selected ? 'text-white' : 'text-slate-600'
+                    <View className="mb-5 flex-row rounded-xl bg-slate-100 p-1">
+                      {(['cash_in', 'cash_out'] as const).map((type) => {
+                        const selected = movementType === type;
+                        const cashIn = type === 'cash_in';
+                        return (
+                          <Pressable
+                            key={type}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            onPress={() => setMovementType(type)}
+                            className={`min-h-11 flex-1 flex-row items-center justify-center rounded-lg ${
+                              selected ? 'bg-brand-700' : ''
                             }`}
                           >
-                            {cashIn ? 'Cash in' : 'Cash out'}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
+                            <Feather
+                              name={cashIn ? 'arrow-down-left' : 'arrow-up-right'}
+                              size={16}
+                              color={selected ? '#FFFFFF' : '#56625A'}
+                            />
+                            <Text
+                              className={`ml-2 text-sm font-medium ${
+                                selected ? 'text-white' : 'text-slate-600'
+                              }`}
+                            >
+                              {cashIn ? 'Cash in' : 'Cash out'}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
 
-                  <View className="md:flex-row md:gap-3">
-                    <View className="md:flex-1">
-                      <Field
-                        label="Amount"
-                        value={movementAmount}
-                        onChangeText={setMovementAmount}
-                        keyboardType="decimal-pad"
-                        placeholder="0.00"
-                        error={
-                          movementAmount && !validMoney(movementAmount)
-                            ? 'Enter an amount with up to two decimal places.'
-                            : undefined
-                        }
-                      />
+                    <View className="md:flex-row md:gap-3">
+                      <View className="md:flex-1">
+                        <Field
+                          label="Amount"
+                          value={movementAmount}
+                          onChangeText={setMovementAmount}
+                          keyboardType="decimal-pad"
+                          placeholder="0.00"
+                          error={
+                            movementAmount && !validMoney(movementAmount)
+                              ? 'Enter an amount with up to two decimal places.'
+                              : undefined
+                          }
+                        />
+                      </View>
+                      <View className="md:flex-[2]">
+                        <Field
+                          label="Reason"
+                          value={movementReason}
+                          onChangeText={setMovementReason}
+                          placeholder={
+                            movementType === 'cash_in'
+                              ? 'Example: Additional change fund'
+                              : 'Example: Paid a delivery'
+                          }
+                        />
+                      </View>
                     </View>
-                    <View className="md:flex-[2]">
-                      <Field
-                        label="Reason"
-                        value={movementReason}
-                        onChangeText={setMovementReason}
-                        placeholder={
-                          movementType === 'cash_in'
-                            ? 'Example: Additional change fund'
-                            : 'Example: Paid a delivery'
-                        }
-                      />
-                    </View>
+                    <Button
+                      title={
+                        cashMovement.isPending
+                          ? 'Recording…'
+                          : `Record ${movementType === 'cash_in' ? 'cash in' : 'cash out'}`
+                      }
+                      variant="secondary"
+                      disabled={cashMovement.isPending || !movementValid}
+                      onPress={() => cashMovement.mutate()}
+                    />
                   </View>
-                  <Button
-                    title={
-                      cashMovement.isPending
-                        ? 'Recording…'
-                        : `Record ${movementType === 'cash_in' ? 'cash in' : 'cash out'}`
-                    }
-                    variant="secondary"
-                    disabled={cashMovement.isPending || !movementValid}
-                    onPress={() => cashMovement.mutate()}
-                  />
-                </View> : null}
+                ) : null}
               </View>
 
-              {canCloseShift ? <><SectionLabel>Close Shift</SectionLabel>
-              <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
-                <View className="mb-4 flex-row items-start">
-                  <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                    <Feather name="archive" size={18} color="#56625A" />
-                  </View>
-                  <View className="flex-1">
-                    <Text className="font-medium text-slate-900">Count The Physical Drawer</Text>
-                    <Text className="mt-1 text-sm leading-5 text-slate-500">
-                      Enter the cash you can physically count—not the expected amount. Enter 0 if
-                      the drawer is empty.
-                    </Text>
-                  </View>
+              {canCloseShift ? (
+                <View className="mb-4">
+                  <Button
+                    title={xReading.isPending ? 'Making X reading…' : 'X reading (shift so far)'}
+                    variant="secondary"
+                    disabled={xReading.isPending || !isOnline}
+                    onPress={() => xReading.mutate()}
+                  />
                 </View>
-                <Field
-                  label="Counted Cash In Drawer"
-                  value={actualCash}
-                  onChangeText={setActualCash}
-                  keyboardType="decimal-pad"
-                  placeholder="0.00"
-                  error={
-                    actualCash && !countedCashValid
-                      ? 'Enter a valid amount with up to two decimal places.'
-                      : undefined
-                  }
-                />
-                {offlineSales > 0 ? (
-                  <View className="mb-4 flex-row rounded-xl bg-amber-50 p-3">
-                    <Feather name="alert-triangle" size={17} color="#92400E" />
-                    <Text className="ml-2 flex-1 text-sm leading-5 text-amber-900">
-                      {offlineSales} offline {offlineSales === 1 ? 'sale must' : 'sales must'} sync
-                      or be resolved before this shift can close.
-                    </Text>
+              ) : null}
+              {canCloseShift ? (
+                <>
+                  <SectionLabel>Close Shift</SectionLabel>
+                  <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
+                    <View className="mb-4 flex-row items-start">
+                      <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
+                        <Feather name="archive" size={18} color="#56625A" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="font-medium text-slate-900">
+                          Count The Physical Drawer
+                        </Text>
+                        <Text className="mt-1 text-sm leading-5 text-slate-500">
+                          Enter the cash you can physically count—not the expected amount. Enter 0
+                          if the drawer is empty.
+                        </Text>
+                      </View>
+                    </View>
+                    <Field
+                      label="Counted Cash In Drawer"
+                      value={actualCash}
+                      onChangeText={setActualCash}
+                      keyboardType="decimal-pad"
+                      placeholder="0.00"
+                      error={
+                        actualCash && !countedCashValid
+                          ? 'Enter a valid amount with up to two decimal places.'
+                          : undefined
+                      }
+                    />
+                    {offlineSales > 0 ? (
+                      <View className="mb-4 flex-row rounded-xl bg-amber-50 p-3">
+                        <Feather name="alert-triangle" size={17} color="#92400E" />
+                        <Text className="ml-2 flex-1 text-sm leading-5 text-amber-900">
+                          {offlineSales} offline {offlineSales === 1 ? 'sale must' : 'sales must'}{' '}
+                          sync or be resolved before this shift can close.
+                        </Text>
+                      </View>
+                    ) : null}
+                    <Button
+                      title={close.isPending ? 'Closing Shift…' : 'Review And Close Shift'}
+                      variant="danger"
+                      disabled={closeDisabled}
+                      onPress={() => setCloseReviewOpen(true)}
+                    />
+                    {!actualCash ? (
+                      <Text className="mt-2 text-center text-xs text-slate-500">
+                        Enter the counted cash to enable closing.
+                      </Text>
+                    ) : null}
                   </View>
-                ) : null}
-                <Button
-                  title={close.isPending ? 'Closing Shift…' : 'Review And Close Shift'}
-                  variant="danger"
-                  disabled={closeDisabled}
-                  onPress={() => setCloseReviewOpen(true)}
-                />
-                {!actualCash ? (
-                  <Text className="mt-2 text-center text-xs text-slate-500">
-                    Enter the counted cash to enable closing.
-                  </Text>
-                ) : null}
-              </View></> : null}
+                </>
+              ) : null}
             </>
           ) : (
             <>
@@ -613,7 +658,9 @@ function RegistersContent() {
                     </Pressable>
                   ))}
                   {cashiersQuery.isError ? (
-                    <Text className="text-sm text-red-700">Could not load cashiers for this branch. Refresh this page and try again.</Text>
+                    <Text className="text-sm text-red-700">
+                      Could not load cashiers for this branch. Refresh this page and try again.
+                    </Text>
                   ) : null}
                 </View>
               ) : null}
@@ -640,7 +687,12 @@ function RegistersContent() {
                 <Text className="text-xs font-semibold text-brand-800">+ Add Counter</Text>
               </Pressable>
             ) : null}
-            <Pressable accessibilityRole="button" accessibilityLabel="Refresh registers" onPress={() => void query.refetch()} className="ml-2 min-h-9 justify-center rounded-xl bg-slate-100 px-3">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Refresh registers"
+              onPress={() => void query.refetch()}
+              className="ml-2 min-h-9 justify-center rounded-xl bg-slate-100 px-3"
+            >
               <Text className="text-xs font-medium text-slate-700">Refresh</Text>
             </Pressable>
           </View>
@@ -657,16 +709,21 @@ function RegistersContent() {
               {query.data.map((register) => {
                 const current = register.id === shift?.registerId;
                 const occupied = Boolean(register.activeShiftId);
-                const disabled = !canOpenShift || Boolean(shift) || occupied || open.isPending || !startingCashValid;
+                const disabled =
+                  !canOpenShift ||
+                  Boolean(shift) ||
+                  occupied ||
+                  open.isPending ||
+                  !startingCashValid;
                 const status = current
                   ? 'Your active shift'
                   : occupied
                     ? 'In use by another cashier'
                     : !canOpenShift
                       ? 'Opening shifts is not permitted for your role'
-                    : shift
-                      ? 'Available after you close your shift'
-                      : 'Available · Tap to open';
+                      : shift
+                        ? 'Available after you close your shift'
+                        : 'Available · Tap to open';
                 return (
                   <Pressable
                     key={register.id}

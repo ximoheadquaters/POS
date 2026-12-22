@@ -69,6 +69,7 @@ export function posRouter(database: Database): Router {
           sellingPrice: string;
           taxRate: string;
           isTaxInclusive: boolean;
+          isZeroRated: boolean;
           status: string;
           categoryName: string | null;
           availableQuantity: number | null;
@@ -92,6 +93,7 @@ export function posRouter(database: Database): Router {
               'sellingPrice', prod.selling_price::text,
               'taxRate', prod.tax_rate::text,
               'isTaxInclusive', prod.is_tax_inclusive,
+              'isZeroRated', prod.is_zero_rated,
               'status', prod.status,
               'categoryName', c.name,
               'availableQuantity', case
@@ -152,47 +154,50 @@ export function posRouter(database: Database): Router {
     },
   );
 
-  router.get(
-    '/barcodes/:barcode',
-    requirePermission('sales:create'),
-    async (request, response) => {
-      const organizationId = request.authUser!.organization.id;
-      const rawBarcode = request.params.barcode as string;
-      const normalizedBarcode = normalizeBarcode(rawBarcode);
+  router.get('/barcodes/:barcode', requirePermission('sales:create'), async (request, response) => {
+    const organizationId = request.authUser!.organization.id;
+    const rawBarcode = request.params.barcode as string;
+    const normalizedBarcode = normalizeBarcode(rawBarcode);
 
-      const queryBranch = typeof request.query.branchId === 'string' ? request.query.branchId : undefined;
-      const userBranches = request.authUser!.branches ?? [];
+    const queryBranch =
+      typeof request.query.branchId === 'string' ? request.query.branchId : undefined;
+    const userBranches = request.authUser!.branches ?? [];
 
-      if (queryBranch && !userBranches.some((b) => b.id === queryBranch)) {
-        throw forbidden('BRANCH_ACCESS_DENIED', 'You do not have access to this branch');
-      }
+    if (queryBranch && !userBranches.some((b) => b.id === queryBranch)) {
+      throw forbidden('BRANCH_ACCESS_DENIED', 'You do not have access to this branch');
+    }
 
-      const branchId = queryBranch || userBranches[0]?.id;
-      if (!branchId) {
-        throw badRequest('MISSING_BRANCH_CONTEXT', 'Active branch context is required for barcode lookup.');
-      }
+    const branchId = queryBranch || userBranches[0]?.id;
+    if (!branchId) {
+      throw badRequest(
+        'MISSING_BRANCH_CONTEXT',
+        'Active branch context is required for barcode lookup.',
+      );
+    }
 
-      const matches = await database.query<{
-        productId: string;
-        productName: string;
-        productStatus: string;
-        baseUnit: string;
-        basePrice: string;
-        inventoryRole: string;
-        isTaxInclusive: boolean;
-        taxRate: string | null;
-        variantId: string | null;
-        variantName: string | null;
-        variantUnit: string | null;
-        variantUnitsPerBase: number | null;
-        variantPrice: string | null;
-        variantIsActive: boolean | null;
-        currentStock: string;
-      }>(
-        `select pb.barcode, pb.product_id as "productId", pb.variant_id as "variantId",
+    const matches = await database.query<{
+      productId: string;
+      productName: string;
+      productStatus: string;
+      baseUnit: string;
+      basePrice: string;
+      inventoryRole: string;
+      isTaxInclusive: boolean;
+      isZeroRated: boolean;
+      taxRate: string | null;
+      variantId: string | null;
+      variantName: string | null;
+      variantUnit: string | null;
+      variantUnitsPerBase: number | null;
+      variantPrice: string | null;
+      variantIsActive: boolean | null;
+      currentStock: string;
+    }>(
+      `select pb.barcode, pb.product_id as "productId", pb.variant_id as "variantId",
           p.name as "productName", p.unit as "baseUnit", p.price::text as "basePrice",
           p.inventory_role as "inventoryRole", p.status as "productStatus",
-          p.is_tax_inclusive as "isTaxInclusive", p.tax_rate::text as "taxRate",
+          p.is_tax_inclusive as "isTaxInclusive",
+          p.is_zero_rated as "isZeroRated", p.tax_rate::text as "taxRate",
           v.name as "variantName", v.unit as "variantUnit",
           v.units_per_base as "variantUnitsPerBase", v.selling_price::text as "variantPrice",
           v.is_active as "variantIsActive",
@@ -202,61 +207,61 @@ export function posRouter(database: Database): Router {
          left join product_variants v on v.id = pb.variant_id and v.organization_id = pb.organization_id
          left join branch_inventory bi on bi.product_id = p.id and bi.branch_id = $2
          where pb.organization_id = $1 and pb.barcode = $3`,
-        [organizationId, branchId, normalizedBarcode],
+      [organizationId, branchId, normalizedBarcode],
+    );
+
+    if (matches.rows.length === 0) {
+      throw notFound('Barcode');
+    }
+
+    if (matches.rows.length > 1) {
+      throw conflict(
+        'AMBIGUOUS_BARCODE',
+        'This barcode is assigned to more than one item. Ask an administrator to correct the catalog.',
       );
+    }
 
-      if (matches.rows.length === 0) {
-        throw notFound('Barcode');
-      }
+    const item = matches.rows[0]!;
 
-      if (matches.rows.length > 1) {
-        throw conflict(
-          'AMBIGUOUS_BARCODE',
-          'This barcode is assigned to more than one item. Ask an administrator to correct the catalog.',
-        );
-      }
+    if (item.productStatus !== 'active') {
+      throw unprocessable('INACTIVE_PRODUCT', 'This product or selling unit is inactive.');
+    }
 
-      const item = matches.rows[0]!;
+    if (item.variantId && item.variantIsActive === false) {
+      throw unprocessable('INACTIVE_UNIT', 'This product or selling unit is inactive.');
+    }
 
-      if (item.productStatus !== 'active') {
-        throw unprocessable('INACTIVE_PRODUCT', 'This product or selling unit is inactive.');
-      }
+    const isAlternate = Boolean(item.variantId);
+    const sellingUnitId = item.variantId;
+    const productVariantId = item.variantId;
+    const sellingUnitCode = isAlternate ? item.variantUnit! : item.baseUnit;
+    const sellingUnitName = isAlternate ? item.variantName! : item.baseUnit;
+    const baseUnitsPerSellingUnit = isAlternate ? Number(item.variantUnitsPerBase) : 1;
+    const unitPrice = isAlternate ? item.variantPrice! : item.basePrice;
 
-      if (item.variantId && item.variantIsActive === false) {
-        throw unprocessable('INACTIVE_UNIT', 'This product or selling unit is inactive.');
-      }
+    const dto: POSBarcodeItem = {
+      productId: item.productId,
+      productName: item.productName,
+      sellingUnitId,
+      productVariantId,
+      sellingUnitCode,
+      sellingUnitName,
+      baseUnitsPerSellingUnit,
+      unitPrice,
+      currency: 'PHP',
+      barcode: normalizedBarcode,
+      currentStock: item.currentStock,
+      isInventoryTracked: item.inventoryRole !== 'service',
+      taxRate: item.taxRate ? String(item.taxRate) : undefined,
+      isTaxInclusive: item.isTaxInclusive ?? true,
+      isZeroRated: item.isZeroRated ?? false,
+      isActive: true,
+      isSellable: true,
+    };
 
-      const isAlternate = Boolean(item.variantId);
-      const sellingUnitId = item.variantId;
-      const productVariantId = item.variantId;
-      const sellingUnitCode = isAlternate ? item.variantUnit! : item.baseUnit;
-      const sellingUnitName = isAlternate ? item.variantName! : item.baseUnit;
-      const baseUnitsPerSellingUnit = isAlternate ? Number(item.variantUnitsPerBase) : 1;
-      const unitPrice = isAlternate ? item.variantPrice! : item.basePrice;
-
-      const dto: POSBarcodeItem = {
-        productId: item.productId,
-        productName: item.productName,
-        sellingUnitId,
-        productVariantId,
-        sellingUnitCode,
-        sellingUnitName,
-        baseUnitsPerSellingUnit,
-        unitPrice,
-        currency: 'PHP',
-        barcode: normalizedBarcode,
-        currentStock: item.currentStock,
-        isInventoryTracked: item.inventoryRole !== 'service',
-        taxRate: item.taxRate ? String(item.taxRate) : undefined,
-        isTaxInclusive: item.isTaxInclusive ?? true,
-        isActive: true,
-        isSellable: true,
-      };
-
-      const validated = posBarcodeItemSchema.parse(dto);
-      sendData(response, validated);
-    },
-  );
+    const validated = posBarcodeItemSchema.parse(dto);
+    sendData(response, validated);
+  });
 
   return router;
 }

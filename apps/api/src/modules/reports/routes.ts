@@ -52,15 +52,21 @@ export function reportsRouter(database: Queryable): Router {
   const requireReportRead = requirePermission('reports:read');
   router.use((request, response, next) => {
     // Register staff may inspect their own shifts without access to business reports.
-    const shiftView = request.method === 'GET' &&
+    const shiftView =
+      request.method === 'GET' &&
       (request.path === '/shifts' || /^\/shifts\/[0-9a-f-]+$/i.test(request.path));
-    if (shiftView && request.authUser?.modules.some((module) => module === 'registers' || module === 'pos') &&
-        request.authUser.permissions.some((permission) =>
-          ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission))) {
+    if (
+      shiftView &&
+      request.authUser?.modules.some((module) => module === 'registers' || module === 'pos') &&
+      request.authUser.permissions.some((permission) =>
+        ['registers:read', 'shifts:open', 'shifts:close', 'cash:move'].includes(permission),
+      )
+    ) {
       return next();
     }
     return requireReportModule(request, response, (error) =>
-      error ? next(error) : requireReportRead(request, response, next));
+      error ? next(error) : requireReportRead(request, response, next),
+    );
   });
 
   router.get('/catalog', (request, response) => {
@@ -91,11 +97,110 @@ export function reportsRouter(database: Queryable): Router {
     next();
   });
 
+  // VAT totals, Senior/PWD discounts and reversed sales for the owner's tax records.
+  router.get(
+    '/tax',
+    // Lists customers' ID numbers and TINs, so reading reports alone is not enough.
+    requirePermission('reports:view_tax'),
+    validateQuery(z.object({ from: z.iso.date(), to: z.iso.date(), branchId: uuidSchema })),
+    async (request, response) => {
+      // Rejects suspended businesses and branches outside the user's scope, like the other reports.
+      resolveReportScope(
+        request.authUser!,
+        request.query as { from: string; to: string; branchId: string },
+      );
+      const organization = request.authUser!.organization;
+      const values = [
+        organization.id,
+        request.query.branchId,
+        request.query.from,
+        request.query.to,
+        organization.timezone || 'Asia/Manila',
+      ];
+      const during = (column: string) =>
+        `${column} >= $3::date::timestamp at time zone $5
+         and ${column} < ($4::date + 1)::timestamp at time zone $5`;
+      const [summary, registers, discounts, reversals] = await Promise.all([
+        database.query(
+          `select count(*)::int as invoices,
+            coalesce(sum(s.vatable_sales),0)::text as "vatableSales",
+            coalesce(sum(s.tax_total),0)::text as vat,
+            coalesce(sum(s.vat_exempt_sales),0)::text as "vatExemptSales",
+            coalesce(sum(s.zero_rated_sales),0)::text as "zeroRatedSales",
+            coalesce(sum(s.discount_total-s.vat_exemption)
+              filter (where s.discount_kind is not null),0)::text as "statutoryDiscount",
+            coalesce(sum(s.total),0)::text as "totalSales",
+            count(*) filter (where s.vatable_sales is null)::int as "withoutBreakdown"
+           from sales s
+           where s.organization_id=$1 and s.branch_id=$2
+             and s.status in ('completed','partially_refunded','refunded')
+             and ${during('s.completed_at')}`,
+          values,
+        ),
+        database.query(
+          `select r.name,count(*)::int as invoices,min(s.receipt_number) as "firstInvoice",
+            max(s.receipt_number) as "lastInvoice"
+           from sales s join registers r on r.id=s.register_id
+           where s.organization_id=$1 and s.branch_id=$2 and s.vatable_sales is not null
+             and s.status in ('completed','partially_refunded','refunded')
+             and ${during('s.completed_at')}
+           group by r.id order by r.name`,
+          values,
+        ),
+        database.query(
+          `select s.id,s.receipt_number as "invoiceNumber",s.completed_at as "completedAt",
+            s.discount_kind as kind,s.discount_holder_name as name,
+            s.discount_holder_id as "idNumber",s.discount_holder_tin as tin,s.status,
+            (covered.total+s.discount_total)::text as "grossSales",
+            s.vat_exemption::text as "vatExemption",
+            (covered.total+s.discount_total-s.vat_exemption)::text as "vatExemptSales",
+            (s.discount_total-s.vat_exemption)::text as discount,covered.total::text as total
+           from sales s
+           -- Companions' items on the same sale are not part of the discounted amount.
+           cross join lateral (
+             select coalesce(sum(si.line_total),0) as total from sale_items si
+             where si.sale_id=s.id and si.has_statutory_discount
+           ) covered
+           where s.organization_id=$1 and s.branch_id=$2 and s.discount_kind is not null
+             and s.status in ('completed','partially_refunded','refunded')
+             and ${during('s.completed_at')}
+           order by s.completed_at`,
+          values,
+        ),
+        database.query(
+          `select r.id,r.return_number as "returnNumber",s.receipt_number as "invoiceNumber",
+            r.created_at as "createdAt",s.completed_at as "soldAt",r.reason,
+            r.refund_total::text as amount,r.vat_amount::text as vat,p.display_name as "staffName"
+           from returns r
+           join sales s on s.id=r.sale_id and s.organization_id=r.organization_id
+           join profiles p on p.id=r.created_by
+           where r.organization_id=$1 and r.branch_id=$2 and ${during('r.created_at')}
+           order by r.created_at`,
+          values,
+        ),
+      ]);
+      sendData(response, {
+        summary: summary.rows[0],
+        registers: registers.rows,
+        discounts: discounts.rows,
+        reversals: reversals.rows,
+      });
+    },
+  );
+
   router.get('/overview', async (request, response) => {
-    const fromStr = (request.query.from as string) || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const fromStr =
+      (request.query.from as string) ||
+      new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const toStr = (request.query.to as string) || new Date().toISOString().slice(0, 10);
-    const branchIdStr = typeof request.query.branchId === 'string' && request.query.branchId ? request.query.branchId : undefined;
-    const filterInput: { from: string; to: string; branchId?: string } = { from: fromStr, to: toStr };
+    const branchIdStr =
+      typeof request.query.branchId === 'string' && request.query.branchId
+        ? request.query.branchId
+        : undefined;
+    const filterInput: { from: string; to: string; branchId?: string } = {
+      from: fromStr,
+      to: toStr,
+    };
     if (branchIdStr) filterInput.branchId = branchIdStr;
     const scope = resolveReportScope(request.authUser!, filterInput);
     const result = await overviewService.generate(scope, filterInput);
@@ -103,14 +208,29 @@ export function reportsRouter(database: Queryable): Router {
   });
 
   router.get('/sales', async (request, response) => {
-    const fromStr = (request.query.from as string) || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const fromStr =
+      (request.query.from as string) ||
+      new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const toStr = (request.query.to as string) || new Date().toISOString().slice(0, 10);
-    const branchIdStr = typeof request.query.branchId === 'string' && request.query.branchId ? request.query.branchId : undefined;
-    const searchStr = typeof request.query.search === 'string' && request.query.search ? request.query.search : undefined;
+    const branchIdStr =
+      typeof request.query.branchId === 'string' && request.query.branchId
+        ? request.query.branchId
+        : undefined;
+    const searchStr =
+      typeof request.query.search === 'string' && request.query.search
+        ? request.query.search
+        : undefined;
     const pageNum = request.query.page ? parseInt(String(request.query.page), 10) : 1;
     const pageSizeNum = request.query.pageSize ? parseInt(String(request.query.pageSize), 10) : 20;
 
-    const filterInput: { from: string; to: string; branchId?: string; search?: string; page?: number; pageSize?: number } = {
+    const filterInput: {
+      from: string;
+      to: string;
+      branchId?: string;
+      search?: string;
+      page?: number;
+      pageSize?: number;
+    } = {
       from: fromStr,
       to: toStr,
       page: pageNum,
@@ -125,14 +245,29 @@ export function reportsRouter(database: Queryable): Router {
   });
 
   router.get('/products', async (request, response) => {
-    const fromStr = (request.query.from as string) || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const fromStr =
+      (request.query.from as string) ||
+      new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const toStr = (request.query.to as string) || new Date().toISOString().slice(0, 10);
-    const branchIdStr = typeof request.query.branchId === 'string' && request.query.branchId ? request.query.branchId : undefined;
-    const categoryIdStr = typeof request.query.categoryId === 'string' && request.query.categoryId ? request.query.categoryId : undefined;
+    const branchIdStr =
+      typeof request.query.branchId === 'string' && request.query.branchId
+        ? request.query.branchId
+        : undefined;
+    const categoryIdStr =
+      typeof request.query.categoryId === 'string' && request.query.categoryId
+        ? request.query.categoryId
+        : undefined;
     const pageNum = request.query.page ? parseInt(String(request.query.page), 10) : 1;
     const pageSizeNum = request.query.pageSize ? parseInt(String(request.query.pageSize), 10) : 20;
 
-    const filterInput: { from: string; to: string; branchId?: string; categoryId?: string; page?: number; pageSize?: number } = {
+    const filterInput: {
+      from: string;
+      to: string;
+      branchId?: string;
+      categoryId?: string;
+      page?: number;
+      pageSize?: number;
+    } = {
       from: fromStr,
       to: toStr,
       page: pageNum,
@@ -156,9 +291,7 @@ export function reportsRouter(database: Queryable): Router {
         ? request.query.branchId
         : undefined;
     const pageNum = request.query.page ? parseInt(String(request.query.page), 10) : 1;
-    const pageSizeNum = request.query.pageSize
-      ? parseInt(String(request.query.pageSize), 10)
-      : 100;
+    const pageSizeNum = request.query.pageSize ? parseInt(String(request.query.pageSize), 10) : 100;
     const performedByIdStr =
       typeof request.query.performedById === 'string' && request.query.performedById
         ? uuidSchema.parse(request.query.performedById)
@@ -172,11 +305,11 @@ export function reportsRouter(database: Queryable): Router {
       pageSize?: number;
       performedById?: string;
     } = {
-        from: fromStr,
-        to: toStr,
-        page: pageNum,
-        pageSize: pageSizeNum,
-      };
+      from: fromStr,
+      to: toStr,
+      page: pageNum,
+      pageSize: pageSizeNum,
+    };
     if (branchIdStr) filterInput.branchId = branchIdStr;
     if (performedByIdStr) filterInput.performedById = performedByIdStr;
 
@@ -202,9 +335,14 @@ export function reportsRouter(database: Queryable): Router {
   });
 
   router.get('/sales-summary', async (request, response) => {
-    const fromStr = (request.query.from as string) || new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+    const fromStr =
+      (request.query.from as string) ||
+      new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
     const toStr = (request.query.to as string) || new Date().toISOString().slice(0, 10);
-    const branchIdStr = typeof request.query.branchId === 'string' && request.query.branchId ? request.query.branchId : undefined;
+    const branchIdStr =
+      typeof request.query.branchId === 'string' && request.query.branchId
+        ? request.query.branchId
+        : undefined;
     const filterInput: { from: string; to: string; branchId?: string } = {
       from: fromStr,
       to: toStr,
@@ -1016,7 +1154,8 @@ export function reportsRouter(database: Queryable): Router {
       typeof shiftReportFilter
     >;
     const organizationId = request.authUser!.organization.id;
-    const canViewReports = request.authUser!.permissions.includes('reports:read') &&
+    const canViewReports =
+      request.authUser!.permissions.includes('reports:read') &&
       request.authUser!.modules.some((module) => module === 'dashboard' || module === 'reports');
     const ownShiftsOnly = !canViewReports;
     const allBranches = canViewReports && request.authUser!.permissions.includes('sales:read_all');
@@ -1106,7 +1245,8 @@ export function reportsRouter(database: Queryable): Router {
   router.get('/shifts/:id', async (request, response) => {
     const id = uuidSchema.parse(request.params.id);
     const organizationId = request.authUser!.organization.id;
-    const canViewReports = request.authUser!.permissions.includes('reports:read') &&
+    const canViewReports =
+      request.authUser!.permissions.includes('reports:read') &&
       request.authUser!.modules.some((module) => module === 'dashboard' || module === 'reports');
     const ownShiftsOnly = !canViewReports;
     const allBranches = canViewReports && request.authUser!.permissions.includes('sales:read_all');
@@ -1129,8 +1269,14 @@ export function reportsRouter(database: Queryable): Router {
        where rs.id=$1 and rs.organization_id=$2
          and ($3::boolean or rs.branch_id=any($4::uuid[]))
          and (not $5::boolean or rs.cashier_id=$6::uuid)`,
-      [id, organizationId, allBranches, request.authUser!.branches.map((branch) => branch.id),
-        ownShiftsOnly, request.authUser!.id],
+      [
+        id,
+        organizationId,
+        allBranches,
+        request.authUser!.branches.map((branch) => branch.id),
+        ownShiftsOnly,
+        request.authUser!.id,
+      ],
     );
     if (!result.rows[0]) throw notFound('Shift');
     const [movements, payments, sales, refunds] = await Promise.all([

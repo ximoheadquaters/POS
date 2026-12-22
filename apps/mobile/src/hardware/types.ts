@@ -1,4 +1,5 @@
 import type { HardwareModuleCode } from '@ximo/shared';
+import type { InvoiceContent } from '../lib/invoice';
 
 export type HardwareConnectionState = 'ready' | 'not_configured' | 'unavailable';
 
@@ -35,6 +36,8 @@ export interface ReceiptPrinterSettings {
 export interface ReceiptPrintJob {
   saleId: string;
   receiptNumber: string;
+  /** Full receipt content. When set, the printers use it in place of the fields below. */
+  invoice?: InvoiceContent;
   paperSize?: ReceiptPaperSize;
   bluetoothDeviceAddress?: string;
   includeBranchAddress?: boolean;

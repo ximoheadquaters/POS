@@ -95,6 +95,7 @@ export function promotionsRouter(database: Database): Router {
               'sellingPrice', prod.selling_price::text,
               'taxRate', prod.tax_rate::text,
               'isTaxInclusive', prod.is_tax_inclusive,
+              'isZeroRated', prod.is_zero_rated,
               'status', prod.status,
               'categoryName', c.name,
               'availableQuantity', case
@@ -186,10 +187,12 @@ export function promotionsRouter(database: Database): Router {
   router.get(
     '/products',
     requirePermission('promotions:manage'),
-    validateQuery(z.object({
-      branchId: uuidSchema,
-      search: z.string().trim().max(120).optional(),
-    })),
+    validateQuery(
+      z.object({
+        branchId: uuidSchema,
+        search: z.string().trim().max(120).optional(),
+      }),
+    ),
     requireBranchAccess('query'),
     async (request, response) => {
       const { branchId, search } = request.query as { branchId: string; search?: string };
@@ -206,12 +209,15 @@ export function promotionsRouter(database: Database): Router {
   );
 
   // GET /promotions/:id -> Get single promotion details with components
-  router.get('/:id', requirePermission('promotions:read', 'promotions:manage'), async (request, response) => {
-    const id = uuidSchema.parse(request.params.id);
-    const organizationId = request.authUser!.organization.id;
+  router.get(
+    '/:id',
+    requirePermission('promotions:read', 'promotions:manage'),
+    async (request, response) => {
+      const id = uuidSchema.parse(request.params.id);
+      const organizationId = request.authUser!.organization.id;
 
-    const promoResult = await database.query(
-      `select p.id, p.name, p.code, p.description, p.type,
+      const promoResult = await database.query(
+        `select p.id, p.name, p.code, p.description, p.type,
         p.combo_price::text as "comboPrice",
         p.discount_percentage::text as "discountPercentage",
         p.discount_amount::text as "discountAmount",
@@ -221,25 +227,26 @@ export function promotionsRouter(database: Database): Router {
        from promotions p
        where p.id = $1 and p.organization_id = $2
          and p.branch_id=any($3::uuid[])`,
-      [id, organizationId, request.authUser!.branches.map((branch) => branch.id)],
-    );
+        [id, organizationId, request.authUser!.branches.map((branch) => branch.id)],
+      );
 
-    if (!promoResult.rows[0]) throw notFound('Promotion');
+      if (!promoResult.rows[0]) throw notFound('Promotion');
 
-    const itemsResult = await database.query(
-      `select pi.id, pi.product_id as "productId", pi.role, pi.required_quantity as "requiredQuantity",
+      const itemsResult = await database.query(
+        `select pi.id, pi.product_id as "productId", pi.role, pi.required_quantity as "requiredQuantity",
         prod.name as "productName", prod.sku
        from promotion_items pi
        join products prod on prod.id = pi.product_id
        where pi.promotion_id = $1 and pi.organization_id = $2`,
-      [id, organizationId],
-    );
+        [id, organizationId],
+      );
 
-    sendData(response, {
-      ...promoResult.rows[0],
-      items: itemsResult.rows,
-    });
-  });
+      sendData(response, {
+        ...promoResult.rows[0],
+        items: itemsResult.rows,
+      });
+    },
+  );
 
   // POST /promotions -> Create advanced promotion / combo deal
   router.post(
@@ -248,91 +255,20 @@ export function promotionsRouter(database: Database): Router {
     validateBody(createPromotionSchema),
     requireBranchAccess('body'),
     async (request, response) => {
-    const input = request.body;
-    const organizationId = request.authUser!.organization.id;
+      const input = request.body;
+      const organizationId = request.authUser!.organization.id;
 
-    const created = await database.transaction(async (tx) => {
-      const pRes = await tx.query<{ id: string }>(
-        `insert into promotions (
+      const created = await database.transaction(async (tx) => {
+        const pRes = await tx.query<{ id: string }>(
+          `insert into promotions (
            organization_id, branch_id, name, code, description, type,
            combo_price, discount_percentage, discount_amount,
            min_order_quantity, start_date, end_date, is_active
          ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
          returning id`,
-        [
-          organizationId,
-          input.branchId,
-          input.name,
-          input.code ?? null,
-          input.description ?? null,
-          input.type,
-          input.comboPrice ?? null,
-          input.discountPercentage ?? null,
-          input.discountAmount ?? null,
-          input.minOrderQuantity ?? 1,
-          input.startDate ?? null,
-          input.endDate ?? null,
-          input.isActive ?? true,
-        ],
-      );
-
-      const promoId = pRes.rows[0]!.id;
-
-      if (input.items && input.items.length > 0) {
-        for (const item of input.items) {
-          const validProduct = await tx.query(
-            `select 1 from products
-             where id=$1 and organization_id=$2 and branch_id=$3 and status='active'`,
-            [item.productId, organizationId, input.branchId],
-          );
-          if (!validProduct.rowCount) throw notFound('Product');
-          await tx.query(
-            `insert into promotion_items (organization_id, promotion_id, product_id, role, required_quantity)
-             values ($1, $2, $3, $4, $5)`,
-            [
-              organizationId,
-              promoId,
-              item.productId,
-              item.role || 'combo_component',
-              item.requiredQuantity || 1,
-            ],
-          );
-        }
-      }
-
-      return { id: promoId, name: input.name, type: input.type };
-    });
-
-    sendData(response, created, 201);
-    },
-  );
-
-    const updateHandler = async (request: any, response: any) => {
-      const id = uuidSchema.parse(request.params.id);
-      const input = request.body;
-      const organizationId = request.authUser!.organization.id;
-
-      const updated = await database.transaction(async (tx) => {
-        const existing = await tx.query<{ id: string; branchId: string }>(
-          `select id,branch_id as "branchId" from promotions
-           where id = $1 and organization_id = $2 and branch_id=any($3::uuid[])`,
-          [id, organizationId, request.authUser!.branches.map((branch: { id: string }) => branch.id)],
-        );
-        if (!existing.rows[0]) throw notFound('Promotion');
-        if (input.branchId !== existing.rows[0].branchId) {
-          throw notFound('Promotion');
-        }
-
-        await tx.query(
-          `update promotions set
-             name = $3, code = $4, description = $5, type = $6,
-             combo_price = $7, discount_percentage = $8, discount_amount = $9,
-             min_order_quantity = $10, start_date = $11, end_date = $12,
-             is_active = coalesce($13, is_active), updated_at = now()
-           where id = $1 and organization_id = $2`,
           [
-            id,
             organizationId,
+            input.branchId,
             input.name,
             input.code ?? null,
             input.description ?? null,
@@ -343,38 +279,26 @@ export function promotionsRouter(database: Database): Router {
             input.minOrderQuantity ?? 1,
             input.startDate ?? null,
             input.endDate ?? null,
-            input.isActive ?? null,
+            input.isActive ?? true,
           ],
         );
+
+        const promoId = pRes.rows[0]!.id;
 
         if (input.items && input.items.length > 0) {
           for (const item of input.items) {
             const validProduct = await tx.query(
               `select 1 from products
-               where id=$1 and organization_id=$2 and branch_id=$3 and status='active'
-               union all
-               select 1 from promotion_items
-               where product_id=$1 and organization_id=$2 and promotion_id=$4
-               limit 1`,
-              [item.productId, organizationId, input.branchId, id],
+             where id=$1 and organization_id=$2 and branch_id=$3 and status='active'`,
+              [item.productId, organizationId, input.branchId],
             );
             if (!validProduct.rowCount) throw notFound('Product');
-          }
-        }
-
-        await tx.query(
-          `delete from promotion_items where promotion_id = $1 and organization_id = $2`,
-          [id, organizationId],
-        );
-
-        if (input.items && input.items.length > 0) {
-          for (const item of input.items) {
             await tx.query(
               `insert into promotion_items (organization_id, promotion_id, product_id, role, required_quantity)
-               values ($1, $2, $3, $4, $5)`,
+             values ($1, $2, $3, $4, $5)`,
               [
                 organizationId,
-                id,
+                promoId,
                 item.productId,
                 item.role || 'combo_component',
                 item.requiredQuantity || 1,
@@ -383,17 +307,110 @@ export function promotionsRouter(database: Database): Router {
           }
         }
 
-        return { id, name: input.name, type: input.type };
+        return { id: promoId, name: input.name, type: input.type };
       });
 
-      sendData(response, updated);
-    };
+      sendData(response, created, 201);
+    },
+  );
 
-    // PUT /promotions/:id -> Update promotion / combo deal
-    router.put('/:id', requirePermission('promotions:manage'), validateBody(updatePromotionSchema), updateHandler);
+  const updateHandler = async (request: any, response: any) => {
+    const id = uuidSchema.parse(request.params.id);
+    const input = request.body;
+    const organizationId = request.authUser!.organization.id;
 
-    // POST /promotions/:id -> Update alias
-    router.post('/:id', requirePermission('promotions:manage'), validateBody(updatePromotionSchema), updateHandler);
+    const updated = await database.transaction(async (tx) => {
+      const existing = await tx.query<{ id: string; branchId: string }>(
+        `select id,branch_id as "branchId" from promotions
+           where id = $1 and organization_id = $2 and branch_id=any($3::uuid[])`,
+        [id, organizationId, request.authUser!.branches.map((branch: { id: string }) => branch.id)],
+      );
+      if (!existing.rows[0]) throw notFound('Promotion');
+      if (input.branchId !== existing.rows[0].branchId) {
+        throw notFound('Promotion');
+      }
+
+      await tx.query(
+        `update promotions set
+             name = $3, code = $4, description = $5, type = $6,
+             combo_price = $7, discount_percentage = $8, discount_amount = $9,
+             min_order_quantity = $10, start_date = $11, end_date = $12,
+             is_active = coalesce($13, is_active), updated_at = now()
+           where id = $1 and organization_id = $2`,
+        [
+          id,
+          organizationId,
+          input.name,
+          input.code ?? null,
+          input.description ?? null,
+          input.type,
+          input.comboPrice ?? null,
+          input.discountPercentage ?? null,
+          input.discountAmount ?? null,
+          input.minOrderQuantity ?? 1,
+          input.startDate ?? null,
+          input.endDate ?? null,
+          input.isActive ?? null,
+        ],
+      );
+
+      if (input.items && input.items.length > 0) {
+        for (const item of input.items) {
+          const validProduct = await tx.query(
+            `select 1 from products
+               where id=$1 and organization_id=$2 and branch_id=$3 and status='active'
+               union all
+               select 1 from promotion_items
+               where product_id=$1 and organization_id=$2 and promotion_id=$4
+               limit 1`,
+            [item.productId, organizationId, input.branchId, id],
+          );
+          if (!validProduct.rowCount) throw notFound('Product');
+        }
+      }
+
+      await tx.query(
+        `delete from promotion_items where promotion_id = $1 and organization_id = $2`,
+        [id, organizationId],
+      );
+
+      if (input.items && input.items.length > 0) {
+        for (const item of input.items) {
+          await tx.query(
+            `insert into promotion_items (organization_id, promotion_id, product_id, role, required_quantity)
+               values ($1, $2, $3, $4, $5)`,
+            [
+              organizationId,
+              id,
+              item.productId,
+              item.role || 'combo_component',
+              item.requiredQuantity || 1,
+            ],
+          );
+        }
+      }
+
+      return { id, name: input.name, type: input.type };
+    });
+
+    sendData(response, updated);
+  };
+
+  // PUT /promotions/:id -> Update promotion / combo deal
+  router.put(
+    '/:id',
+    requirePermission('promotions:manage'),
+    validateBody(updatePromotionSchema),
+    updateHandler,
+  );
+
+  // POST /promotions/:id -> Update alias
+  router.post(
+    '/:id',
+    requirePermission('promotions:manage'),
+    validateBody(updatePromotionSchema),
+    updateHandler,
+  );
 
   // POST /promotions/:id/toggle -> Enable or disable promotion for the selected branch
   router.post(

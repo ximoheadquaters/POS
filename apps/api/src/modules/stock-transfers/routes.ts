@@ -28,7 +28,11 @@ async function ensureDestinationProduct(
 
   let destinationCategoryId: string | null = null;
   if (sourceProduct.category_id) {
-    const category = await tx.query<{ name: string; description: string | null; isActive: boolean }>(
+    const category = await tx.query<{
+      name: string;
+      description: string | null;
+      isActive: boolean;
+    }>(
       `select name,description,is_active as "isActive" from categories
        where id=$1 and organization_id=$2 and branch_id=$3`,
       [sourceProduct.category_id, organizationId, sourceBranchId],
@@ -85,8 +89,8 @@ async function ensureDestinationProduct(
       `insert into products (
          organization_id,branch_id,category_id,brand_id,name,sku,description,cost,
          selling_price,tax_rate,is_tax_inclusive,status,image_path,unit,track_inventory,
-         inventory_role,preparation_behavior
-       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+         inventory_role,preparation_behavior,is_zero_rated
+       ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
        returning id`,
       [
         organizationId,
@@ -106,6 +110,7 @@ async function ensureDestinationProduct(
         sourceProduct.track_inventory,
         sourceProduct.inventory_role,
         sourceProduct.preparation_behavior,
+        sourceProduct.is_zero_rated,
       ],
     );
   }
@@ -248,12 +253,15 @@ export function stockTransfersRouter(database: Database): Router {
   );
 
   // GET /stock-transfers/:id -> Get transfer details
-  router.get('/:id', requirePermission('transfers:read', 'transfers:manage', 'transfers:receive'), async (request, response) => {
-    const id = uuidSchema.parse(request.params.id);
-    const organizationId = request.authUser!.organization.id;
+  router.get(
+    '/:id',
+    requirePermission('transfers:read', 'transfers:manage', 'transfers:receive'),
+    async (request, response) => {
+      const id = uuidSchema.parse(request.params.id);
+      const organizationId = request.authUser!.organization.id;
 
-    const transferResult = await database.query(
-      `select st.id, st.transfer_number as "transferNumber", st.status,
+      const transferResult = await database.query(
+        `select st.id, st.transfer_number as "transferNumber", st.status,
         st.notes, st.created_at as "createdAt", st.completed_at as "completedAt",
         st.cancelled_at as "cancelledAt",
         st.from_branch_id as "fromBranchId", fb.name as "fromBranchName",
@@ -266,39 +274,40 @@ export function stockTransfersRouter(database: Database): Router {
        join profiles cp on cp.id = st.created_by
        left join profiles rec on rec.id = st.completed_by
        where st.id = $1 and st.organization_id = $2`,
-      [id, organizationId],
-    );
+        [id, organizationId],
+      );
 
-    if (!transferResult.rows[0]) throw notFound('Stock transfer');
-    const transferScope = transferResult.rows[0] as {
-      fromBranchId: string;
-      toBranchId: string;
-    };
-    if (
-      !request.authUser!.branches.some(
-        (branch) =>
-          branch.id === transferScope.fromBranchId || branch.id === transferScope.toBranchId,
-      )
-    ) {
-      throw notFound('Stock transfer');
-    }
+      if (!transferResult.rows[0]) throw notFound('Stock transfer');
+      const transferScope = transferResult.rows[0] as {
+        fromBranchId: string;
+        toBranchId: string;
+      };
+      if (
+        !request.authUser!.branches.some(
+          (branch) =>
+            branch.id === transferScope.fromBranchId || branch.id === transferScope.toBranchId,
+        )
+      ) {
+        throw notFound('Stock transfer');
+      }
 
-    const itemsResult = await database.query(
-      `select sti.id, sti.product_id as "productId", sti.quantity::float8 as quantity,
+      const itemsResult = await database.query(
+        `select sti.id, sti.product_id as "productId", sti.quantity::float8 as quantity,
         sti.base_quantity::float8 as "baseQuantity",sti.stock_pool as pool,
         sti.container_variant_id as "containerVariantId",
         p.name as "productName", p.sku, p.unit
        from stock_transfer_items sti
        join products p on p.id = sti.product_id
        where sti.stock_transfer_id = $1 and sti.organization_id = $2`,
-      [id, organizationId],
-    );
+        [id, organizationId],
+      );
 
-    sendData(response, {
-      ...transferResult.rows[0],
-      items: itemsResult.rows,
-    });
-  });
+      sendData(response, {
+        ...transferResult.rows[0],
+        items: itemsResult.rows,
+      });
+    },
+  );
 
   // POST /stock-transfers -> Dispatch stock transfer
   router.post(

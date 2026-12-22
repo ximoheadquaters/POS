@@ -2,6 +2,12 @@ import type { ReturnInput } from '@ximo/shared';
 import { minorToMoney, moneyToMinor } from '@ximo/shared';
 import type { Database } from '../database/types.js';
 import { badRequest, notFound } from '../shared/errors.js';
+import {
+  buildInvoiceDetails,
+  INVOICE_SOURCE_COLUMNS,
+  type InvoiceSource,
+  type InvoiceSupplier,
+} from '../sales/invoice-details.js';
 
 interface ReturnActor {
   userId: string;
@@ -16,6 +22,7 @@ interface SaleItemRow {
   returned_quantity: number;
   line_total: string;
   tax_total: string;
+  vat_type: 'vatable' | 'exempt' | 'zero_rated' | null;
   unit_cost: string;
   track_inventory: boolean;
   units_per_base: number;
@@ -27,7 +34,10 @@ function quantityToThousandths(value: number): bigint {
 }
 
 export class ReturnService {
-  constructor(private readonly database: Database) {}
+  constructor(
+    private readonly database: Database,
+    private readonly invoiceSupplier?: InvoiceSupplier,
+  ) {}
 
   create(actor: ReturnActor, saleId: string, input: ReturnInput) {
     return this.database.transaction(async (tx) => {
@@ -73,11 +83,12 @@ export class ReturnService {
       }> = [];
       let refundTotal = 0n;
       let taxRefundTotal = 0n;
+      const netByType = { vatable: 0n, exempt: 0n, zero_rated: 0n };
       for (const requested of input.items) {
         const found = await tx.query<SaleItemRow>(
           `select si.id, si.product_id, si.variant_id, si.quantity::float8 as quantity,
             si.returned_quantity::float8 as returned_quantity, si.line_total::text,
-            si.tax_total::text,
+            si.tax_total::text, si.vat_type,
             si.unit_cost::text,
             p.track_inventory,coalesce(si.units_per_base, v.units_per_base, 1)::float8 as units_per_base,
             portioning.id as portioning_variant_id
@@ -106,6 +117,8 @@ export class ReturnService {
           quantityToThousandths(source.quantity);
         refundTotal += refund;
         taxRefundTotal += taxRefund;
+        const vatType = source.vat_type ?? (Number(source.tax_total) > 0 ? 'vatable' : 'exempt');
+        netByType[vatType] += refund - taxRefund;
         const restock = requested.restock ?? input.restock ?? true;
         items.push({ source, quantity: requested.quantity, refund, restock });
       }
@@ -126,15 +139,32 @@ export class ReturnService {
         }
       }
 
+      // Voids and returns have their own series, because the Z reading lists each range.
+      const [counter, prefix] = input.isVoid
+        ? ['last_void_number', 'VOID-']
+        : ['last_return_number', 'RET-'];
       const numberResult = await tx.query<{ value: string }>(
-        `select 'RET-' || to_char(now() at time zone 'UTC','YYYYMMDD') || '-' ||
-         lpad(nextval('return_number_seq')::text, 8, '0') as value`,
+        `update registers r set ${counter} = r.${counter} + 1
+         from branches b
+         where r.id = $1 and r.organization_id = $2 and b.id = r.branch_id
+         returning '${prefix}' || case when starts_with(r.code, b.code || '-') then r.code
+           else b.code || '-' || r.code end || '-' ||
+           lpad(r.${counter}::text, 8, '0') as value`,
+        [input.registerId, actor.organizationId],
+      );
+      const seller = await tx.query<InvoiceSource>(
+        `select ${INVOICE_SOURCE_COLUMNS}
+         from registers r join branches b on b.id = r.branch_id
+         join organization_settings os on os.organization_id = r.organization_id
+         where r.id = $1 and r.organization_id = $2`,
+        [input.registerId, actor.organizationId],
       );
       const created = await tx.query<{ id: string; return_number: string }>(
         `insert into returns (
           organization_id, branch_id, register_id, shift_id, sale_id, return_number, reason,
-          refund_method, refund_total, created_by
-         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning id, return_number`,
+          refund_method, refund_total, created_by, vatable_sales, vat_amount, vat_exempt_sales,
+          zero_rated_sales, invoice_details, is_void
+         ) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15::jsonb,$16) returning id, return_number`,
         [
           actor.organizationId,
           input.branchId,
@@ -146,6 +176,12 @@ export class ReturnService {
           input.refundMethod,
           minorToMoney(refundTotal),
           actor.userId,
+          minorToMoney(netByType.vatable),
+          minorToMoney(taxRefundTotal),
+          minorToMoney(netByType.exempt),
+          minorToMoney(netByType.zero_rated),
+          JSON.stringify(buildInvoiceDetails(seller.rows[0] ?? {}, null, this.invoiceSupplier)),
+          Boolean(input.isVoid),
         ],
       );
       const returnId = created.rows[0]!.id;
@@ -302,7 +338,7 @@ export class ReturnService {
       await tx.query(
         `insert into audit_logs (
           organization_id, branch_id, actor_id, action, entity_type, entity_id, after_data
-         ) values ($1,$2,$3,'return.completed','return',$4,$5::jsonb)`,
+         ) values ($1,$2,$3,$6,'return',$4,$5::jsonb)`,
         [
           actor.organizationId,
           input.branchId,
@@ -312,7 +348,9 @@ export class ReturnService {
             refundTotal: minorToMoney(refundTotal),
             taxRefundTotal: minorToMoney(taxRefundTotal),
             reason: input.reason,
+            returnNumber: created.rows[0]!.return_number,
           }),
+          input.isVoid ? 'sale.voided' : 'return.completed',
         ],
       );
       return {

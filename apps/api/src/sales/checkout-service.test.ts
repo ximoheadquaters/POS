@@ -49,6 +49,9 @@ class CheckoutDatabase implements Database {
   sellingUnit = 'piece';
   portioningVariantId: string | null = null;
   trackInventory = true;
+  lastInvoiceNumber = 0;
+  deviceId: string | null = null;
+  registration: Record<string, string> = {};
   preparationBehavior: 'standard' | 'cook_to_order' | 'preproduced' | null = null;
   recipeQuantityRequired: number | null = null;
   ingredientPortioningVariantId: string | null = null;
@@ -76,7 +79,14 @@ class CheckoutDatabase implements Database {
       );
     }
     if (sql.startsWith('select b.code as branch_code')) {
-      return result([{ branch_code: 'AUTH', allow_negative_inventory: false } as unknown as T]);
+      return result([
+        {
+          branch_code: 'AUTH',
+          allow_negative_inventory: false,
+          invoice_device_id: this.deviceId,
+          ...this.registration,
+        } as unknown as T,
+      ]);
     }
     if (sql.startsWith('select p.id as product_id')) {
       return result([
@@ -90,7 +100,8 @@ class CheckoutDatabase implements Database {
           tax_rate: '12.00',
           is_tax_inclusive: false,
           track_inventory: this.trackInventory,
-          preparation_behavior: this.preparationBehavior ?? (this.trackInventory ? 'standard' : 'cook_to_order'),
+          preparation_behavior:
+            this.preparationBehavior ?? (this.trackInventory ? 'standard' : 'cook_to_order'),
           units_per_base: this.unitsPerBase,
           selling_unit: this.sellingUnit,
           quantity: this.state.inventory,
@@ -100,8 +111,22 @@ class CheckoutDatabase implements Database {
         } as unknown as T,
       ]);
     }
-    if (sql.startsWith('select $1 ||')) {
-      return result([{ receipt_number: 'AUTH-20260726-00000001' } as unknown as T]);
+    if (sql.startsWith('select case when starts_with(code')) {
+      return result([
+        { prefix: 'AUTH-01-', last_number: String(this.lastInvoiceNumber) } as unknown as T,
+      ]);
+    }
+    if (sql.startsWith('select 1 from sales where')) {
+      return result(
+        this.state.sales
+          .filter((sale) => sale.receiptNumber === values[1])
+          .map(() => ({ found: 1 }) as unknown as T),
+      );
+    }
+    if (sql.startsWith('update registers set last_invoice_number')) {
+      this.lastInvoiceNumber = Math.max(this.lastInvoiceNumber, Number(values[2]));
+      this.deviceId ??= values[3] as string | null;
+      return result([]);
     }
     if (sql.startsWith('insert into sales')) {
       const sale = {
@@ -390,6 +415,62 @@ describe('checkout transaction', () => {
       new CheckoutService(database).complete(actor, invalid, 'checkout-key-0005'),
     ).rejects.toMatchObject({ code: 'PAYMENT_MISMATCH' } satisfies Partial<AppError>);
     expect(database.state.sales).toHaveLength(0);
+  });
+
+  describe('on a BIR-registered register', () => {
+    const device = 'device-aaaa-1111';
+    const registered = () => {
+      const database = new CheckoutDatabase();
+      database.registration = { tin: '123456789', bir_min: 'MIN-1', bir_ptu_number: 'PTU-1' };
+      return database;
+    };
+    const sell = (database: CheckoutDatabase, key: string, extra: Partial<CheckoutInput>) =>
+      new CheckoutService(database).complete(actor, { ...input, ...extra }, `checkout-${key}`);
+
+    it('accepts sales from one device only', async () => {
+      const database = registered();
+      await expect(sell(database, 'nodevice', {})).rejects.toMatchObject({
+        code: 'APP_UPDATE_REQUIRED',
+      });
+      expect((await sell(database, 'first', { deviceId: device })).receiptNumber).toBe(
+        'AUTH-01-00000001',
+      );
+      await expect(
+        sell(database, 'second', { deviceId: 'device-bbbb-2222' }),
+      ).rejects.toMatchObject({ code: 'REGISTER_ON_ANOTHER_DEVICE' });
+    });
+
+    it('keeps offline numbers, even when a newer sale arrives first', async () => {
+      const database = registered();
+      await sell(database, 'online-1', { deviceId: device });
+      // Invoice 2 was issued offline and has not arrived yet.
+      const later = await sell(database, 'online-3', { deviceId: device, lastInvoiceNumber: 2 });
+      expect(later.receiptNumber).toBe('AUTH-01-00000003');
+      const offline = { issuedAt: '2026-12-15T01:00:00Z', invoiceNumber: 2 };
+      const late = await sell(database, 'offline-2', { deviceId: device, offline });
+      expect(late.receiptNumber).toBe('AUTH-01-00000002');
+      expect(database.lastInvoiceNumber).toBe(3);
+      await expect(
+        sell(database, 'offline-copy', { deviceId: device, offline }),
+      ).rejects.toMatchObject({ code: 'INVOICE_NUMBER_USED' });
+    });
+
+    it('records an offline invoice even when stock has run out', async () => {
+      const database = registered();
+      database.state.inventory = 1;
+      const offline = { issuedAt: '2026-12-15T01:00:00Z', invoiceNumber: 1 };
+      await expect(sell(database, 'nostock', { deviceId: device })).rejects.toMatchObject({
+        code: 'INSUFFICIENT_INVENTORY',
+      });
+      await sell(database, 'issued', { deviceId: device, offline });
+      expect(database.state.sales).toHaveLength(1);
+    });
+
+    it('rejects a number far ahead of the register', async () => {
+      await expect(
+        sell(registered(), 'ahead', { deviceId: device, lastInvoiceNumber: 900_000 }),
+      ).rejects.toMatchObject({ code: 'INVALID_INVOICE_NUMBER' });
+    });
   });
 
   it('honors locked combo unitPrice overrides so payment totals match', async () => {

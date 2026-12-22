@@ -31,6 +31,7 @@ interface SaleDetail {
     returnedQuantity: number;
   }>;
   payments: Array<{ method: string; kind: string; amount: string }>;
+  returns?: Array<{ id: string; returnNumber: string }>;
 }
 
 import { AppSidebarProvider } from '@/components/app-sidebar';
@@ -50,24 +51,14 @@ function SaleDetailsContent() {
   if (query.isLoading)
     return (
       <Screen>
-        <Header
-          title="Receipt Details"
-          showBack
-          backLabel="Sales"
-          fallbackHref="/(tabs)/sales"
-        />
+        <Header title="Receipt Details" showBack backLabel="Sales" fallbackHref="/(tabs)/sales" />
         <LoadingState />
       </Screen>
     );
   if (query.isError)
     return (
       <Screen>
-        <Header
-          title="Receipt Details"
-          showBack
-          backLabel="Sales"
-          fallbackHref="/(tabs)/sales"
-        />
+        <Header title="Receipt Details" showBack backLabel="Sales" fallbackHref="/(tabs)/sales" />
         <ErrorState message={query.error.message} retry={() => void query.refetch()} />
       </Screen>
     );
@@ -108,6 +99,36 @@ function SaleDetailsContent() {
           ))}
         </View>
         <View className="mt-6 gap-3">
+          <Button
+            title="View or print receipt"
+            variant="secondary"
+            onPress={() =>
+              router.push({
+                pathname: '/receipt',
+                params: {
+                  id: sale.id,
+                  number: sale.receiptNumber,
+                  total: sale.total,
+                  change: sale.changeDue,
+                  method: sale.payments.find((payment) => payment.kind !== 'refund')?.method,
+                  view: '1',
+                },
+              })
+            }
+          />
+          {currentUser?.permissions.includes('returns:create') &&
+          currentUser?.modules.includes('returns')
+            ? sale.returns?.map((item) => (
+                <Button
+                  key={item.id}
+                  title={`Return slip ${item.returnNumber}`}
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({ pathname: '/return-slip', params: { id: item.id, view: '1' } })
+                  }
+                />
+              ))
+            : null}
           {currentUser?.permissions.includes('returns:create') &&
           currentUser?.modules.includes('returns') &&
           ['completed', 'partially_refunded'].includes(sale.status) ? (

@@ -9,6 +9,7 @@ import { z } from 'zod';
 import type { AuthActions, VerifyToken } from './auth/types.js';
 import type { Database } from './database/types.js';
 import type { AssetStorage } from './storage/assets.js';
+import { recordActivity } from './middleware/activity.js';
 import { authenticate } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errors.js';
 import { validateBody } from './middleware/validation.js';
@@ -30,8 +31,10 @@ import { promotionsRouter } from './modules/promotions/routes.js';
 import { purchasingRouter, suppliersRouter } from './modules/purchasing/routes.js';
 import { registersRouter } from './modules/registers/routes.js';
 import { reportsRouter } from './modules/reports/routes.js';
+import { readingsRouter } from './modules/readings/routes.js';
 import { returnsRouter } from './modules/returns/routes.js';
 import { salesRouter } from './modules/sales/routes.js';
+import type { InvoiceSupplier } from './sales/invoice-details.js';
 import { settingsRouter } from './modules/settings/routes.js';
 import { stockTransfersRouter } from './modules/stock-transfers/routes.js';
 import { usersRouter } from './modules/users/routes.js';
@@ -43,6 +46,7 @@ export interface AppDependencies {
   verifyToken: VerifyToken;
   authActions: AuthActions;
   assetStorage?: AssetStorage;
+  invoiceSupplier?: InvoiceSupplier;
   /**
    * Routes that require a server-only integration and therefore cannot safely
    * run in the loopback fallback API.
@@ -111,14 +115,16 @@ export function createApp(dependencies: AppDependencies) {
   );
   app.use('/api/v1/auth', auth);
   const unavailableRoute = (area: string) =>
-    express.Router().use((_request, _response, next) =>
-      next(
-        serviceUnavailable(
-          'LOCAL_FALLBACK_LIMITED',
-          `${area} is unavailable while the local fallback API is running`,
+    express
+      .Router()
+      .use((_request, _response, next) =>
+        next(
+          serviceUnavailable(
+            'LOCAL_FALLBACK_LIMITED',
+            `${area} is unavailable while the local fallback API is running`,
+          ),
         ),
-      ),
-    );
+      );
 
   app.use(
     '/api/v1/platform',
@@ -135,18 +141,13 @@ export function createApp(dependencies: AppDependencies) {
 
   const protectedApi = express.Router();
   protectedApi.use(authenticate(dependencies.database, dependencies.verifyToken));
+  protectedApi.use(recordActivity(dependencies.database));
   protectedApi.get('/auth/current', (request, response) => sendData(response, request.authUser));
   protectedApi.post(
     '/auth/change-password',
     validateBody(
       z.object({
-        password: z
-          .string()
-          .min(10)
-          .max(200)
-          .regex(/[a-z]/)
-          .regex(/[A-Z]/)
-          .regex(/[0-9]/),
+        password: z.string().min(10).max(200).regex(/[a-z]/).regex(/[A-Z]/).regex(/[0-9]/),
       }),
     ),
     async (request, response) => {
@@ -161,17 +162,16 @@ export function createApp(dependencies: AppDependencies) {
       sendData(response, { changed: true });
     },
   );
+  // The app signs in with the auth server directly, then reports it here for the activity log.
+  protectedApi.post('/auth/signed-in', (_request, response) =>
+    sendData(response, { recorded: true }),
+  );
   protectedApi.post('/auth/logout', (_request, response) =>
     sendData(response, { signedOut: true }),
   );
   protectedApi.use((request, _response, next) => {
     if (request.authUser?.mustChangePassword) {
-      next(
-        forbidden(
-          'PASSWORD_CHANGE_REQUIRED',
-          'Create your password before using the POS',
-        ),
-      );
+      next(forbidden('PASSWORD_CHANGE_REQUIRED', 'Create your password before using the POS'));
       return;
     }
     next();
@@ -192,10 +192,17 @@ export function createApp(dependencies: AppDependencies) {
   protectedApi.use('/stock-transfers', stockTransfersRouter(dependencies.database));
   protectedApi.use('/suppliers', suppliersRouter(dependencies.database));
   protectedApi.use('/purchase-orders', purchasingRouter(dependencies.database));
-  protectedApi.use('/registers', registersRouter(dependencies.database));
-  protectedApi.use('/shifts', registersRouter(dependencies.database));
-  protectedApi.use('/sales', salesRouter(dependencies.database));
-  protectedApi.use('/returns', returnsRouter(dependencies.database));
+  protectedApi.use(
+    '/registers',
+    registersRouter(dependencies.database, dependencies.invoiceSupplier),
+  );
+  protectedApi.use('/shifts', registersRouter(dependencies.database, dependencies.invoiceSupplier));
+  protectedApi.use('/sales', salesRouter(dependencies.database, dependencies.invoiceSupplier));
+  protectedApi.use('/returns', returnsRouter(dependencies.database, dependencies.invoiceSupplier));
+  protectedApi.use(
+    '/readings',
+    readingsRouter(dependencies.database, dependencies.invoiceSupplier),
+  );
   protectedApi.use('/customers', customersRouter(dependencies.database));
   protectedApi.use('/reports', reportsRouter(dependencies.database));
   protectedApi.use('/settings', settingsRouter(dependencies.database));

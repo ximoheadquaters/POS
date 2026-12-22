@@ -2,12 +2,14 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
-export type ReportExportFormat = 'pdf' | 'xlsx' | 'csv';
+export type ReportExportFormat = 'pdf' | 'xlsx' | 'csv' | 'txt';
 export type ReportSaveResult =
   | { status: 'saved' | 'shared' | 'downloaded'; fileName: string }
   | { status: 'cancelled' };
 
-export function reportSaveMessage(result: Exclude<ReportSaveResult, { status: 'cancelled' }>): string {
+export function reportSaveMessage(
+  result: Exclude<ReportSaveResult, { status: 'cancelled' }>,
+): string {
   if (result.status === 'saved') {
     return `${result.fileName} was saved in the folder you selected. Open Files and browse to that folder to find it.`;
   }
@@ -43,7 +45,9 @@ export async function saveReportExport(
       ? 'application/pdf'
       : format === 'csv'
         ? 'text/csv'
-        : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        : format === 'txt'
+          ? 'text/plain'
+          : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   if (Platform.OS === 'web') {
     const blob = new Blob([bytes.slice().buffer], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -61,7 +65,7 @@ export async function saveReportExport(
   if (Platform.OS === 'android') {
     const permission = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
     if (!permission.granted) return { status: 'cancelled' };
-    const fileStem = fileName.replace(/\.(pdf|xlsx|csv)$/i, '');
+    const fileStem = fileName.replace(/\.(pdf|xlsx|csv|txt)$/i, '');
     const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
       permission.directoryUri,
       fileStem,
@@ -89,7 +93,9 @@ export async function saveReportExport(
         ? 'com.adobe.pdf'
         : format === 'csv'
           ? 'public.comma-separated-values-text'
-          : 'org.openxmlformats.spreadsheetml.sheet',
+          : format === 'txt'
+            ? 'public.plain-text'
+            : 'org.openxmlformats.spreadsheetml.sheet',
   });
   return { status: 'shared', fileName };
 }

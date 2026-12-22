@@ -85,6 +85,7 @@ interface ResumedHeldSale {
     unitsPerBase?: number;
     taxRate?: string;
     isTaxInclusive?: boolean;
+    isZeroRated?: boolean;
     sku: string;
     image?: string | null;
   }>;
@@ -147,6 +148,7 @@ export default function SalesHistoryScreen() {
           sellingPrice: item.unitPrice,
           taxRate: item.taxRate ?? '0.00',
           isTaxInclusive: item.isTaxInclusive ?? false,
+          isZeroRated: item.isZeroRated,
           unit: (item.unit as any) ?? 'piece',
           unitsPerBase: item.unitsPerBase ?? 1,
         };
@@ -281,7 +283,9 @@ export default function SalesHistoryScreen() {
       </View>
 
       {activeTab === 'completed' ? (
-        <View className={`gap-2 border-b border-slate-200 bg-white ${phone ? 'px-3 py-2' : 'px-4 py-3'}`}>
+        <View
+          className={`gap-2 border-b border-slate-200 bg-white ${phone ? 'px-3 py-2' : 'px-4 py-3'}`}
+        >
           <TextInput
             accessibilityLabel="Search loaded receipts"
             placeholder="Search loaded receipts or cashier"
@@ -304,7 +308,10 @@ export default function SalesHistoryScreen() {
                 onPress={() => setReceiptPeriod(option.key)}
                 className={`min-h-10 justify-center rounded-xl ${phone ? 'flex-1 px-2' : 'px-3'} ${receiptPeriod === option.key ? 'bg-brand-50' : 'bg-slate-50'}`}
               >
-                <Text numberOfLines={1} className={`${phone ? 'text-[13px]' : 'text-sm'} text-slate-700`}>
+                <Text
+                  numberOfLines={1}
+                  className={`${phone ? 'text-[13px]' : 'text-sm'} text-slate-700`}
+                >
                   {option.label}
                 </Text>
               </Pressable>
@@ -477,7 +484,7 @@ export default function SalesHistoryScreen() {
         <FlatList
           data={voidedSales}
           keyExtractor={(item) => item.id}
-            contentContainerClassName={phone ? 'gap-2 p-3' : 'gap-3 p-4'}
+          contentContainerClassName={phone ? 'gap-2 p-3' : 'gap-3 p-4'}
           onEndReached={() => voidedQuery.hasNextPage && void voidedQuery.fetchNextPage()}
           ListEmptyComponent={
             <EmptyState
@@ -490,7 +497,11 @@ export default function SalesHistoryScreen() {
             const actionLabel = voidedActionLabel(item.action);
             const badgeBg = isResumed ? 'bg-blue-50' : 'bg-red-50';
             const badgeText = isResumed ? 'text-blue-700' : 'text-red-700';
-            const iconName = isResumed ? 'rotate-ccw' : item.action === 'sale.cleared' ? 'trash-2' : 'x-circle';
+            const iconName = isResumed
+              ? 'rotate-ccw'
+              : item.action === 'sale.cleared'
+                ? 'trash-2'
+                : 'x-circle';
             const iconColor = isResumed ? '#1D4ED8' : '#B91C1C';
             return (
               <Pressable
@@ -504,7 +515,9 @@ export default function SalesHistoryScreen() {
                 <View className="flex-row items-start justify-between gap-3">
                   <View className="flex-1">
                     <View className="flex-row flex-wrap items-center gap-2">
-                      <View className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${badgeBg}`}>
+                      <View
+                        className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${badgeBg}`}
+                      >
                         <Feather name={iconName} size={12} color={iconColor} />
                         <Text className={`text-xs font-bold ${badgeText}`}>
                           {actionLabel.toUpperCase()}
@@ -525,7 +538,9 @@ export default function SalesHistoryScreen() {
                     <Text className="mt-1 text-xs font-medium text-slate-500">
                       {actionLabel}
                       {item.closedBy ? ` by ${item.closedBy}` : ''}
-                      {item.closedAt ? ` · ${formatDate(item.closedAt)}` : ` · ${formatDate(item.createdAt)}`}
+                      {item.closedAt
+                        ? ` · ${formatDate(item.closedAt)}`
+                        : ` · ${formatDate(item.createdAt)}`}
                     </Text>
                   </View>
 

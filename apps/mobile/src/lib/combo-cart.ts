@@ -15,6 +15,7 @@ export interface PosComboComponent {
   sellingPrice: string;
   taxRate: string;
   isTaxInclusive: boolean;
+  isZeroRated?: boolean;
   status?: string;
   categoryName?: string | null;
   availableQuantity?: number | null;
@@ -39,6 +40,7 @@ export interface ComboComponentLine {
   unitPrice: string;
   taxRate: string;
   isTaxInclusive: boolean;
+  isZeroRated?: boolean;
   unitsPerBase?: number;
   trackInventory?: boolean;
   availableQuantity?: number | null;
@@ -103,9 +105,7 @@ export function unitPriceForCheckoutFinal(
 
   const rate = percentHundredths(taxRate);
   const targetBase =
-    taxInclusive || rate === 0n
-      ? finalLineMinor
-      : exclusiveBaseFromFinal(finalLineMinor, rate);
+    taxInclusive || rate === 0n ? finalLineMinor : exclusiveBaseFromFinal(finalLineMinor, rate);
 
   let unit = divideRounded(targetBase * 1_000n, quantityThousandths);
   let best = unit;
@@ -128,12 +128,7 @@ export function unitPriceForCheckoutFinal(
   for (let delta = -12n; delta <= 12n; delta++) {
     const candidate = best + delta;
     if (candidate < 0n) continue;
-    const total = checkoutLineTotalMinor(
-      minorToMoney(candidate),
-      quantity,
-      taxRate,
-      taxInclusive,
-    );
+    const total = checkoutLineTotalMinor(minorToMoney(candidate), quantity, taxRate, taxInclusive);
     const diff = total >= finalLineMinor ? total - finalLineMinor : finalLineMinor - total;
     if (diff < closestDiff) {
       closest = candidate;
@@ -217,6 +212,7 @@ export function comboCartLines(
       sellingPrice: unitPrices[index] ?? component.sellingPrice,
       taxRate: component.taxRate,
       isTaxInclusive: component.isTaxInclusive,
+      isZeroRated: component.isZeroRated,
       status: component.status,
       availableQuantity: component.availableQuantity,
       variantId: null,
@@ -259,6 +255,7 @@ export function comboCartBundle(promo: PosComboPromotion): CartProduct {
       unitPrice: line.product.sellingPrice,
       taxRate: line.product.taxRate,
       isTaxInclusive: line.product.isTaxInclusive,
+      isZeroRated: line.product.isZeroRated,
       unitsPerBase: line.product.unitsPerBase ?? 1,
       trackInventory: line.product.trackInventory,
       availableQuantity: line.product.availableQuantity,
@@ -268,21 +265,34 @@ export function comboCartBundle(promo: PosComboPromotion): CartProduct {
   };
 }
 
-export function expandCartItemsForApi(items: CartItem[]): Array<{
+/** A cart row, or the part of it that a senior or PWD discount does not cover. */
+export type SaleCartItem = CartItem & { fullPrice?: boolean };
+
+export function expandCartItemsForApi(items: SaleCartItem[]): Array<{
   productId: string;
+  productName: string;
   variantId?: string | null;
   quantity: number;
   unitPrice?: string;
   promoId?: string;
   unitsPerBase?: number;
+  taxRate: string;
+  isTaxInclusive: boolean;
+  isZeroRated?: boolean;
+  fullPrice?: boolean;
 }> {
   const expanded: Array<{
     productId: string;
+    productName: string;
     variantId?: string | null;
     quantity: number;
     unitPrice?: string;
     promoId?: string;
     unitsPerBase?: number;
+    taxRate: string;
+    isTaxInclusive: boolean;
+    isZeroRated?: boolean;
+    fullPrice?: boolean;
   }> = [];
 
   for (const item of items) {
@@ -321,22 +331,32 @@ export function expandCartItemsForApi(items: CartItem[]): Array<{
 
         expanded.push({
           productId: component.productId,
+          productName: component.name,
           variantId: component.variantId ?? null,
           quantity,
           unitPrice,
           promoId: item.product.promoId,
           unitsPerBase: component.unitsPerBase ?? 1,
+          taxRate: component.taxRate,
+          isTaxInclusive: component.isTaxInclusive,
+          ...(component.isZeroRated ? { isZeroRated: true } : {}),
+          ...(item.fullPrice ? { fullPrice: true } : {}),
         });
       });
       continue;
     }
     expanded.push({
       productId: item.product.id,
+      productName: item.product.name,
       variantId: item.product.variantId ?? null,
       quantity: item.quantity,
       unitPrice: item.product.sellingPrice,
       ...(item.product.promoId ? { promoId: item.product.promoId } : {}),
       unitsPerBase: item.product.unitsPerBase ?? 1,
+      taxRate: item.product.taxRate,
+      isTaxInclusive: item.product.isTaxInclusive,
+      ...(item.product.isZeroRated ? { isZeroRated: true } : {}),
+      ...(item.fullPrice ? { fullPrice: true } : {}),
     });
   }
   return expanded;

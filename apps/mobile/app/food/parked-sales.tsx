@@ -20,6 +20,7 @@ interface HeldSaleItem {
   unitsPerBase?: number;
   taxRate?: string;
   isTaxInclusive?: boolean;
+  isZeroRated?: boolean;
   sku?: string;
   image?: string | null;
 }
@@ -42,13 +43,15 @@ export default function ParkedSalesScreen() {
   const { showAlert } = useIosAlert();
   const activeBranchId = useBranchStore((state) => state.activeBranch?.id);
 
-  const { data: sales, isLoading, refetch } = useQuery({
+  const {
+    data: sales,
+    isLoading,
+    refetch,
+  } = useQuery({
     queryKey: ['food-parked-sales', activeBranchId],
     queryFn: async () => {
-      const res = await api<HeldSale[]>(
-        `/sales/held?branchId=${activeBranchId || ''}`,
-      );
-      return Array.isArray(res) ? res : (res as any)?.data ?? [];
+      const res = await api<HeldSale[]>(`/sales/held?branchId=${activeBranchId || ''}`);
+      return Array.isArray(res) ? res : ((res as any)?.data ?? []);
     },
   });
 
@@ -77,6 +80,7 @@ export default function ParkedSalesScreen() {
           unitsPerBase: item.unitsPerBase ?? 1,
           taxRate: item.taxRate ?? '0.00',
           isTaxInclusive: item.isTaxInclusive ?? false,
+          isZeroRated: item.isZeroRated,
         },
         quantity: item.quantity,
       }));
@@ -148,13 +152,14 @@ export default function ParkedSalesScreen() {
                 <View className="flex-row items-start justify-between">
                   <View className="min-w-0 flex-1 pr-3">
                     <View>
-                      <Text className="text-base font-bold text-slate-900" style={{ flexShrink: 1 }}>
+                      <Text
+                        className="text-base font-bold text-slate-900"
+                        style={{ flexShrink: 1 }}
+                      >
                         Order #{item.receiptNumber || item.id.substring(0, 8)}
                       </Text>
                       <View className="mt-1 self-start rounded-full bg-amber-100 px-2.5 py-0.5">
-                        <Text className="text-[10px] font-bold uppercase text-amber-800">
-                          Held
-                        </Text>
+                        <Text className="text-[10px] font-bold uppercase text-amber-800">Held</Text>
                       </View>
                     </View>
 
@@ -167,7 +172,11 @@ export default function ParkedSalesScreen() {
                     <Text className="mt-1 text-xs text-slate-500">
                       {item.customerName ? `Customer: ${item.customerName} · ` : ''}
                       {item.itemCount ? `${item.itemCount} items · ` : ''}
-                      Held at {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      Held at{' '}
+                      {new Date(item.createdAt).toLocaleTimeString([], {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </Text>
                   </View>
 

@@ -115,12 +115,12 @@ export class HoldSaleService {
           `select p.id as product_id, v.id as variant_id, p.name,
              coalesce(v.sku, p.sku) as sku,
              coalesce(v.selling_price, p.selling_price)::text as unit_price,
-             coalesce(
+             round(coalesce(
                case when p.track_inventory
                  then coalesce(bi.average_cost, v.cost, p.cost, 0) * coalesce(v.units_per_base, 1)
                  else coalesce(v.cost, p.cost, 0) * coalesce(v.units_per_base, 1)
                end, 0
-             )::text as unit_cost,
+             ), 2)::text as unit_cost,
              p.tax_rate::text, p.is_tax_inclusive,
              coalesce(v.units_per_base, 1)::float8 as units_per_base,
              coalesce(v.unit, p.unit) as selling_unit,
@@ -329,12 +329,12 @@ export class HoldSaleService {
           `select p.id as product_id, v.id as variant_id, p.name,
              coalesce(v.sku, p.sku) as sku,
              coalesce(v.selling_price, p.selling_price)::text as unit_price,
-             coalesce(
+             round(coalesce(
                case when p.track_inventory
                  then coalesce(bi.average_cost, v.cost, p.cost, 0) * coalesce(v.units_per_base, 1)
                  else coalesce(v.cost, p.cost, 0) * coalesce(v.units_per_base, 1)
                end, 0
-             )::text as unit_cost,
+             ), 2)::text as unit_cost,
              p.tax_rate::text, p.is_tax_inclusive,
              coalesce(v.units_per_base, 1)::float8 as units_per_base,
              coalesce(v.unit, p.unit) as selling_unit,

@@ -675,6 +675,7 @@ function ProductFormContent() {
       sellingPrice: product.sellingPrice,
       taxRate: product.taxRate,
       isTaxInclusive: product.isTaxInclusive,
+      isZeroRated: product.isZeroRated ?? false,
       status: product.status,
       imagePath: product.imagePath ?? undefined,
     });
@@ -761,6 +762,50 @@ function ProductFormContent() {
   const quickForm = canUseQuickForm && !showAllOptions;
   const isTaxInclusive = form.watch('isTaxInclusive') ?? false;
   const taxRatePercent = Number(form.watch('taxRate') ?? 0) || 0;
+  const isZeroRated = form.watch('isZeroRated') ?? false;
+  const vatType = taxRatePercent > 0 ? 'vatable' : isZeroRated ? 'zero' : 'exempt';
+  const vatChoice = (
+    <View>
+      <Text className="mb-1.5 text-[13px] font-bold text-slate-900">VAT type</Text>
+      <View className="flex-row gap-2" accessibilityRole="radiogroup">
+        {(
+          [
+            ['vatable', 'With VAT'],
+            ['exempt', 'VAT-exempt'],
+            ['zero', 'Zero-rated'],
+          ] as const
+        ).map(([id, label]) => {
+          const selected = id === vatType;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected, disabled: incoming }}
+              disabled={incoming}
+              onPress={() => {
+                if (selected) return;
+                form.setValue('taxRate', id === 'vatable' ? '12.00' : '0.00', {
+                  shouldDirty: true,
+                });
+                form.setValue('isZeroRated', id === 'zero', { shouldDirty: true });
+              }}
+              className={`min-h-12 flex-1 items-center justify-center rounded-xl border px-2 ${
+                selected ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'
+              }`}
+            >
+              <Text
+                className={`text-center text-sm font-semibold ${
+                  selected ? 'text-brand-700' : 'text-slate-900'
+                }`}
+              >
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
   const selectedCategoryId = form.watch('categoryId');
   const selectedCategoryName = categories.data?.find(
     (item) => item.id === selectedCategoryId,
@@ -1156,6 +1201,7 @@ function ProductFormContent() {
           cost: cleanCost,
           sellingPrice: cleanPrice,
           taxRate: cleanTax,
+          isZeroRated: Number(cleanTax) === 0 && Boolean(value.isZeroRated),
         });
       },
       (errors) => {
@@ -1358,7 +1404,9 @@ function ProductFormContent() {
                   <View className="min-w-0 flex-1 pr-3">
                     <Text className="text-[13px] font-semibold text-brand-700">
                       {taxRatePercent === 0
-                        ? 'No VAT on this item'
+                        ? isZeroRated
+                          ? 'Zero-rated: 0% VAT'
+                          : 'VAT-exempt: no VAT on this item'
                         : isTaxInclusive
                           ? `Price includes ${taxRatePercent}% VAT`
                           : `${taxRatePercent}% VAT is added at checkout`}
@@ -1383,6 +1431,8 @@ function ProductFormContent() {
                     />
                   ) : null}
                 </View>
+
+                {vatChoice}
 
                 <View>
                   <Text className="mb-1.5 text-[13px] font-bold text-slate-900">Category</Text>
@@ -2087,6 +2137,9 @@ function ProductFormContent() {
                       </View>
                     )}
                   </View>
+                  {inventoryRole !== 'ingredient' ? (
+                    <View className="border-t border-slate-100 p-5">{vatChoice}</View>
+                  ) : null}
                   {inventoryRole !== 'ingredient' ? (
                     <Controller
                       control={form.control}

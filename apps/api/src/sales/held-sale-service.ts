@@ -11,6 +11,7 @@ export interface ResumedHeldSaleItem {
   unitsPerBase: number;
   taxRate: string;
   isTaxInclusive: boolean;
+  isZeroRated: boolean;
   sku: string;
   image: string | null;
 }
@@ -64,7 +65,7 @@ export class HeldSaleService {
            si.product_name as "productName", si.unit_price::text as "unitPrice",
            si.quantity::float8 as quantity, coalesce(v.unit, p.unit) as unit,
            si.units_per_base::float8 as "unitsPerBase", p.tax_rate::text as "taxRate",
-           p.is_tax_inclusive as "isTaxInclusive", si.sku, p.image_path as image
+           p.is_tax_inclusive as "isTaxInclusive", p.is_zero_rated as "isZeroRated", si.sku, p.image_path as image
          from sale_items si
          join products p
            on p.id = si.product_id and p.organization_id = si.organization_id
@@ -84,7 +85,10 @@ export class HeldSaleService {
           userId,
           sale.branch_id,
           id,
-          JSON.stringify({ receiptNumber: sale.receipt_number, itemCount: itemsResult.rows.length }),
+          JSON.stringify({
+            receiptNumber: sale.receipt_number,
+            itemCount: itemsResult.rows.length,
+          }),
         ],
       );
 
@@ -98,7 +102,12 @@ export class HeldSaleService {
     });
   }
 
-  async discard(organizationId: string, userId: string, branchId: string, id: string): Promise<void> {
+  async discard(
+    organizationId: string,
+    userId: string,
+    branchId: string,
+    id: string,
+  ): Promise<void> {
     await this.database.transaction(async (transaction) => {
       const saleResult = await transaction.query<{
         id: string;

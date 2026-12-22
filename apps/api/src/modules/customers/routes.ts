@@ -17,7 +17,7 @@ export function customersRouter(database: Queryable): Router {
     async (request, response) => {
       const query = request.query as any;
       const result = await database.query(
-        `select id,name,email,phone,address,notes,is_active as "isActive",
+        `select id,name,email,phone,address,tin,notes,is_active as "isActive",
           count(*) over()::int as total
          from customers where organization_id=$1 and branch_id=$5 and is_active
           and ($2::text is null or name ilike '%'||$2||'%' or phone ilike '%'||$2||'%')
@@ -48,8 +48,8 @@ export function customersRouter(database: Queryable): Router {
     async (request, response) => {
       const input = request.body;
       const result = await database.query(
-        `insert into customers (organization_id,branch_id,name,email,phone,address,notes)
-         values ($1,$2,$3,$4,$5,$6,$7) returning id,name,email,phone,address,notes`,
+        `insert into customers (organization_id,branch_id,name,email,phone,address,notes,tin)
+         values ($1,$2,$3,$4,$5,$6,$7,$8) returning id,name,email,phone,address,tin,notes`,
         [
           request.authUser!.organization.id,
           input.branchId,
@@ -58,6 +58,7 @@ export function customersRouter(database: Queryable): Router {
           input.phone ?? null,
           input.address ?? null,
           input.notes ?? null,
+          input.tin ?? null,
         ],
       );
       sendData(response, result.rows[0], 201);
@@ -71,13 +72,17 @@ export function customersRouter(database: Queryable): Router {
       const id = uuidSchema.parse(request.params.id);
       const current = await database.query<any>(
         'select * from customers where id=$1 and organization_id=$2 and branch_id=any($3::uuid[]) and is_active',
-        [id, request.authUser!.organization.id, request.authUser!.branches.map((branch) => branch.id)],
+        [
+          id,
+          request.authUser!.organization.id,
+          request.authUser!.branches.map((branch) => branch.id),
+        ],
       );
       if (!current.rows[0]) throw notFound('Customer');
       const input = { ...current.rows[0], ...request.body };
       const result = await database.query(
-        `update customers set name=$3,email=$4,phone=$5,address=$6,notes=$7,updated_at=now()
-         where id=$1 and organization_id=$2 returning id,name,email,phone,address,notes`,
+        `update customers set name=$3,email=$4,phone=$5,address=$6,notes=$7,tin=$8,updated_at=now()
+         where id=$1 and organization_id=$2 returning id,name,email,phone,address,tin,notes`,
         [
           id,
           request.authUser!.organization.id,
@@ -86,6 +91,7 @@ export function customersRouter(database: Queryable): Router {
           input.phone ?? null,
           input.address ?? null,
           input.notes ?? null,
+          input.tin ?? null,
         ],
       );
       sendData(response, result.rows[0]);

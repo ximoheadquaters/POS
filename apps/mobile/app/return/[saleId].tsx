@@ -23,6 +23,7 @@ interface SaleItem {
   lineTotal: string;
   taxTotal: string;
   returnedQuantity: number;
+  hasStatutoryDiscount?: boolean;
 }
 
 interface Sale {
@@ -53,7 +54,7 @@ function ReturnFormContent() {
 
   const mutation = useMutation({
     mutationFn: (pin: string) =>
-      api(`/returns/sales/${saleId}`, {
+      api<{ id: string }>(`/returns/sales/${saleId}`, {
         method: 'POST',
         body: JSON.stringify({
           branchId: branch.id,
@@ -71,15 +72,21 @@ function ReturnFormContent() {
             })),
         }),
       }),
-    onSuccess: () => {
+    onSuccess: (created) => {
       // Show the returned units immediately; refresh server totals and dependent views in the background.
-      queryClient.setQueryData<Sale>(['sale', saleId], (current) => current && ({
-        ...current,
-        items: current.items.map((item) => ({
-          ...item,
-          returnedQuantity: Number(item.returnedQuantity ?? 0) + Number((quantities[item.id] ?? '0').replace(',', '.')),
-        })),
-      }));
+      queryClient.setQueryData<Sale>(
+        ['sale', saleId],
+        (current) =>
+          current && {
+            ...current,
+            items: current.items.map((item) => ({
+              ...item,
+              returnedQuantity:
+                Number(item.returnedQuantity ?? 0) +
+                Number((quantities[item.id] ?? '0').replace(',', '.')),
+            })),
+          },
+      );
       void queryClient.invalidateQueries({ queryKey: ['sale', saleId] });
       void queryClient.invalidateQueries({ queryKey: ['sales'] });
       void queryClient.invalidateQueries({ queryKey: ['pos-products'] });
@@ -94,8 +101,8 @@ function ReturnFormContent() {
         type: 'success',
         buttons: [
           {
-            text: 'OK',
-            onPress: () => router.replace(`/sale/${saleId}`),
+            text: 'Open return slip',
+            onPress: () => router.replace({ pathname: '/return-slip', params: { id: created.id } }),
           },
         ],
       });
@@ -103,9 +110,10 @@ function ReturnFormContent() {
     onError: (error) =>
       showAlert({
         title: 'Return Failed',
-        message: error instanceof ApiError && error.code === 'INTERNAL_ERROR'
-          ? `The server could not complete this return. Check return history before retrying. Reference: ${error.requestId ?? 'unavailable'}. Please contact support with this reference.`
-          : error.message,
+        message:
+          error instanceof ApiError && error.code === 'INTERNAL_ERROR'
+            ? `The server could not complete this return. Check return history before retrying. Reference: ${error.requestId ?? 'unavailable'}. Please contact support with this reference.`
+            : error.message,
         type: 'error',
       }),
   });
@@ -154,7 +162,8 @@ function ReturnFormContent() {
           </View>
           <Text className="mb-2 text-xl font-bold text-slate-900">Returns Module Disabled</Text>
           <Text className="mb-6 max-w-sm text-center text-sm text-slate-600">
-            The customer returns module is not enabled for your organization. You can view receipt details, but returns cannot be processed.
+            The customer returns module is not enabled for your organization. You can view receipt
+            details, but returns cannot be processed.
           </Text>
           <Button title="Back To Receipt" variant="secondary" onPress={() => router.back()} />
         </View>
@@ -201,7 +210,10 @@ function ReturnFormContent() {
               >
                 <View className="flex-row items-start justify-between">
                   <View className="flex-1 pr-3">
-                    <Text className="text-base font-bold text-slate-900">{item.productName}</Text>
+                    <Text className="text-base font-bold text-slate-900">
+                      {item.productName}
+                      {item.hasStatutoryDiscount ? ' (Senior/PWD price)' : ''}
+                    </Text>
                     <Text className="mt-1 text-xs text-slate-500">
                       {formatMoney(item.unitPrice)} each · {item.quantity} Originally Purchased
                       {item.returnedQuantity ? ` (${item.returnedQuantity} returned)` : ''}
@@ -272,7 +284,9 @@ function ReturnFormContent() {
         </View>
 
         <View className="mt-5 rounded-2xl bg-white p-4">
-          <Text className="mb-2 text-xs font-semibold text-slate-700">Inventory Handling Condition</Text>
+          <Text className="mb-2 text-xs font-semibold text-slate-700">
+            Inventory Handling Condition
+          </Text>
           <Pressable
             onPress={() => setRestock((prev) => !prev)}
             className="min-h-12 flex-row items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-4 active:bg-slate-100"
@@ -284,7 +298,9 @@ function ReturnFormContent() {
                 color={restock ? '#0D5C3A' : '#DC2626'}
               />
               <Text className="text-sm font-bold text-slate-900">
-                {restock ? 'Restock to Inventory (Sellable)' : 'Mark as Damaged / Defective (Dispose)'}
+                {restock
+                  ? 'Restock to Inventory (Sellable)'
+                  : 'Mark as Damaged / Defective (Dispose)'}
               </Text>
             </View>
             <Feather name="chevron-down" size={18} color="#56625A" />
@@ -322,7 +338,8 @@ function ReturnFormContent() {
           <View className="mt-3 flex-row items-center gap-2 rounded-xl bg-amber-50 p-3">
             <Feather name="shield" size={16} color="#D97706" />
             <Text className="flex-1 text-xs text-amber-900 font-medium">
-              Cashier role requires manager PIN authorization for ALL cash refunds to prevent unauthorized refunds.
+              Cashier role requires manager PIN authorization for ALL cash refunds to prevent
+              unauthorized refunds.
             </Text>
           </View>
         ) : !restock ? (
@@ -357,7 +374,12 @@ function ReturnFormContent() {
       </ScrollView>
 
       {/* Manager PIN Authorization Modal */}
-      <Modal visible={pinModalVisible} transparent animationType="fade" onRequestClose={() => setPinModalVisible(false)}>
+      <Modal
+        visible={pinModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPinModalVisible(false)}
+      >
         <View className="flex-1 bg-black/60 items-center justify-center p-4">
           <View className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
             <View className="mx-auto h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 mb-3">

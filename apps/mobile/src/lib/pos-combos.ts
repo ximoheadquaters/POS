@@ -32,6 +32,7 @@ interface ProductRow {
   sellingPrice: string;
   taxRate: string;
   isTaxInclusive: boolean;
+  isZeroRated?: boolean;
   status?: string;
   categoryName?: string | null;
 }
@@ -80,6 +81,7 @@ async function enrichComponent(
       sellingPrice: product.sellingPrice,
       taxRate: product.taxRate ?? '0.00',
       isTaxInclusive: product.isTaxInclusive ?? true,
+      isZeroRated: product.isZeroRated,
       status: product.status,
       categoryName: product.categoryName,
       availableQuantity,

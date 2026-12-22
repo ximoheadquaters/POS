@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { navigateOnce } from '@/lib/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Feather from '@expo/vector-icons/Feather';
+import { useTaxedItems } from '@/lib/sale-total';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { Button, EmptyState, Field, Header, Screen } from '@/components/ui';
@@ -43,7 +44,9 @@ export default function CartScreen() {
     queryFn: async () => {
       if (!branch?.id) return [];
       const res = await api<any[]>(`/promotions?branchId=${branch.id}&pageSize=50`);
-      const list = Array.isArray(res) ? res : (res as any)?.pages?.flat() ?? (res as any)?.data ?? [];
+      const list = Array.isArray(res)
+        ? res
+        : ((res as any)?.pages?.flat() ?? (res as any)?.data ?? []);
       return list.filter((p: any) => p.isActive);
     },
     enabled: Boolean(branch?.id),
@@ -55,24 +58,25 @@ export default function CartScreen() {
   );
 
   const subtotal = cartSubtotal(items);
+  const taxedItems = useTaxedItems(items);
   const total = useMemo(
-    () => cartTotal(items, activePromo?.discountMoney || '0.00'),
-    [items, activePromo],
+    () => cartTotal(taxedItems, activePromo?.discountMoney || '0.00'),
+    [taxedItems, activePromo],
   );
   const hasStockConflict = hasCartStockConflict(items);
   // VAT added on top of prices that are not tax-inclusive; shown so the total is never a surprise.
   const vat = useMemo(() => {
-    const before = Number(cartSubtotal(items));
-    const after = Number(cartTotal(items));
+    const before = Number(cartSubtotal(taxedItems));
+    const after = Number(cartTotal(taxedItems));
     return Math.max(0, after - before).toFixed(2);
-  }, [items]);
+  }, [taxedItems]);
 
   const heldSalesQuery = useQuery({
     queryKey: ['pos-held-sales-count', branch?.id],
     queryFn: async () => {
       if (!branch?.id) return [];
       const res = await api<any[]>(`/sales/held?branchId=${branch.id}`);
-      return Array.isArray(res) ? res : (res as any)?.data ?? [];
+      return Array.isArray(res) ? res : ((res as any)?.data ?? []);
     },
     enabled: Boolean(branch?.id),
   });
@@ -349,7 +353,10 @@ export default function CartScreen() {
                   Serve other customers first, then bring it back from held sales.
                 </Text>
               </View>
-              <Pressable onPress={() => setHoldModalVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100">
+              <Pressable
+                onPress={() => setHoldModalVisible(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
                 <Feather name="x" size={18} color="#3F4A43" />
               </Pressable>
             </View>

@@ -101,7 +101,7 @@ describe('returns', () => {
             } as unknown as T,
           ]);
         }
-        if (sql.startsWith("select 'RET-'")) {
+        if (sql.startsWith('update registers r set last_return_number')) {
           return result([{ value: 'RET-20260803-00000001' } as unknown as T]);
         }
         if (sql.startsWith('insert into returns')) {
@@ -176,7 +176,7 @@ describe('returns', () => {
             } as unknown as T,
           ]);
         }
-        if (sql.startsWith("select 'RET-'")) {
+        if (sql.startsWith('update registers r set last_return_number')) {
           return result([{ value: 'RET-20260803-00000002' } as unknown as T]);
         }
         if (sql.startsWith('insert into returns')) {
@@ -253,7 +253,7 @@ describe('returns', () => {
             } as unknown as T,
           ]);
         }
-        if (sql.startsWith("select 'RET-'")) {
+        if (sql.startsWith('update registers r set last_return_number')) {
           return result([{ value: 'RET-20260803-00000003' } as unknown as T]);
         }
         if (sql.startsWith('insert into returns')) {
@@ -330,7 +330,7 @@ describe('returns', () => {
             } as unknown as T,
           ]);
         }
-        if (sql.startsWith("select 'RET-'")) {
+        if (sql.startsWith('update registers r set last_return_number')) {
           return result([{ value: 'RET-20260803-00000004' } as unknown as T]);
         }
         if (sql.startsWith('insert into returns')) {

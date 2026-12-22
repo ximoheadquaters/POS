@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CartItem } from '../store/cart';
-import { billSuggestions, cartVat, receiptText, shortPrice, stockBadge } from './sell-display';
+import { billSuggestions, cartVat, shortPrice, stockBadge } from './sell-display';
 
 const line = (price: string, quantity: number, isTaxInclusive: boolean, taxRate = '12.00') =>
   ({
@@ -39,20 +39,5 @@ describe('sell display', () => {
     expect(billSuggestions('85.00')).toEqual([100, 200, 500, 1000]);
     expect(billSuggestions('980.00')).toEqual([1000, 1500, 2000, 2500]);
     expect(billSuggestions('0.00')).toEqual([]);
-  });
-
-  it('writes a readable text receipt', () => {
-    expect(
-      receiptText({
-        businessName: 'Shop',
-        branchLine: 'Bacolod',
-        number: 'A-1',
-        date: 'Dec 13',
-        items: [{ label: '2 × Soap', amount: '54.00' }],
-        totals: [],
-        total: '₱54.00',
-        payments: [{ label: 'Cash', amount: '100.00' }],
-      }),
-    ).toBe('Shop\nBacolod\nReceipt A-1\nDec 13\n\n2 × Soap: 54.00\n\nTOTAL: ₱54.00\nCash: 100.00');
   });
 });

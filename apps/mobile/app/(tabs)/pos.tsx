@@ -34,6 +34,7 @@ import { findExactScannedProduct, normalizeBarcode } from '@/lib/product-scan';
 import { useBarcodeScanner } from '@/hooks/use-barcode-scanner';
 import { CustomerPicker } from '@/components/customer-picker';
 import { ProductTile } from '@/components/product-tile';
+import { useTaxedItems } from '@/lib/sale-total';
 import { cartVat } from '@/lib/sell-display';
 import { Button, EmptyState, ErrorState, Field, LoadingState, Screen } from '@/components/ui';
 import { QuantityInput } from '@/components/quantity-input';
@@ -234,9 +235,10 @@ export default function PosScreen() {
   );
 
   const posSubtotal = useMemo(() => cartSubtotal(items), [items]);
+  const taxedItems = useTaxedItems(items);
   const posTotal = useMemo(
-    () => cartTotal(items, activePromo?.discountMoney || '0.00'),
-    [items, activePromo],
+    () => cartTotal(taxedItems, activePromo?.discountMoney || '0.00'),
+    [taxedItems, activePromo],
   );
 
   const heldSalesQuery = useQuery({
@@ -473,6 +475,7 @@ export default function PosScreen() {
         sellingPrice: item.unitPrice,
         taxRate: item.taxRate ?? '0.00',
         isTaxInclusive: item.isTaxInclusive ?? true,
+        isZeroRated: item.isZeroRated,
         unitsPerBase: item.baseUnitsPerSellingUnit,
         availableQuantity: item.currentStock ? parseFloat(item.currentStock) : undefined,
         variantId: item.productVariantId ?? undefined,
@@ -653,7 +656,7 @@ export default function PosScreen() {
   };
 
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
-  const vat = cartVat(items);
+  const vat = cartVat(taxedItems);
   const customerLabel = customerId ? (customerName ?? 'Customer linked') : 'Walk-in';
   const synced = isOnline && !pendingSales;
   const syncLabel = !isOnline ? 'Offline' : pendingSales ? `${pendingSales} to sync` : 'Online';

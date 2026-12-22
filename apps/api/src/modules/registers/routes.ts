@@ -1,16 +1,23 @@
 import { Router } from 'express';
-import { cashMovementSchema, closeShiftSchema, createRegisterSchema, openShiftSchema, uuidSchema } from '@ximo/shared';
+import {
+  cashMovementSchema,
+  closeShiftSchema,
+  createRegisterSchema,
+  openShiftSchema,
+  uuidSchema,
+} from '@ximo/shared';
 import { z } from 'zod';
 import type { Database } from '../../database/types.js';
 import { requireBranchAccess, requireAnyModule, requirePermission } from '../../middleware/auth.js';
 import { validateBody } from '../../middleware/validation.js';
 import { sendData } from '../../shared/http.js';
 import { ShiftService } from '../../registers/shift-service.js';
+import type { InvoiceSupplier } from '../../sales/invoice-details.js';
 import { forbidden } from '../../shared/errors.js';
 
-export function registersRouter(database: Database): Router {
+export function registersRouter(database: Database, invoiceSupplier?: InvoiceSupplier): Router {
   const router = Router();
-  const shifts = new ShiftService(database);
+  const shifts = new ShiftService(database, invoiceSupplier);
   router.use(requireAnyModule('registers', 'pos'));
   router.get(
     '/',
@@ -20,8 +27,13 @@ export function registersRouter(database: Database): Router {
       const result = await database.query(
         `select r.id,r.name,r.code,r.is_active as "isActive",
           rs.id as "activeShiftId",rs.cashier_id as "activeCashierId",
-          rs.opened_at as "shiftOpenedAt"
-         from registers r left join register_shifts rs on rs.register_id=r.id and rs.status='open'
+          rs.opened_at as "shiftOpenedAt",
+          (os.invoice_tin is not null and r.bir_min is not null
+            and r.bir_ptu_number is not null) as "issuesInvoices",
+          r.invoice_device_id as "invoiceDeviceId"
+         from registers r
+         join organization_settings os on os.organization_id=r.organization_id
+         left join register_shifts rs on rs.register_id=r.id and rs.status='open'
          where r.organization_id=$1 and r.branch_id=$2 order by r.name`,
         [request.authUser!.organization.id, request.query.branchId],
       );

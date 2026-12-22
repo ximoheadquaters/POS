@@ -116,6 +116,7 @@ export const productSchema = z.object({
     .regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/)
     .default('0.00'),
   isTaxInclusive: z.boolean().default(false),
+  isZeroRated: z.boolean().optional(),
   status: z.enum(['active', 'inactive', 'pending_receipt']).default('active'),
   imagePath: z.string().trim().max(500).optional(),
 });
@@ -151,6 +152,7 @@ export const updateProductSchema = z.object({
     .regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/)
     .optional(),
   isTaxInclusive: z.boolean().optional(),
+  isZeroRated: z.boolean().optional(),
   status: z.enum(['active', 'inactive', 'pending_receipt']).optional(),
   imagePath: z.string().trim().max(500).optional(),
 });
@@ -412,7 +414,32 @@ export const cartItemSchema = z.object({
   /** Optional POS-locked price (e.g. combo allocation). When set, checkout uses this instead of catalog price. */
   unitPrice: moneyStringSchema.optional(),
   promoId: uuidSchema.optional(),
+  /** For a companion: the ID holder's discount on this sale skips the item. */
+  fullPrice: z.boolean().optional(),
 });
+
+/** Nine digits, with an optional three to five digit branch code. Dashes and spaces are allowed. */
+export const tinSchema = z
+  .string()
+  .trim()
+  .max(24)
+  .refine(
+    (value) => /^[\d\s-]+$/.test(value) && /^\d{9}(\d{3,5})?$/.test(value.replace(/\D/g, '')),
+    'Enter a valid TIN, for example 123-456-789',
+  );
+
+const statutoryDiscountHolder = {
+  name: z.string().trim().min(2, 'Enter the name on the ID').max(180),
+  idNumber: z.string().trim().min(3, 'Enter the ID number').max(60),
+  tin: tinSchema.optional(),
+};
+
+export const birthDateSchema = z.iso
+  .date('Enter the birth date as year-month-day, for example 2020-05-31')
+  .refine(
+    (value) => value >= '1900-01-01' && Date.parse(value) <= Date.now(),
+    'Enter a birth date in the past',
+  );
 
 export const discountSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('fixed'), value: moneyStringSchema }),
@@ -420,6 +447,17 @@ export const discountSchema = z.discriminatedUnion('type', [
     type: z.literal('percentage'),
     value: z.string().regex(/^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/),
   }),
+  z.object({ type: z.literal('senior'), ...statutoryDiscountHolder }),
+  z.object({ type: z.literal('pwd'), ...statutoryDiscountHolder }),
+  z.object({
+    type: z.literal('solo_parent'),
+    ...statutoryDiscountHolder,
+    // The solo parent sales book lists the child the goods are for.
+    childName: z.string().trim().min(2, "Enter the child's name").max(180),
+    childBirthDate: birthDateSchema,
+  }),
+  z.object({ type: z.literal('athlete'), ...statutoryDiscountHolder }),
+  z.object({ type: z.literal('senior_basic'), ...statutoryDiscountHolder }),
 ]);
 
 export const paymentSchema = z.object({
@@ -437,7 +475,10 @@ export const createRegisterSchema = z.object({
     .trim()
     .min(2, 'Code must be at least 2 characters')
     .max(24)
-    .regex(/^[A-Z0-9_-]+$/, 'Code can only contain uppercase letters, numbers, hyphens, and underscores'),
+    .regex(
+      /^[A-Z0-9_-]+$/,
+      'Code can only contain uppercase letters, numbers, hyphens, and underscores',
+    ),
 });
 
 export type CreateRegisterInput = z.infer<typeof createRegisterSchema>;
@@ -451,6 +492,17 @@ export const checkoutSchema = z.object({
   discount: discountSchema.optional(),
   payments: z.array(paymentSchema).min(1).max(10),
   note: z.string().trim().max(500).optional(),
+  /** The device making the sale. A BIR-registered register accepts one device only. */
+  deviceId: z.string().trim().min(8).max(100).optional(),
+  /** Last invoice number this device issued, so sales still waiting to sync keep their numbers. */
+  lastInvoiceNumber: z.number().int().min(0).optional(),
+  /** Set when the sale was made without a connection and is being sent later. */
+  offline: z
+    .object({
+      issuedAt: z.iso.datetime({ offset: true }),
+      invoiceNumber: z.number().int().positive().optional(),
+    })
+    .optional(),
 });
 
 export const holdSaleSchema = z.object({
@@ -467,6 +519,8 @@ export const returnSchema = z.object({
   registerId: uuidSchema,
   shiftId: uuidSchema,
   managerPin: z.string().trim().min(4).max(8),
+  /** The whole sale is undone at the register. The BIR reports voids apart from returns. */
+  isVoid: z.boolean().optional(),
   restock: z.boolean().default(true).optional(),
   items: z
     .array(
@@ -487,6 +541,7 @@ export const customerSchema = z.object({
   email: z.email().optional(),
   phone: z.string().trim().max(40).optional(),
   address: z.string().trim().max(500).optional(),
+  tin: tinSchema.optional(),
   notes: z.string().trim().max(1000).optional(),
 });
 
@@ -511,6 +566,43 @@ export const organizationSettingsSchema = z
       message: 'Low-margin warning must not exceed the target margin',
     },
   );
+
+const invoiceText = (max: number) => z.string().trim().max(max);
+
+/** Business and register details printed on invoices. Blank means not yet issued. */
+export const invoiceSettingsSchema = z.object({
+  registeredName: invoiceText(180),
+  tin: z
+    .string()
+    .trim()
+    .refine((value) => !value || /^\d{9}$/.test(value.replace(/[\s-]/g, '')), {
+      message: 'Enter the 9-digit TIN without the branch code',
+    }),
+  vatRegistered: z.boolean(),
+  branches: z
+    .array(
+      z.object({
+        id: uuidSchema,
+        tinBranchCode: z
+          .string()
+          .trim()
+          .regex(/^(\d{3,5})?$/, 'The branch code has 3 to 5 digits'),
+      }),
+    )
+    .max(200),
+  registers: z
+    .array(
+      z.object({
+        id: uuidSchema,
+        min: invoiceText(60),
+        serialNumber: invoiceText(60),
+        ptuNumber: invoiceText(60),
+        ptuIssuedOn: z.iso.date().or(z.literal('')),
+      }),
+    )
+    .max(500),
+});
+export type InvoiceSettingsInput = z.infer<typeof invoiceSettingsSchema>;
 
 export const organizationProfileSchema = z.object({
   name: z.string().trim().min(2).max(180),
@@ -558,9 +650,9 @@ const emptyToUndefined = (value: unknown) =>
   typeof value === 'string' && value.trim() === '' ? undefined : value;
 
 export const createPromotionSchema = z
-    .object({
-      branchId: uuidSchema,
-      name: z.string().trim().min(2).max(180),
+  .object({
+    branchId: uuidSchema,
+    name: z.string().trim().min(2).max(180),
     code: z.preprocess(emptyToUndefined, z.string().trim().max(50).optional()),
     description: z.preprocess(emptyToUndefined, z.string().trim().max(1000).optional()),
     type: promotionTypeSchema,
@@ -668,6 +760,7 @@ export const posBarcodeItemSchema = z.object({
   isInventoryTracked: z.boolean(),
   taxRate: z.string().optional(),
   isTaxInclusive: z.boolean().optional(),
+  isZeroRated: z.boolean().optional(),
   isActive: z.boolean(),
   isSellable: z.boolean(),
 });

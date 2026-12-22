@@ -7,6 +7,7 @@ import { validateBody, validateQuery } from '../../middleware/validation.js';
 import { badRequest, notFound } from '../../shared/errors.js';
 import { sendData, sendPage } from '../../shared/http.js';
 import { CheckoutService } from '../../sales/checkout-service.js';
+import type { InvoiceSupplier } from '../../sales/invoice-details.js';
 import { HoldSaleService } from '../../sales/hold-sale-service.js';
 import { HeldSaleService } from '../../sales/held-sale-service.js';
 
@@ -15,9 +16,9 @@ const optionalUuid = z.preprocess(
   uuidSchema.optional().nullable(),
 );
 
-export function salesRouter(database: Database): Router {
+export function salesRouter(database: Database, invoiceSupplier?: InvoiceSupplier): Router {
   const router = Router();
-  const checkout = new CheckoutService(database);
+  const checkout = new CheckoutService(database, invoiceSupplier);
   const heldSales = new HoldSaleService(database);
   const heldSaleLifecycle = new HeldSaleService(database);
   router.use(requireModule('pos'));
@@ -276,7 +277,12 @@ export function salesRouter(database: Database): Router {
           s.subtotal::text,s.discount_total::text as "discountTotal",s.tax_total::text as "taxTotal",
           s.total::text,s.change_due::text as "changeDue",s.completed_at as "completedAt",
           b.name as "branchName",b.address as "branchAddress",p.display_name as "cashierName",
-          c.name as "customerName"
+          c.name as "customerName",
+          s.vatable_sales::text as "vatableSales",s.vat_exempt_sales::text as "vatExemptSales",
+          s.zero_rated_sales::text as "zeroRatedSales",s.vat_exemption::text as "vatExemption",
+          s.discount_kind as "discountKind",s.discount_holder_name as "discountHolderName",
+          s.discount_holder_id as "discountHolderId",s.discount_holder_tin as "discountHolderTin",
+          s.invoice_details as "invoiceDetails"
          from sales s join branches b on b.id=s.branch_id join profiles p on p.id=s.cashier_id
          left join customers c on c.id=s.customer_id
          where s.id=$1 and s.organization_id=$2 and ($3 or s.branch_id=any($4::uuid[]))`,
@@ -288,13 +294,14 @@ export function salesRouter(database: Database): Router {
         ],
       );
       if (!result.rows[0]) throw notFound('Sale');
-      const [items, payments] = await Promise.all([
+      const [items, payments, returns] = await Promise.all([
         database.query(
           `select si.id,si.product_name as "productName",si.sku,coalesce(v.unit,p.unit) as unit,
             si.quantity::float8 as quantity,si.unit_price::text as "unitPrice",
             si.discount_total::text as "discountTotal",si.tax_total::text as "taxTotal",
             si.line_total::text as "lineTotal",
-            si.returned_quantity::float8 as "returnedQuantity"
+            si.returned_quantity::float8 as "returnedQuantity",
+            si.has_statutory_discount as "hasStatutoryDiscount"
            from sale_items si join products p
              on p.id=si.product_id and p.organization_id=si.organization_id
            left join product_variants v
@@ -307,8 +314,18 @@ export function salesRouter(database: Database): Router {
            from payments where sale_id=$1 and organization_id=$2 order by created_at`,
           [id, request.authUser!.organization.id],
         ),
+        database.query(
+          `select id,return_number as "returnNumber" from returns
+           where sale_id=$1 and organization_id=$2 order by created_at`,
+          [id, request.authUser!.organization.id],
+        ),
       ]);
-      sendData(response, { ...result.rows[0], items: items.rows, payments: payments.rows });
+      sendData(response, {
+        ...result.rows[0],
+        items: items.rows,
+        payments: payments.rows,
+        returns: returns.rows,
+      });
     },
   );
   return router;

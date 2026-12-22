@@ -60,42 +60,4 @@ export function billSuggestions(total: string): number[] {
   return [...bills].sort((a, b) => a - b).slice(0, 4);
 }
 
-export const PAYMENT_LABELS: Record<string, string> = {
-  cash: 'Cash',
-  ewallet: 'GCash',
-  card: 'Card',
-};
-
-export function paymentLabel(method: string): string {
-  return PAYMENT_LABELS[method] ?? method;
-}
-
-export interface ReceiptContent {
-  businessName: string;
-  branchLine: string;
-  number: string;
-  date: string;
-  items: Array<{ label: string; amount: string }>;
-  totals: Array<{ label: string; amount: string }>;
-  total: string;
-  payments: Array<{ label: string; amount: string }>;
-}
-
-/** Plain-text receipt for sharing through SMS, Messenger or email. */
-export function receiptText(receipt: ReceiptContent): string {
-  const row = (line: { label: string; amount: string }) => `${line.label}: ${line.amount}`;
-  return [
-    receipt.businessName,
-    receipt.branchLine,
-    `Receipt ${receipt.number}`,
-    receipt.date,
-    '',
-    ...receipt.items.map(row),
-    '',
-    ...receipt.totals.map(row),
-    `TOTAL: ${receipt.total}`,
-    ...receipt.payments.map(row),
-  ]
-    .filter((line, index, all) => line !== '' || all[index - 1] !== '')
-    .join('\n');
-}
+export { paymentLabel } from '@ximo/shared';

@@ -13,12 +13,14 @@ const shiftId = '66666666-6666-4666-8666-666666666666';
 
 class ShiftDatabase extends AuthorizationDatabase {
   cashierAvailable = true;
+  day: Record<string, unknown> | null = null;
 
   override async query<T extends QueryResultRow>(text: string, values?: readonly unknown[]) {
     this.calls.push(values ? { text, values } : { text });
     if (text.includes('join roles role')) {
       return result(this.cashierAvailable ? [{ allowed: true } as unknown as T] : []);
     }
+    if (text.includes('as last_z_day')) return result(this.day ? [this.day as unknown as T] : []);
     if (text.includes('select 1 from registers')) {
       return result([{ available: true } as unknown as T]);
     }
@@ -29,6 +31,29 @@ class ShiftDatabase extends AuthorizationDatabase {
     return result<T>([]);
   }
 }
+
+describe('a closed day', () => {
+  const open = (database: ShiftDatabase) =>
+    new ShiftService(database).open({ userId: managerId, organizationId }, branchId, {
+      registerId,
+      startingCash: '0.00',
+    });
+  const opened = (database: ShiftDatabase) =>
+    database.calls.some((call) => call.text.includes('insert into register_shifts'));
+
+  it('opens no shift after the Z reading of the same day', async () => {
+    const database = new ShiftDatabase();
+    database.day = { today: '2026-12-22', last_z_day: '2026-12-22', last_shift_day: null };
+    await expect(open(database)).rejects.toMatchObject({ code: 'DAY_CLOSED' });
+    expect(opened(database)).toBe(false);
+  });
+
+  it('opens again the next day', async () => {
+    const database = new ShiftDatabase();
+    database.day = { today: '2026-12-23', last_z_day: '2026-12-22', last_shift_day: null };
+    await expect(open(database)).resolves.toMatchObject({ id: shiftId, closedDay: null });
+  });
+});
 
 describe('shift assignment', () => {
   it('allows a manager to open a shift for an active cashier in the branch', async () => {

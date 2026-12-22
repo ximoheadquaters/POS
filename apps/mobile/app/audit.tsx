@@ -24,7 +24,7 @@ interface AuditLogRecord {
   id: string;
   action: string;
   entityType: string;
-  entityId: string;
+  entityId: string | null;
   before: any;
   after: any;
   metadata: any;
@@ -82,7 +82,20 @@ function actionLabel(action: string): string {
     case 'sale.completed':
       return 'Sale completed';
     case 'return.created':
+    case 'return.completed':
       return 'Customer refund';
+    case 'sale.voided':
+      return 'Sale voided';
+    case 'document.reprinted':
+      return 'Copy printed again';
+    case 'document.sent':
+      return 'Receipt sent';
+    case 'report.exported':
+      return 'Report downloaded';
+    case 'user.signed_in':
+      return 'Signed in';
+    case 'user.signed_out':
+      return 'Signed out';
     case 'shift.opened':
       return 'Shift opened';
     case 'shift.closed':
@@ -117,6 +130,8 @@ function actionLabel(action: string): string {
 function isNegativeAction(action: string): boolean {
   return (
     action === 'return.created' ||
+    action === 'return.completed' ||
+    action === 'sale.voided' ||
     action === 'product.deleted' ||
     action === 'user.pin_updated'
   );
@@ -151,7 +166,7 @@ function getTargetSummary(log: AuditLogRecord): string {
   const data = log.after || log.before || log.metadata || {};
 
   if (log.action === 'sale.created' || log.action === 'sale.completed') {
-    const rcpt = data.receiptNumber || data.receipt_number || log.entityId.slice(0, 8);
+    const rcpt = data.receiptNumber || data.receipt_number || log.entityId?.slice(0, 8);
     const total = data.total ?? data.totalAmount ?? data.total_amount ?? '0';
     return `${rcpt} · ${formatMoney(total)}`;
   }
@@ -186,7 +201,7 @@ function getTargetSummary(log: AuditLogRecord): string {
     return String(data.name || data.displayName || data.email || log.branchName || '—');
   }
   if (log.branchName) return log.branchName;
-  return `#${log.entityId.slice(0, 8)}`;
+  return data.detail || (log.entityId ? `#${log.entityId.slice(0, 8)}` : '');
 }
 
 function getDetailRows(log: AuditLogRecord): DetailRow[] {

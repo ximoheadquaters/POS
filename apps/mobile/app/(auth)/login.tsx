@@ -57,6 +57,7 @@ export default function LoginScreen() {
         return;
       }
       const user = await withTimeout(refreshUser(data.session.access_token));
+      void api('/auth/signed-in', { method: 'POST' }).catch(() => undefined);
       router.replace(user.mustChangePassword ? '/change-password' : '/branch-select');
     } catch (error) {
       void supabase.auth.signOut().catch(() => undefined);
