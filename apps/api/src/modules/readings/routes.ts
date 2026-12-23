@@ -42,13 +42,28 @@ const registerQuery = z.object({
 });
 
 /** Copies and files a device makes by itself, which the server would not know about. */
-const activitySchema = z.object({
-  branchId: uuidSchema,
-  action: z.enum(['document.reprinted', 'document.sent', 'report.exported']),
-  entity: z.enum(['sale', 'return', 'register_reading', 'report']),
-  entityId: uuidSchema.optional(),
-  detail: z.string().trim().max(200).optional(),
-});
+const activitySchema = z.discriminatedUnion('action', [
+  z.object({
+    branchId: uuidSchema,
+    action: z.enum(['document.reprinted', 'document.sent']),
+    entity: z.enum(['sale', 'return', 'register_reading']),
+    /** Missing for a sale that has not reached the server yet. */
+    entityId: uuidSchema.optional(),
+    detail: z.string().trim().max(200).optional(),
+  }),
+  z.object({
+    branchId: uuidSchema,
+    action: z.literal('report.exported'),
+    entity: z.literal('report'),
+    detail: z.string().trim().max(200).optional(),
+  }),
+]);
+
+const DOCUMENT_SOURCES = {
+  sale: 'select branch_id,receipt_number as number from sales',
+  return: 'select branch_id,return_number as number from returns',
+  register_reading: `select branch_id,upper(kind)||'-'||lpad(reading_number::text,6,'0') as number from register_readings`,
+} as const;
 
 export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupplier): Router {
   const router = Router();
@@ -149,22 +164,42 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
 
   router.post(
     '/activity',
+    requirePermission('sales:create', 'returns:create', 'shifts:close', 'reports:view_tax'),
     requireBranchAccess('body'),
     validateBody(activitySchema),
     async (request, response) => {
       const input = request.body as z.infer<typeof activitySchema>;
+      const user = request.authUser!;
+      if (input.action === 'report.exported' && !user.permissions.includes('reports:view_tax')) {
+        throw forbidden('PERMISSION_DENIED', 'Your role cannot perform this action');
+      }
+      let { branchId, detail } = input;
+      const entityId = input.action === 'report.exported' ? undefined : input.entityId;
+      if (input.action !== 'report.exported' && entityId) {
+        // The branch and number come from the saved record, never from the device.
+        const found = await database.query<{ branch_id: string; number: string }>(
+          `${DOCUMENT_SOURCES[input.entity]}
+           where id=$1 and organization_id=$2 and branch_id=any($3::uuid[])`,
+          [entityId, user.organization.id, user.branches.map((branch) => branch.id)],
+        );
+        if (!found.rows[0]) throw notFound('Document');
+        branchId = found.rows[0].branch_id;
+        detail = found.rows[0].number;
+      }
       await database.query(
         `insert into audit_logs (
-        organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data
-       ) values ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+        organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data,metadata
+       ) values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb)`,
         [
-          request.authUser!.organization.id,
-          input.branchId,
-          request.authUser!.id,
+          user.organization.id,
+          branchId,
+          user.id,
           input.action,
           input.entity,
-          input.entityId ?? null,
-          JSON.stringify(input.detail ? { detail: input.detail } : {}),
+          entityId ?? null,
+          JSON.stringify(detail ? { detail } : {}),
+          // The server did not see this happen: the device reported it.
+          JSON.stringify({ reportedBy: 'device', recordFound: Boolean(entityId) }),
         ],
       );
       sendData(response, { recorded: true }, 201);
@@ -173,7 +208,8 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
 
   /**
    * Everything done in a branch during a period. Records of the whole business have no branch, so
-   * their values are only for people who work in every branch.
+   * their values are only for people who work in every branch. BIR asks for this file, so it does
+   * not depend on the optional audit module.
    */
   router.get('/activity', requirePermission('audit:read'), async (request, response) => {
     const query = registerQuery.omit({ registerId: true }).parse(request.query);

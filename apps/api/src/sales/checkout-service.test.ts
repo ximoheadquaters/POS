@@ -54,6 +54,9 @@ class CheckoutDatabase implements Database {
   registration: Record<string, string> = {};
   preparationBehavior: 'standard' | 'cook_to_order' | 'preproduced' | null = null;
   recipeQuantityRequired: number | null = null;
+  readonly saleTime = '2026-12-16 08:00:00.123456+00';
+  weeklyCheckTime: unknown;
+  savedSaleTime: unknown;
   ingredientPortioningVariantId: string | null = null;
   readonly ingredientProductId = '88888888-8888-4888-8888-888888888888';
 
@@ -128,7 +131,15 @@ class CheckoutDatabase implements Database {
       this.deviceId ??= values[3] as string | null;
       return result([]);
     }
+    if (sql.startsWith('select greatest( least(coalesce($1::timestamptz, now()), now())')) {
+      return result([{ sold_at: this.saleTime } as unknown as T]);
+    }
+    if (sql.startsWith('select coalesce(sum(s.discount_total),0)')) {
+      this.weeklyCheckTime = values[3];
+      return result([{ used: '125.00' } as unknown as T]);
+    }
     if (sql.startsWith('insert into sales')) {
+      this.savedSaleTime = values[23];
       const sale = {
         id: '66666666-6666-4666-8666-666666666666',
         receiptNumber: String(values[6]),
@@ -487,6 +498,30 @@ describe('checkout transaction', () => {
       ).rejects.toMatchObject({ code: 'INVALID_INVOICE_NUMBER' });
     });
   });
+
+  it.each(['2020-01-01T00:00:00Z', '2099-01-01T00:00:00Z'])(
+    'does not let the device time %s reset a weekly discount limit',
+    async (issuedAt) => {
+      const database = new CheckoutDatabase();
+      const service = new CheckoutService(database);
+      const discount = {
+        type: 'senior_basic' as const,
+        name: 'Juan Dela Cruz',
+        idNumber: 'OSCA-77',
+      };
+      await expect(
+        service.complete(
+          actor,
+          { ...input, discount, offline: { issuedAt } },
+          'checkout-weekly-0001',
+        ),
+      ).rejects.toMatchObject({ code: 'WEEKLY_DISCOUNT_LIMIT' });
+      expect(database.weeklyCheckTime).toBe(database.saleTime);
+
+      await service.complete(actor, { ...input, offline: { issuedAt } }, 'checkout-weekly-0002');
+      expect(database.savedSaleTime).toBe(database.saleTime);
+    },
+  );
 
   it('honors locked combo unitPrice overrides so payment totals match', async () => {
     const database = new CheckoutDatabase();

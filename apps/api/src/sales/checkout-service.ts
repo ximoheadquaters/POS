@@ -296,6 +296,7 @@ export class CheckoutService {
       if (amounts.discountTotal > amounts.gross) {
         throw badRequest('INVALID_DISCOUNT', 'Discount cannot exceed the sale total');
       }
+      const soldAt = await this.saleTime(transaction, input);
       const cap = holder ? STATUTORY_DISCOUNTS[holder.type].weeklyCap : undefined;
       if (holder && cap) {
         const over = await this.weeklyCapProblem(
@@ -304,7 +305,7 @@ export class CheckoutService {
           holder,
           cap,
           amounts.discountTotal,
-          input.offline?.issuedAt,
+          soldAt,
         );
         if (over && !issuedOffline) throw badRequest('WEEKLY_DISCOUNT_LIMIT', over);
         if (over) exceptions.push('Over the weekly discount limit of the ID');
@@ -356,11 +357,7 @@ export class CheckoutService {
           discount_holder_id, discount_holder_tin, invoice_details,
           discount_child_name, discount_child_birth_date
          ) values ($1,$2,$3,$4,$5,$6,$7,$8,'completed',$9,$10,$11,$12,$13,$14,$15,
-          -- A device clock can be wrong, so keep the time within the shift.
-          greatest(
-            least(coalesce($24::timestamptz, now()), now()),
-            (select opened_at from register_shifts where id = $4)
-          ),
+          $24::timestamptz,
           $16,$17,$25,$18,$19,$20,$21,$22,$23::jsonb,$26,$27::date)
          returning id`,
         [
@@ -387,7 +384,7 @@ export class CheckoutService {
           holder?.idNumber ?? null,
           holder?.tin ?? null,
           JSON.stringify(invoiceDetails),
-          input.offline?.issuedAt ?? null,
+          soldAt,
           minorToMoney(amounts.zeroRatedSales),
           child?.childName ?? null,
           child?.childBirthDate ?? null,
@@ -706,6 +703,22 @@ export class CheckoutService {
   }
 
   /**
+   * The time of the sale. A device clock can be wrong or changed on purpose, so the time stays
+   * between the start of the shift and now. Limits and the saved sale must both use this time.
+   */
+  private async saleTime(transaction: Queryable, input: CheckoutInput): Promise<string> {
+    // Text keeps the microseconds that a JavaScript date would drop.
+    const result = await transaction.query<{ sold_at: string }>(
+      `select greatest(
+         least(coalesce($1::timestamptz, now()), now()),
+         (select opened_at from register_shifts where id = $2)
+       )::text as sold_at`,
+      [input.offline?.issuedAt ?? null, input.shiftId],
+    );
+    return result.rows[0]!.sold_at;
+  }
+
+  /**
    * Some discounts have a most-per-week for each ID, counted Monday to Sunday in the shop's time
    * zone. Returns what is wrong, or null when the discount fits.
    */
@@ -715,7 +728,7 @@ export class CheckoutService {
     holder: { type: string; idNumber: string },
     cap: string,
     discount: bigint,
-    soldAt?: string,
+    soldAt: string,
   ): Promise<string | null> {
     // "OSCA 77" and "osca-77" are the same ID.
     const idNumber = holder.idNumber.replace(/[^a-z0-9]/gi, '').toUpperCase();
@@ -729,11 +742,11 @@ export class CheckoutService {
        where s.organization_id = $1 and s.discount_kind = $2
          and upper(regexp_replace(s.discount_holder_id, '[^a-zA-Z0-9]', '', 'g')) = $3
          and s.completed_at >= date_trunc('week',
-           coalesce($4::timestamptz, now()) at time zone o.timezone) at time zone o.timezone
+           $4::timestamptz at time zone o.timezone) at time zone o.timezone
          and s.completed_at < (date_trunc('week',
-           coalesce($4::timestamptz, now()) at time zone o.timezone)
+           $4::timestamptz at time zone o.timezone)
            + interval '7 days') at time zone o.timezone`,
-      [actor.organizationId, holder.type, idNumber, soldAt ?? null],
+      [actor.organizationId, holder.type, idNumber, soldAt],
     );
     const left = moneyToMinor(cap) - moneyToMinor(used.rows[0]?.used ?? '0');
     if (discount <= left) return null;
