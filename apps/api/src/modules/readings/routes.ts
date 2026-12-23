@@ -42,27 +42,43 @@ const registerQuery = z.object({
 });
 
 /** Copies and files a device makes by itself, which the server would not know about. */
-const activitySchema = z.discriminatedUnion('action', [
-  z.object({
-    branchId: uuidSchema,
-    action: z.enum(['document.reprinted', 'document.sent']),
-    entity: z.enum(['sale', 'return', 'register_reading']),
-    /** Missing for a sale that has not reached the server yet. */
-    entityId: uuidSchema.optional(),
-    detail: z.string().trim().max(200).optional(),
-  }),
-  z.object({
-    branchId: uuidSchema,
-    action: z.literal('report.exported'),
-    entity: z.literal('report'),
-    detail: z.string().trim().max(200).optional(),
-  }),
-]);
+const activitySchema = z
+  .discriminatedUnion('action', [
+    z.object({
+      branchId: uuidSchema,
+      action: z.enum(['document.reprinted', 'document.sent']),
+      entity: z.enum(['sale', 'return', 'register_reading']),
+      entityId: uuidSchema.optional(),
+      detail: z.string().trim().max(200).optional(),
+    }),
+    z.object({
+      branchId: uuidSchema,
+      action: z.literal('report.exported'),
+      entity: z.literal('report'),
+      detail: z.string().trim().max(200).optional(),
+    }),
+  ])
+  .refine(
+    // Only a sale can be printed before it reaches the server.
+    (input) => input.action === 'report.exported' || input.entity === 'sale' || input.entityId,
+    { path: ['entityId'], message: 'The record is required' },
+  );
 
+/** $4 is the user and $5 is whether they may see the readings of other people. */
 const DOCUMENT_SOURCES = {
-  sale: 'select branch_id,receipt_number as number from sales',
-  return: 'select branch_id,return_number as number from returns',
-  register_reading: `select branch_id,upper(kind)||'-'||lpad(reading_number::text,6,'0') as number from register_readings`,
+  sale: 'select branch_id,receipt_number as number from sales where $4::uuid is not null and $5::boolean is not null',
+  return:
+    'select branch_id,return_number as number from returns where $4::uuid is not null and $5::boolean is not null',
+  register_reading: `select branch_id,upper(kind)||'-'||lpad(reading_number::text,6,'0') as number
+    from register_readings where ($5::boolean or created_by=$4::uuid)`,
+} as const;
+
+/** The same permissions that let someone open the record. */
+const ACTIVITY_PERMISSIONS = {
+  sale: ['sales:create', 'sales:read_branch', 'sales:read_all'],
+  return: ['returns:create'],
+  register_reading: ['shifts:close', 'registers:manage', 'reports:view_tax'],
+  report: ['reports:view_tax'],
 } as const;
 
 export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupplier): Router {
@@ -164,13 +180,13 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
 
   router.post(
     '/activity',
-    requirePermission('sales:create', 'returns:create', 'shifts:close', 'reports:view_tax'),
     requireBranchAccess('body'),
     validateBody(activitySchema),
     async (request, response) => {
       const input = request.body as z.infer<typeof activitySchema>;
       const user = request.authUser!;
-      if (input.action === 'report.exported' && !user.permissions.includes('reports:view_tax')) {
+      const allowed: readonly string[] = ACTIVITY_PERMISSIONS[input.entity];
+      if (!user.permissions.some((permission) => allowed.includes(permission))) {
         throw forbidden('PERMISSION_DENIED', 'Your role cannot perform this action');
       }
       let { branchId, detail } = input;
@@ -179,13 +195,24 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
         // The branch and number come from the saved record, never from the device.
         const found = await database.query<{ branch_id: string; number: string }>(
           `${DOCUMENT_SOURCES[input.entity]}
-           where id=$1 and organization_id=$2 and branch_id=any($3::uuid[])`,
-          [entityId, user.organization.id, user.branches.map((branch) => branch.id)],
+           and id=$1 and organization_id=$2 and branch_id=any($3::uuid[])`,
+          [
+            entityId,
+            user.organization.id,
+            user.branches.map((branch) => branch.id),
+            user.id,
+            user.permissions.includes('registers:manage') ||
+              user.permissions.includes('reports:view_tax'),
+          ],
         );
         if (!found.rows[0]) throw notFound('Document');
         branchId = found.rows[0].branch_id;
         detail = found.rows[0].number;
+      } else if (input.action !== 'report.exported') {
+        detail = `${detail ?? 'Sale'} (not checked: sale was not on the server)`;
       }
+      // The server did not see this happen: the device reported it. The activity log shows this.
+      const source = { reportedBy: 'device', recordFound: Boolean(entityId) };
       await database.query(
         `insert into audit_logs (
         organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data,metadata
@@ -197,9 +224,8 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
           input.action,
           input.entity,
           entityId ?? null,
-          JSON.stringify(detail ? { detail } : {}),
-          // The server did not see this happen: the device reported it.
-          JSON.stringify({ reportedBy: 'device', recordFound: Boolean(entityId) }),
+          JSON.stringify({ ...(detail ? { detail } : {}), ...source }),
+          JSON.stringify(source),
         ],
       );
       sendData(response, { recorded: true }, 201);
