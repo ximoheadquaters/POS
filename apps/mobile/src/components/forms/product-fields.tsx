@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { PREPARATION_BEHAVIORS, PreparationBehavior } from '@ximo/shared';
 
@@ -27,14 +28,12 @@ export const ProductIdentityFields: React.FC<ProductIdentityFieldsProps> = ({
   return (
     <View className="gap-4">
       <View>
-        <Text className="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
-          Product Name *
-        </Text>
+        <Text className="text-sm font-semibold text-slate-700 mb-1">Product Name *</Text>
         <TextInput
           value={name}
           onChangeText={onChangeName}
           placeholder="e.g. Premium Beef Burger"
-          className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white"
+          className="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900"
         />
         {errors.name ? <Text className="text-xs text-red-500 mt-1">{errors.name}</Text> : null}
       </View>
@@ -42,21 +41,21 @@ export const ProductIdentityFields: React.FC<ProductIdentityFieldsProps> = ({
       {showSkuBarcode && (
         <View className="flex-row gap-3">
           <View className="flex-1">
-            <Text className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">SKU</Text>
+            <Text className="text-sm font-semibold text-slate-700 mb-1">SKU</Text>
             <TextInput
               value={sku}
               onChangeText={onChangeSku}
               placeholder="Auto / Manual SKU"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white text-sm"
+              className="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 text-sm"
             />
           </View>
           <View className="flex-1">
-            <Text className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Barcode</Text>
+            <Text className="text-sm font-semibold text-slate-700 mb-1">Barcode</Text>
             <TextInput
               value={barcode}
               onChangeText={onChangeBarcode}
               placeholder="Barcode"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white text-sm"
+              className="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 text-sm"
             />
           </View>
         </View>
@@ -90,28 +89,30 @@ export const PricingFields: React.FC<PricingFieldsProps> = ({
     <View className="gap-3">
       <View className="flex-row gap-3">
         <View className="flex-1">
-          <Text className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Cost Price ₱</Text>
+          <Text className="text-sm font-semibold text-slate-700 mb-1">Cost Price ₱</Text>
           <TextInput
             value={cost}
             onChangeText={onChangeCost}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white text-sm"
+            className="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 text-sm"
           />
           {errors.cost ? <Text className="text-xs text-red-500 mt-1">{errors.cost}</Text> : null}
         </View>
 
         {showSellingPrice && (
           <View className="flex-1">
-            <Text className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Selling Price ₱</Text>
+            <Text className="text-sm font-semibold text-slate-700 mb-1">Selling Price ₱</Text>
             <TextInput
               value={sellingPrice}
               onChangeText={onChangeSellingPrice}
               keyboardType="decimal-pad"
               placeholder="0.00"
-              className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-slate-900 dark:text-white text-sm"
+              className="w-full min-h-12 rounded-xl border border-slate-300 bg-white px-3 py-2 text-slate-900 text-sm"
             />
-            {errors.sellingPrice ? <Text className="text-xs text-red-500 mt-1">{errors.sellingPrice}</Text> : null}
+            {errors.sellingPrice ? (
+              <Text className="text-xs text-red-500 mt-1">{errors.sellingPrice}</Text>
+            ) : null}
           </View>
         )}
       </View>
@@ -145,7 +146,7 @@ export const PreparationBehaviorFields: React.FC<PreparationBehaviorFieldsProps>
 
   return (
     <View className="gap-2">
-      <Text className="text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+      <Text className="text-sm font-semibold text-slate-700 mb-1">
         Preparation & Inventory Behavior
       </Text>
       <View className="gap-2 sm:flex-row">
@@ -156,19 +157,17 @@ export const PreparationBehaviorFields: React.FC<PreparationBehaviorFieldsProps>
               key={opt.id}
               onPress={() => onSelect(opt.id)}
               className={`flex-1 rounded-xl p-3 border ${
-                isSelected
-                  ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 dark:border-emerald-500'
-                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900'
+                isSelected ? 'border-emerald-600 bg-emerald-50' : 'border-slate-200 bg-white'
               }`}
             >
               <Text
                 className={`text-sm font-semibold ${
-                  isSelected ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-800 dark:text-slate-200'
+                  isSelected ? 'text-emerald-700' : 'text-slate-800'
                 }`}
               >
                 {opt.title}
               </Text>
-              <Text className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{opt.desc}</Text>
+              <Text className="text-xs text-slate-500 mt-0.5">{opt.desc}</Text>
             </Pressable>
           );
         })}
@@ -203,12 +202,10 @@ export const RecipeBomFields: React.FC<RecipeBomFieldsProps> = ({
   calculatedCost = '0.00',
 }) => {
   return (
-    <View className="gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 p-4">
+    <View className="gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
       <View className="flex-row items-center justify-between">
-        <Text className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-          Bill of Materials (BOM Recipe)
-        </Text>
-        <Text className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+        <Text className="text-sm font-semibold text-slate-800">Bill of Materials (BOM Recipe)</Text>
+        <Text className="text-xs font-semibold text-emerald-600">
           Total Recipe Cost: ₱{calculatedCost}
         </Text>
       </View>
@@ -219,12 +216,12 @@ export const RecipeBomFields: React.FC<RecipeBomFieldsProps> = ({
           {recipeItems.map((item, idx) => (
             <View
               key={idx}
-              className="flex-row items-center justify-between bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-slate-200 dark:border-slate-700"
+              className="flex-row items-center justify-between bg-white p-2.5 rounded-lg border border-slate-200"
             >
-              <Text className="text-xs font-medium text-slate-800 dark:text-slate-200">
+              <Text className="text-xs font-medium text-slate-800">
                 {item.ingredientName || item.ingredientProductId}
               </Text>
-              <Text className="text-xs font-bold text-slate-600 dark:text-slate-300">
+              <Text className="text-xs font-bold text-slate-600">
                 {item.quantityRequired} {item.unit}
               </Text>
             </View>

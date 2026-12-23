@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import type { Href } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -55,10 +56,8 @@ const SECTION_TITLES: Record<Section, string> = {
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-1.5">
-      <Text className="mt-1 text-[13px] font-bold uppercase text-slate-500">{title}</Text>
-      <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        {children}
-      </View>
+      <Text className="mt-1 text-[13px] font-bold text-slate-500">{title}</Text>
+      <View className="overflow-hidden rounded-2xl bg-white">{children}</View>
     </View>
   );
 }
@@ -89,7 +88,7 @@ function Row({
           {value}
         </Text>
       ) : null}
-      <Feather name="chevron-right" size={18} color="#56625A" />
+      <Feather name="chevron-right" size={18} color="#53655B" />
     </Pressable>
   );
 }
@@ -122,7 +121,7 @@ function OptionRow({
       >
         {label}
       </Text>
-      {selected ? <Feather name="check" size={18} color="#1E5B3F" /> : null}
+      {selected ? <Feather name="check" size={18} color="#123B2A" /> : null}
     </Pressable>
   );
 }
@@ -286,7 +285,7 @@ function SettingsContent() {
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-6 pt-2">
           <View className="w-full max-w-2xl gap-3 self-center">
             {section === 'name' ? (
-              <View className="rounded-2xl border border-slate-200 bg-white p-3.5 pb-1">
+              <View className="rounded-2xl bg-white p-3.5 pb-1">
                 {textField('businessName', 'Business name', {
                   hint: 'Shown on receipts and reports.',
                 })}
@@ -294,7 +293,7 @@ function SettingsContent() {
             ) : null}
 
             {section === 'tax' ? (
-              <View className="rounded-2xl border border-slate-200 bg-white p-3.5 pb-1">
+              <View className="rounded-2xl bg-white p-3.5 pb-1">
                 {textField('taxRate', 'VAT rate (%)', {
                   numeric: true,
                   hint: 'Standard VAT is 12. Enter 0 if the business is not VAT-registered.',
@@ -303,7 +302,7 @@ function SettingsContent() {
             ) : null}
 
             {section === 'margins' ? (
-              <View className="rounded-2xl border border-slate-200 bg-white p-3.5 pb-1">
+              <View className="rounded-2xl bg-white p-3.5 pb-1">
                 {textField('targetMarginPercent', 'Target profit margin (%)', {
                   numeric: true,
                   hint: 'Used to suggest selling prices.',
@@ -404,7 +403,7 @@ function SettingsContent() {
 
             {section === 'receipt' ? (
               <>
-                <View className="rounded-2xl border border-slate-200 bg-white p-3.5 pb-1">
+                <View className="rounded-2xl bg-white p-3.5 pb-1">
                   {textField('receiptHeader', 'Top message', {
                     placeholder: 'e.g. Welcome to our store!',
                   })}
@@ -412,7 +411,7 @@ function SettingsContent() {
                     placeholder: 'e.g. Keep this receipt for returns within 7 days.',
                   })}
                 </View>
-                <Text className="mt-1 text-[13px] font-bold uppercase text-slate-500">Preview</Text>
+                <Text className="mt-1 text-[13px] font-bold text-slate-500">Preview</Text>
                 <View className="w-full max-w-xs self-center rounded-lg border border-slate-200 bg-white p-4">
                   <Text className="text-center text-sm font-bold text-slate-900">
                     {values.businessName || 'Business name'}
@@ -558,11 +557,13 @@ function SettingsContent() {
                 onPress={() => navigateOnce('/hardware' as Href)}
               />
             ) : null}
-            <Row
-              first={!editable}
-              label="Offline sales"
-              onPress={() => navigateOnce('/offline-sync' as Href)}
-            />
+            {currentUser?.modules.includes('offline') ? (
+              <Row
+                first={!editable}
+                label="Offline sales"
+                onPress={() => navigateOnce('/offline-sync' as Href)}
+              />
+            ) : null}
           </Group>
 
           {can('organization:read') ? (

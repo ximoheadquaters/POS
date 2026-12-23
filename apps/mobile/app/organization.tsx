@@ -1,14 +1,15 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useState } from 'react';
 import { appAlert, confirmAppAction } from '@/providers/ios-alert';
-import { Image, Platform, Pressable, Text, View } from 'react-native';
+import { Image, Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import type { z } from 'zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -67,20 +68,18 @@ function Metric({
   value,
   note,
 }: {
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   label: string;
   value: string;
   note: string;
 }) {
   return (
-    <View className="min-w-40 flex-1 rounded-2xl border border-slate-200 bg-white p-4">
+    <View className="min-w-40 flex-1 rounded-2xl bg-white p-4">
       <View className="flex-row items-center gap-2">
         <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-          <Feather name={icon} size={17} color="#1E5B3F" />
+          <Feather name={icon} size={17} color="#123B2A" />
         </View>
-        <Text className="flex-1 text-xs font-medium uppercase tracking-wider text-slate-500">
-          {label}
-        </Text>
+        <Text className="flex-1 text-xs font-medium tracking-normal text-slate-500">{label}</Text>
       </View>
       <Text className="mt-2 text-xl font-semibold text-slate-950">{value}</Text>
       <Text className="mt-1 text-xs text-slate-500">{note}</Text>
@@ -271,7 +270,7 @@ function OrganizationContent() {
     <Screen>
       <Header
         title="Organization"
-        subtitle="Tenant identity, subscription and access boundary"
+        subtitle="Business details and license"
         showBack
         backLabel="More"
         fallbackHref="/(tabs)/more"
@@ -285,7 +284,7 @@ function OrganizationContent() {
           <View className="w-full max-w-5xl gap-5">
             <View className="flex-row items-start rounded-2xl border border-brand-100 bg-brand-50 p-4">
               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                <Feather name="shield" size={18} color="#1E5B3F" />
+                <Feather name="shield" size={18} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="font-semibold text-brand-950">
@@ -301,9 +300,13 @@ function OrganizationContent() {
             <View className="flex-row flex-wrap gap-3">
               <Metric
                 icon="credit-card"
-                label="Plan"
-                value={query.data.planName || query.data.planCode || 'No plan'}
-                note={(query.data.subscriptionStatus ?? 'Not configured').replaceAll('_', ' ')}
+                label="License"
+                value={
+                  ['active', 'trialing'].includes(query.data.subscriptionStatus ?? '')
+                    ? 'Active'
+                    : 'Stopped'
+                }
+                note="Ximo POS"
               />
               <Metric
                 icon="map-pin"
@@ -325,10 +328,10 @@ function OrganizationContent() {
               />
             </View>
 
-            <View className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
+            <View className="overflow-hidden rounded-3xl bg-white">
               <View className="flex-row items-start border-b border-slate-100 p-5">
                 <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                  <Feather name="briefcase" size={18} color="#1E5B3F" />
+                  <Feather name="briefcase" size={18} color="#123B2A" />
                 </View>
                 <View className="flex-1">
                   <Text className="font-semibold text-slate-950">Organization Identity</Text>
@@ -390,7 +393,7 @@ function OrganizationContent() {
 
                 <View className="mt-2 gap-2">
                   <View className="flex-row items-center justify-between">
-                    <Text className="text-xs font-medium uppercase tracking-wider text-slate-700">
+                    <Text className="text-xs font-medium tracking-normal text-slate-700">
                       Business Type
                     </Text>
                     <Text className="text-xs font-medium text-slate-500">Managed By Ximo</Text>
@@ -403,10 +406,11 @@ function OrganizationContent() {
                         <View className="flex-row flex-wrap gap-3">
                           {[
                             { key: 'retail', label: 'Retail', desc: 'Stores, Boutiques, Outlets' },
+                            { key: 'cafe', label: 'Café', desc: 'Coffee, Drinks and Pastries' },
                             {
                               key: 'food_service',
                               label: 'Food Service',
-                              desc: 'Restaurants, Cafes, Bakeries',
+                              desc: 'Restaurants and Kitchens',
                             },
                             {
                               key: 'hybrid',
@@ -431,7 +435,7 @@ function OrganizationContent() {
                                     {profile.label}
                                   </Text>
                                   {selected && (
-                                    <Feather name="check-circle" size={18} color="#1E5B3F" />
+                                    <Feather name="check-circle" size={18} color="#123B2A" />
                                   )}
                                 </View>
                                 <Text className="mt-1 text-xs text-slate-500">{profile.desc}</Text>
@@ -447,7 +451,7 @@ function OrganizationContent() {
                   />
                 </View>
                 <View>
-                  <Text className="mb-2 text-xs font-medium uppercase tracking-wider text-slate-700">
+                  <Text className="mb-2 text-xs font-medium tracking-normal text-slate-700">
                     Organization Logo
                   </Text>
                   <View className="flex-row items-center rounded-2xl border border-slate-200 bg-slate-50 p-3">
@@ -456,7 +460,7 @@ function OrganizationContent() {
                       accessibilityLabel="Choose Organization Logo"
                       disabled={!editable || pickingLogo}
                       onPress={() => void chooseLogo()}
-                      className="h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-white"
+                      className="h-24 w-24 items-center justify-center overflow-hidden rounded-2xl bg-white"
                     >
                       {logoPreview ? (
                         <Image
@@ -465,7 +469,7 @@ function OrganizationContent() {
                           className="h-full w-full"
                         />
                       ) : (
-                        <Feather name="image" size={26} color="#7A857D" />
+                        <Feather name="image" size={26} color="#65756B" />
                       )}
                     </Pressable>
                     <View className="ml-4 flex-1">
@@ -519,9 +523,11 @@ function OrganizationContent() {
                           const targetLabel =
                             value.businessProfile === 'food_service'
                               ? 'Food Service'
-                              : value.businessProfile === 'hybrid'
-                                ? 'Retail + Food Service'
-                                : 'Retail';
+                              : value.businessProfile === 'cafe'
+                                ? 'Café'
+                                : value.businessProfile === 'hybrid'
+                                  ? 'Retail + Food Service'
+                                  : 'Retail';
                           const confirmMsg = `Are you sure you want to change your Business Profile to ${targetLabel}?\n\nThis will update your sidebar navigation tabs to show ${targetLabel} features. All existing products and sales will remain 100% safe.`;
                           const confirmed = await confirmAppAction(
                             'Change Business Profile?',
@@ -559,15 +565,13 @@ function OrganizationContent() {
             >
               <View className="gap-3">
                 <View className="rounded-xl bg-slate-50 p-3">
-                  <Text className="text-xs uppercase tracking-wider text-slate-500">Slug</Text>
+                  <Text className="text-xs tracking-normal text-slate-500">Slug</Text>
                   <Text selectable className="mt-1 font-medium text-slate-800">
                     {query.data.slug}
                   </Text>
                 </View>
                 <View className="rounded-xl bg-slate-50 p-3">
-                  <Text className="text-xs uppercase tracking-wider text-slate-500">
-                    Organization ID
-                  </Text>
+                  <Text className="text-xs tracking-normal text-slate-500">Organization ID</Text>
                   <Text selectable className="mt-1 font-medium text-slate-800">
                     {query.data.id}
                   </Text>
@@ -600,7 +604,7 @@ function OrganizationContent() {
                     className={`flex-row items-center p-4 ${index ? 'border-t border-slate-100' : ''}`}
                   >
                     <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                      <Feather name="map-pin" size={16} color="#56625A" />
+                      <Feather name="map-pin" size={16} color="#53655B" />
                     </View>
                     <View className="flex-1">
                       <Text className="font-medium text-slate-900">{branch.name}</Text>
@@ -633,7 +637,7 @@ function OrganizationContent() {
                   onPress={() => navigateOnce('/users')}
                   className="min-h-14 flex-1 flex-row items-center justify-center rounded-xl border border-slate-200 bg-white px-4"
                 >
-                  <Feather name="users" size={16} color="#1E5B3F" />
+                  <Feather name="users" size={16} color="#123B2A" />
                   <Text className="ml-2 font-medium text-brand-700">Manage Users And Roles</Text>
                 </Pressable>
               ) : null}
@@ -642,7 +646,7 @@ function OrganizationContent() {
                   onPress={() => navigateOnce('/settings')}
                   className="min-h-14 flex-1 flex-row items-center justify-center rounded-xl border border-slate-200 bg-white px-4"
                 >
-                  <Feather name="settings" size={16} color="#1E5B3F" />
+                  <Feather name="settings" size={16} color="#123B2A" />
                   <Text className="ml-2 font-medium text-brand-700">Business Settings</Text>
                 </Pressable>
               ) : null}

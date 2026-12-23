@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Redirect, router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { Button, Header, LoadingState, Screen } from '@/components/ui';
@@ -203,7 +204,7 @@ export default function ProductScanScreen() {
       {!permission ? (
         <LoadingState label="Checking Camera Permission…" />
       ) : (
-        <View className="flex-1 p-4">
+        <View className="mx-auto w-full max-w-3xl flex-1 p-4">
           {permission.granted && !insecureWebContext ? (
             cameraError ? (
               <View className="mb-4 min-h-72 items-center justify-center rounded-3xl bg-slate-950 p-6">
@@ -225,28 +226,30 @@ export default function ProductScanScreen() {
             ) : (
               <View className="relative mb-4 h-72 overflow-hidden rounded-3xl bg-black">
                 {focused ? (
-                <CameraView
-                  key={cameraSession}
-                  style={{ flex: 1 }}
-                  facing="back"
-                  barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
-                  onBarcodeScanned={checking ? undefined : handleCameraScan}
-                  onCameraReady={() => {
-                    setCameraReady(true);
-                    setCameraError('');
-                  }}
-                  onMountError={(event) => {
-                    setCameraReady(false);
-                    setCameraError(event.message || 'Check that another app is not using the camera.');
-                  }}
-                >
-                  <View className="flex-1 items-center justify-center">
-                    <View className="h-32 w-72 rounded-2xl border-2 border-white" />
-                    <Text className="mt-4 rounded-full bg-black/60 px-4 py-2 font-bold text-white">
-                      Hold the barcode inside the box
-                    </Text>
-                  </View>
-                </CameraView>
+                  <CameraView
+                    key={cameraSession}
+                    style={{ flex: 1 }}
+                    facing="back"
+                    barcodeScannerSettings={{ barcodeTypes: [...BARCODE_TYPES] }}
+                    onBarcodeScanned={checking ? undefined : handleCameraScan}
+                    onCameraReady={() => {
+                      setCameraReady(true);
+                      setCameraError('');
+                    }}
+                    onMountError={(event) => {
+                      setCameraReady(false);
+                      setCameraError(
+                        event.message || 'Check that another app is not using the camera.',
+                      );
+                    }}
+                  >
+                    <View className="flex-1 items-center justify-center">
+                      <View className="h-32 w-72 rounded-2xl border-2 border-white" />
+                      <Text className="mt-4 rounded-full bg-black/60 px-4 py-2 font-bold text-white">
+                        Hold the barcode inside the box
+                      </Text>
+                    </View>
+                  </CameraView>
                 ) : null}
                 {!cameraReady ? (
                   <View className="absolute inset-0 items-center justify-center bg-black">
@@ -269,21 +272,24 @@ export default function ProductScanScreen() {
                 </View>
               ) : !insecureWebContext ? (
                 <View className="mt-4 gap-2">
-                <Text className="mt-3 text-sm font-bold text-red-700">
+                  <Text className="mt-3 text-sm font-bold text-red-700">
                     {Platform.OS === 'web'
                       ? 'Use the lock or camera icon beside the browser address to allow camera access.'
                       : 'Enable camera access for Ximo POS in your phone settings.'}
-                </Text>
+                  </Text>
                   {Platform.OS !== 'web' ? (
-                    <Button title="Open Device Settings" onPress={() => void Linking.openSettings()} />
+                    <Button
+                      title="Open Device Settings"
+                      onPress={() => void Linking.openSettings()}
+                    />
                   ) : null}
                 </View>
               ) : null}
             </View>
           )}
 
-          <View className="rounded-2xl border border-slate-100 bg-white p-4">
-            <Text className="font-bold text-slate-900">Scanner Or Manual Entry</Text>
+          <View className="rounded-2xl bg-white p-4">
+            <Text className="text-base font-bold text-slate-900">Scanner Or Manual Entry</Text>
             <Text className="mb-3 mt-1 text-sm leading-5 text-slate-500">
               Scan a barcode, or choose SKU before typing a product code.
             </Text>
@@ -318,8 +324,8 @@ export default function ProductScanScreen() {
                 autoCorrect={false}
                 returnKeyType="done"
                 placeholder={manualCodeType === 'barcode' ? 'Scan or enter barcode' : 'Enter SKU'}
-                placeholderTextColor="#56625A"
-                selectionColor="#1E5B3F"
+                placeholderTextColor="#53655B"
+                selectionColor="#123B2A"
                 className="min-h-14 flex-1 rounded-xl border border-slate-300 px-4 text-base"
               />
               <Pressable

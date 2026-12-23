@@ -2,9 +2,14 @@ import 'react-native-url-polyfill/auto';
 import * as SecureStore from 'expo-secure-store';
 import { createClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
+import { storeConnection } from './store-connection';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
+const url =
+  storeConnection?.supabaseUrl ||
+  process.env.EXPO_PUBLIC_SUPABASE_URL ||
+  'https://placeholder.supabase.co';
+const anonKey =
+  storeConnection?.anonKey || process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
 
 const secureStorage = {
   getItem: (key: string) => SecureStore.getItemAsync(key),
@@ -20,6 +25,8 @@ const webStorage = {
 
 export const supabase = createClient(url, anonKey, {
   auth: {
+    // Each store keeps its own sign-in. Without a store, the default key keeps people signed in.
+    ...(storeConnection ? { storageKey: `ximo-auth-${storeConnection.code}` } : {}),
     storage: Platform.OS === 'web' ? webStorage : secureStorage,
     autoRefreshToken: true,
     persistSession: true,

@@ -4,8 +4,13 @@
 
 /* Keyboard focus remains visible, including inputs with inline outline resets. */
 :where([role='button'], [role='tab'], a, button, input, textarea, select):focus-visible {
-  outline: 2px solid #1E5B3F !important;
+  outline: 2px solid #123b2a !important;
   outline-offset: 2px;
+}
+
+/* The dark sale panel needs a light focus ring. */
+.on-dark :where([role='button'], button, input):focus-visible {
+  outline-color: #d9f27a !important;
 }
 
 /* Fields whose surrounding box already shows the focus border. */

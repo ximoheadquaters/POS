@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { View, Text, Pressable, ActivityIndicator, TextInput } from 'react-native';
+import { View, Pressable, ActivityIndicator } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useQuery } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
+import { Header, Screen } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useBranchStore } from '@/store/branch';
 import { useSession } from '@/providers/session';
@@ -15,7 +17,8 @@ export default function ProductionScreen() {
   const [quantity, setQuantity] = useState('1');
   const [executing, setExecuting] = useState(false);
 
-  const profile = currentUser?.organization?.businessProfile ?? (currentUser as any)?.businessProfile ?? 'retail';
+  const profile =
+    currentUser?.organization?.businessProfile ?? (currentUser as any)?.businessProfile ?? 'retail';
   const isRetail = profile === 'retail';
   const titleText = isRetail ? 'Repacking' : 'Batch Production';
   const subtitleText = isRetail
@@ -28,7 +31,7 @@ export default function ProductionScreen() {
       const res = await api<any[]>(
         `/products?preparationBehavior=preproduced&branchId=${activeBranchId || ''}`,
       );
-      return Array.isArray(res) ? res : (res as any)?.data ?? [];
+      return Array.isArray(res) ? res : ((res as any)?.data ?? []);
     },
   });
 
@@ -55,7 +58,10 @@ export default function ProductionScreen() {
           quantityProduced: qty,
         }),
       });
-      appAlert('Success', `Successfully ${isRetail ? 'repacked' : 'produced'} ${qty} ${selectedProduct?.unit || 'units'} of ${selectedProduct?.name}!`);
+      appAlert(
+        'Success',
+        `Successfully ${isRetail ? 'repacked' : 'produced'} ${qty} ${selectedProduct?.unit || 'units'} of ${selectedProduct?.name}!`,
+      );
       setQuantity('1');
       setSelectedProductId(null);
     } catch (err: any) {
@@ -66,80 +72,79 @@ export default function ProductionScreen() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-slate-50 dark:bg-slate-950 p-4 sm:p-6">
-      <View className="max-w-2xl mx-auto w-full gap-6">
-        <View className="border-b border-slate-200 dark:border-slate-800 pb-4">
-          <Text className="text-2xl font-bold text-slate-900 dark:text-white">{titleText}</Text>
-          <Text className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {subtitleText}
-          </Text>
-        </View>
-
-        {isLoading ? (
-          <ActivityIndicator size="large" color="#059669" />
-        ) : (
-          <View className="gap-4">
-            <Text className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-              {isRetail ? 'Select Item to Repack:' : 'Select Preproduced Item to Produce:'}
-            </Text>
-            <View className="gap-2">
-              {preproducedItems?.map((item: any) => {
-                const isSelected = selectedProductId === item.id;
-                return (
-                  <Pressable
-                    key={item.id}
-                    onPress={() => setSelectedProductId(item.id)}
-                    className={`p-4 rounded-xl border flex-row items-center justify-between ${
-                      isSelected
-                        ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-500'
-                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
-                    }`}
-                  >
-                    <View>
-                      <Text className="text-base font-semibold text-slate-900 dark:text-white">
-                        {item.name}
-                      </Text>
-                      <Text className="text-xs text-slate-500">
-                        Available: {item.availableQuantity ?? '0'} {item.unit}
-                      </Text>
-                    </View>
-                    {isSelected && <Feather name="check-circle" size={18} color="#059669" />}
-                  </Pressable>
-                );
-              })}
-            </View>
-
-            {selectedProduct && (
-              <View className="gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
-                <Text className="text-sm font-semibold text-slate-800 dark:text-slate-200">
-                  {isRetail ? 'Repack Quantity' : 'Production Quantity'} ({selectedProduct.unit})
-                </Text>
-                <TextInput
-                  value={quantity}
-                  onChangeText={setQuantity}
-                  keyboardType="decimal-pad"
-                  placeholder="Enter batch quantity"
-                  className="w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-slate-900 dark:text-white"
-                />
-
-                <Pressable
-                  onPress={handleExecuteProduction}
-                  disabled={executing}
-                  className="mt-2 rounded-xl bg-emerald-600 px-6 py-3 items-center justify-center shadow-sm active:bg-emerald-700"
-                >
-                  {executing ? (
-                    <ActivityIndicator color="#fff" size="small" />
-                  ) : (
-                    <Text className="text-sm font-bold text-white">
-                      {isRetail ? 'Confirm Repacking Batch' : 'Confirm Batch Production'}
-                    </Text>
-                  )}
-                </Pressable>
+    <Screen>
+      <Header title={titleText} subtitle={subtitleText} showBack fallbackHref="/(tabs)/more" />
+      <ScrollView contentContainerClassName="p-4 pb-12">
+        <View className="mx-auto w-full max-w-2xl gap-6 rounded-2xl bg-white p-5">
+          {isLoading ? (
+            <ActivityIndicator size="large" color="#1B7048" />
+          ) : (
+            <View className="gap-4">
+              <Text className="text-sm font-semibold text-slate-800">
+                {isRetail ? 'Select Item to Repack:' : 'Select Preproduced Item to Produce:'}
+              </Text>
+              <View className="gap-2">
+                {preproducedItems?.map((item: any) => {
+                  const isSelected = selectedProductId === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setSelectedProductId(item.id)}
+                      className={`p-4 rounded-xl border flex-row items-center justify-between ${
+                        isSelected
+                          ? 'bg-emerald-50 border-emerald-500'
+                          : 'bg-white border-slate-200'
+                      }`}
+                    >
+                      <View>
+                        <Text className="text-base font-semibold text-slate-900">{item.name}</Text>
+                        <Text className="text-xs text-slate-500">
+                          Available: {item.availableQuantity ?? '0'} {item.unit}
+                        </Text>
+                      </View>
+                      {isSelected && <Feather name="check-circle" size={18} color="#1B7048" />}
+                    </Pressable>
+                  );
+                })}
+                {!preproducedItems?.length ? (
+                  <Text className="text-sm text-slate-500">
+                    {isRetail ? 'No items to repack yet.' : 'No preproduced items yet.'}
+                  </Text>
+                ) : null}
               </View>
-            )}
-          </View>
-        )}
-      </View>
-    </ScrollView>
+
+              {selectedProduct && (
+                <View className="gap-4 bg-white p-4 rounded-xl border border-slate-200">
+                  <Text className="text-sm font-semibold text-slate-800">
+                    {isRetail ? 'Repack Quantity' : 'Production Quantity'} ({selectedProduct.unit})
+                  </Text>
+                  <TextInput
+                    value={quantity}
+                    onChangeText={setQuantity}
+                    keyboardType="decimal-pad"
+                    placeholder="Enter batch quantity"
+                    className="w-full min-h-12 rounded-xl border border-slate-300 px-3 py-2 text-slate-900"
+                  />
+
+                  <Pressable
+                    onPress={handleExecuteProduction}
+                    disabled={executing}
+                    className="mt-2 rounded-xl bg-brand-700 px-6 py-3 items-center justify-center shadow-sm active:bg-brand-800"
+                  >
+                    {executing ? (
+                      <ActivityIndicator color="#fff" size="small" />
+                    ) : (
+                      <Text className="text-sm font-bold text-white">
+                        {isRetail ? 'Confirm Repacking Batch' : 'Confirm Batch Production'}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              )}
+            </View>
+          )}
+        </View>
+      </ScrollView>
+    </Screen>
   );
 }

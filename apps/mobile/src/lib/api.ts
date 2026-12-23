@@ -3,14 +3,18 @@ import { supabase } from './supabase';
 import { appStorage } from './storage';
 import { useConnectivityStore } from '@/store/connectivity';
 import { offlineSnapshotFallback } from './offline-snapshot';
+import { storeCodesEnabled, storeConnection } from './store-connection';
 import { isUiPreviewMode, previewApiResponse } from './ui-preview';
 
 export const NETWORK_REQUEST_TIMEOUT_MS = 15_000;
 const configuredApiUrl = normalizeApiBaseUrl(
-  process.env.EXPO_PUBLIC_API_URL,
+  storeConnection?.apiUrl ?? process.env.EXPO_PUBLIC_API_URL,
   'EXPO_PUBLIC_API_URL',
 );
-const configuredLocalApiUrl = normalizeLocalApiBaseUrl(process.env.EXPO_PUBLIC_LOCAL_API_URL);
+// The local fallback belongs to the shared server, so a store with its own cloud never uses it.
+const configuredLocalApiUrl = storeConnection
+  ? undefined
+  : normalizeLocalApiBaseUrl(process.env.EXPO_PUBLIC_LOCAL_API_URL);
 let selectedApiBaseUrl = configuredApiUrl ?? configuredLocalApiUrl;
 
 function normalizeApiBaseUrl(value: string | undefined, variableName: string): string | undefined {
@@ -72,7 +76,7 @@ function normalizeLocalApiBaseUrl(value: string | undefined): string | undefined
 }
 
 function assertProductionApiUrl(): void {
-  if (configuredApiUrl) return;
+  if (configuredApiUrl || storeCodesEnabled) return;
   // Production bundles need their live API URL. A local URL is only an explicitly
   // configured fallback and must not become the primary production destination.
   if (process.env.NODE_ENV !== 'production') return;

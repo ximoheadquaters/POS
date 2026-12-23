@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "dev:local-fallback": "tsx src/local-fallback-server.ts",
+    "cloud": "tsx src/cloud/cli.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "start:local-fallback": "node dist/local-fallback-server.js",

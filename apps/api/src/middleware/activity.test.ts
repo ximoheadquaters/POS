@@ -36,6 +36,13 @@ describe('recordActivity', () => {
     ]);
   });
 
+  it.each([`/customers/${id}/`, `/CUSTOMERS/${id}`])('also records %s', async (path) => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    await request(appWith(query)).patch(path).send({ name: 'A\u0000na' }).expect(200);
+    expect(query.mock.calls[0]![1]).toContain('customer.updated');
+    expect(query.mock.calls[0]![1]).toContain('{"name":"Ana"}');
+  });
+
   it('never records a PIN', async () => {
     const query = vi.fn().mockResolvedValue({ rows: [] });
     await request(appWith(query)).patch('/users/me/pin').send({ pin: '1234' }).expect(200);

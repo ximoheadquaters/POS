@@ -1,5 +1,10 @@
 import { Router } from 'express';
-import { paginationSchema, uuidSchema } from '@ximo/shared';
+import {
+  paginationSchema,
+  uuidSchema,
+  STATUTORY_DISCOUNT_KINDS,
+  STATUTORY_DISCOUNTS,
+} from '@ximo/shared';
 import { z } from 'zod';
 import type { Queryable } from '../../database/types.js';
 import { requireAnyModule, requirePermission } from '../../middleware/auth.js';
@@ -128,14 +133,18 @@ export function reportsRouter(database: Queryable): Router {
             coalesce(sum(s.vat_exempt_sales),0)::text as "vatExemptSales",
             coalesce(sum(s.zero_rated_sales),0)::text as "zeroRatedSales",
             coalesce(sum(s.discount_total-s.vat_exemption)
-              filter (where s.discount_kind is not null),0)::text as "statutoryDiscount",
+              filter (where s.discount_kind=any($6)),0)::text as "statutoryDiscount",
             coalesce(sum(s.total),0)::text as "totalSales",
             count(*) filter (where s.vatable_sales is null)::int as "withoutBreakdown"
            from sales s
            where s.organization_id=$1 and s.branch_id=$2
              and s.status in ('completed','partially_refunded','refunded')
              and ${during('s.completed_at')}`,
-          values,
+          // Other ID discounts are already taken off VATable sales, so they must not count twice.
+          [
+            ...values,
+            STATUTORY_DISCOUNT_KINDS.filter((kind) => STATUTORY_DISCOUNTS[kind].vatExempt),
+          ],
         ),
         database.query(
           `select r.name,count(*)::int as invoices,min(s.receipt_number) as "firstInvoice",

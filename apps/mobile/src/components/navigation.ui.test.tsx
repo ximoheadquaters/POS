@@ -12,7 +12,7 @@ jest.mock(
   '@/providers/session',
   () => ({ useSession: () => ({ session: { access_token: 'test' }, currentUser: mockUser }) }),
   {
-  virtual: true,
+    virtual: true,
   },
 );
 jest.mock(
@@ -22,8 +22,11 @@ jest.mock(
   }),
   { virtual: true },
 );
-jest.mock('expo-router', () => ({ router: { push: jest.fn(), navigate: jest.fn() }, usePathname: () => '/products' }));
-jest.mock('@expo/vector-icons/Feather', () => 'Feather');
+jest.mock('expo-router', () => ({
+  router: { push: jest.fn(), navigate: jest.fn() },
+  usePathname: () => '/products',
+}));
+jest.mock('@/components/icon', () => 'Feather');
 
 // The More screen opens the full page list this way.
 function AllPagesButton() {
@@ -57,7 +60,18 @@ it('keeps module checks for owners and preserves parent permission checks', asyn
     permissions: ['purchasing:read'],
   };
   await hook.rerender({});
+  // Purchasing staff reach their page without also needing stock access.
+  expect(destinations(hook.result.current)).toContain('/purchasing');
+  expect(destinations(hook.result.current)).not.toContain('/(tabs)/inventory');
+
+  mockUser = { ...mockUser, modules: ['purchasing'], permissions: [] };
+  await hook.rerender({});
   expect(destinations(hook.result.current)).not.toContain('/purchasing');
+
+  // The Reports group needs its own permission before any page inside it shows.
+  mockUser = { ...mockUser, modules: ['reports', 'audit'], permissions: ['audit:read'] };
+  await hook.rerender({});
+  expect(destinations(hook.result.current)).not.toContain('/reports/audit');
 });
 
 it('hides quick access with only one allowed route', async () => {
@@ -96,7 +110,12 @@ it('mounts the quick-action bar on Android without browser keyboard events', asy
   Object.defineProperty(window, 'addEventListener', { configurable: true, value: undefined });
   try {
     const screen = await render(
-      <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 400, height: 800 }, insets: { top: 0, right: 0, bottom: 0, left: 0 } }}>
+      <SafeAreaProvider
+        initialMetrics={{
+          frame: { x: 0, y: 0, width: 400, height: 800 },
+          insets: { top: 0, right: 0, bottom: 0, left: 0 },
+        }}
+      >
         <QuickActionBar />
       </SafeAreaProvider>,
     );

@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Platform, Text, View } from 'react-native';
+import { Platform, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -72,14 +73,14 @@ function SaleDetailsContent() {
         backLabel="Sales"
         fallbackHref="/(tabs)/sales"
       />
-      <ScrollView contentContainerClassName="p-5 pb-10">
+      <ScrollView contentContainerClassName="mx-auto w-full max-w-[760px] p-5 pb-10">
         <View className="rounded-2xl bg-white p-5">
           <Text className="text-sm text-slate-500">{sale.branchName}</Text>
           <Text className="mt-1 text-sm text-slate-500">
             {new Date(sale.completedAt).toLocaleString()} · {sale.cashierName}
           </Text>
           <Text className="mt-5 text-3xl font-black text-brand-700">{formatMoney(sale.total)}</Text>
-          <Text className="mt-1 text-xs uppercase text-slate-400">
+          <Text className="mt-1 text-xs capitalize text-slate-400">
             {sale.status.replace('_', ' ')}
           </Text>
         </View>
@@ -88,7 +89,7 @@ function SaleDetailsContent() {
           {sale.items.map((item) => (
             <View key={item.id} className="flex-row border-b border-slate-100 p-4">
               <View className="flex-1">
-                <Text className="font-semibold text-slate-900">{item.productName}</Text>
+                <Text className="text-base font-semibold text-slate-900">{item.productName}</Text>
                 <Text className="mt-1 text-sm text-slate-500">
                   {item.quantity} × {formatMoney(item.unitPrice)}
                   {item.returnedQuantity ? ` · ${item.returnedQuantity} returned` : ''}

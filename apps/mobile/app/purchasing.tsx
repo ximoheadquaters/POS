@@ -1,9 +1,10 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useQuery } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { EmptyState, ErrorState, Header, LoadingState, Screen } from '@/components/ui';
@@ -114,7 +115,7 @@ function PurchasingContent() {
           ) : null
         }
       />
-      <View className="border-b border-slate-200 bg-white px-4 pt-3">
+      <View className="px-4 pt-3">
         <View className="self-center w-full max-w-5xl flex-row flex-wrap gap-2">
           {(
             [
@@ -128,11 +129,11 @@ function PurchasingContent() {
               accessibilityRole="tab"
               accessibilityState={{ selected: section === key }}
               onPress={() => setSection(key)}
-              className={`min-h-14 min-w-0 flex-1 items-center justify-center rounded-t-xl px-1 py-1 ${
-                section === key ? 'border-b-2 border-brand-700 bg-brand-50' : ''
+              className={`min-h-14 min-w-0 flex-1 items-center justify-center rounded-2xl px-1 py-1 ${
+                section === key ? 'bg-white' : 'hover:bg-slate-200'
               }`}
             >
-              <Feather name={icon} size={16} color={section === key ? '#1E5B3F' : '#56625A'} />
+              <Feather name={icon} size={16} color={section === key ? '#123B2A' : '#53655B'} />
               <Text
                 numberOfLines={2}
                 className={`mt-1 text-center text-xs font-medium ${
@@ -146,14 +147,14 @@ function PurchasingContent() {
         </View>
       </View>
       {section === 'orders' ? (
-        <View className="bg-white px-4 py-3">
-          <View className="self-center w-full max-w-5xl flex-row items-center rounded-xl bg-slate-100 px-4">
-            <Feather name="search" size={17} color="#56625A" />
+        <View className="px-4 py-3">
+          <View className="self-center w-full max-w-5xl flex-row items-center rounded-2xl bg-white px-4">
+            <Feather name="search" size={17} color="#53655B" />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search order number or supplier"
-              placeholderTextColor="#56625A"
+              placeholderTextColor="#53655B"
               className="min-h-12 flex-1 px-3 text-slate-900"
             />
           </View>
@@ -174,14 +175,16 @@ function PurchasingContent() {
                     onPress={() =>
                       navigateOnce({ pathname: '/purchase-order/[id]', params: { id: item.id } })
                     }
-                    className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-4 active:bg-brand-50"
+                    className="flex-row items-center rounded-2xl bg-white p-4 active:bg-brand-50"
                   >
                     <View className="mr-4 h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                      <Feather name="file-text" size={19} color="#1E5B3F" />
+                      <Feather name="file-text" size={19} color="#123B2A" />
                     </View>
                     <View className="flex-1">
                       <View className="flex-row flex-wrap items-center gap-2">
-                        <Text className="font-semibold text-slate-900">{item.orderNumber}</Text>
+                        <Text className="text-base font-semibold text-slate-900">
+                          {item.orderNumber}
+                        </Text>
                         <View className={`rounded-full px-2.5 py-1 ${statusColors(item.status)}`}>
                           <Text className="text-xs font-medium">
                             {PURCHASE_STATUS_LABELS[item.status]}
@@ -238,14 +241,14 @@ function PurchasingContent() {
                         },
                       })
                     }
-                    className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-4"
+                    className="flex-row items-center rounded-2xl bg-white p-4"
                   >
                     <View className="mr-4 h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                      <Feather name="truck" size={19} color="#1E5B3F" />
+                      <Feather name="truck" size={19} color="#123B2A" />
                     </View>
                     <View className="flex-1">
                       <View className="flex-row items-center gap-2">
-                        <Text className="font-semibold text-slate-900">{item.name}</Text>
+                        <Text className="text-base font-semibold text-slate-900">{item.name}</Text>
                         {!item.isActive ? (
                           <Text className="rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-500">
                             Disabled
@@ -279,10 +282,10 @@ function PurchasingContent() {
                   <View className="rounded-2xl border border-brand-100 bg-brand-50 p-5">
                     <View className="mb-4 flex-row items-start">
                       <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-white">
-                        <Feather name="corner-up-left" size={18} color="#1E5B3F" />
+                        <Feather name="corner-up-left" size={18} color="#123B2A" />
                       </View>
                       <View className="flex-1">
-                        <Text className="font-semibold text-slate-900">
+                        <Text className="text-base font-semibold text-slate-900">
                           Start A Supplier Return
                         </Text>
                         <Text className="mt-1 text-sm leading-5 text-slate-500">
@@ -329,7 +332,7 @@ function PurchasingContent() {
                             <Feather
                               name="chevron-right"
                               size={16}
-                              color="#1E5B3F"
+                              color="#123B2A"
                               style={{ marginLeft: 6 }}
                             />
                           </Pressable>
@@ -344,7 +347,7 @@ function PurchasingContent() {
                 ) : null}
 
                 <View className="gap-3">
-                  <Text className="text-sm font-semibold uppercase tracking-wider text-slate-500">
+                  <Text className="text-sm font-semibold tracking-normal text-slate-500">
                     Return History
                   </Text>
                   {returns.data?.length ? (
@@ -357,13 +360,15 @@ function PurchasingContent() {
                             params: { id: item.purchaseOrderId },
                           })
                         }
-                        className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-4 active:bg-red-50"
+                        className="flex-row items-center rounded-2xl bg-white p-4 active:bg-red-50"
                       >
                         <View className="mr-4 h-11 w-11 items-center justify-center rounded-xl bg-red-50">
                           <Feather name="corner-up-left" size={19} color="#B42318" />
                         </View>
                         <View className="flex-1">
-                          <Text className="font-semibold text-slate-900">{item.returnNumber}</Text>
+                          <Text className="text-base font-semibold text-slate-900">
+                            {item.returnNumber}
+                          </Text>
                           <Text className="mt-1 text-sm text-slate-600">
                             {item.supplierName} · {item.orderNumber}
                           </Text>

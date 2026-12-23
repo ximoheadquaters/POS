@@ -4,14 +4,14 @@ import {
   useEffect,
   useMemo,
   useState,
-  type ComponentProps,
   type PropsWithChildren,
 } from 'react';
-import { Image, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, usePathname, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import type { ModuleCode, Permission } from '@ximo/shared';
 import ximoIcon from '../../assets/ximo-icon-2.png';
 import { useSession } from '@/providers/session';
@@ -39,7 +39,7 @@ export interface SidebarSubItem {
 export interface SidebarGroup {
   id: string;
   title: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   href?: Href;
   children?: SidebarSubItem[];
   module?: ModuleCode;
@@ -321,7 +321,7 @@ const sidebarSections: SidebarSection[] = [
           },
           {
             title: 'Held sales',
-            href: '/held-sales' as Href,
+            href: '/food/parked-sales' as Href,
             module: 'held_sales',
             permission: 'sales:create',
           },
@@ -520,14 +520,14 @@ function SidebarMenu({ close }: { close(): void }) {
   };
 
   return (
-    <View className="h-full w-64 border-r border-slate-200/80 bg-[#F4F6F3] px-3 pb-4 pt-4">
+    <View className="h-full w-72 bg-slate-50 px-3 pb-4 pt-4">
       {/* Brand Header */}
       <View className="mb-4 flex-row items-center px-2">
         <View className="mr-3 h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-brand-700">
           <Image
             source={ximoIcon}
             resizeMode="contain"
-            style={{ width: 36, height: 36 }}
+            style={{ width: 42, height: 42 }}
             accessibilityLabel="Ximo logo"
           />
         </View>
@@ -549,7 +549,7 @@ function SidebarMenu({ close }: { close(): void }) {
             return (
               <View key={section.sectionTitle ?? sectionIdx} className="mb-3">
                 {section.sectionTitle ? (
-                  <Text className="mb-1.5 px-3 text-[10px] font-extrabold tracking-wider text-slate-400 uppercase">
+                  <Text className="mb-1.5 px-3 text-[12px] font-extrabold tracking-normal text-slate-400">
                     {section.sectionTitle}
                   </Text>
                 ) : null}
@@ -576,21 +576,22 @@ function SidebarMenu({ close }: { close(): void }) {
                           }}
                           className={`min-h-11 flex-row items-center justify-between rounded-xl px-3 py-2.5 border ${
                             isDirectActive
-                              ? 'bg-[#EAF2EE] border-[#DCE8E1]'
-                              : 'border-transparent active:bg-[#F0F4F2]'
+                              ? 'bg-slate-200 border-slate-200'
+                              : 'border-transparent active:bg-[#E2E8E0]'
                           }`}
                         >
                           <View className="flex-row items-center flex-1 pr-2">
                             <Feather
                               name={group.icon}
-                              size={16}
-                              color={isDirectActive ? '#1E5B3F' : '#7B8982'}
+                              size={20}
+                              filled={isDirectActive}
+                              color={isDirectActive ? '#123B2A' : '#53655B'}
                             />
                             <Text
                               className={`ml-3 text-sm ${
                                 isDirectActive
-                                  ? 'font-semibold text-[#1E5B3F]'
-                                  : 'font-medium text-[#66766E]'
+                                  ? 'font-semibold text-brand-700'
+                                  : 'font-medium text-slate-700'
                               }`}
                             >
                               {group.title}
@@ -612,21 +613,22 @@ function SidebarMenu({ close }: { close(): void }) {
                           onPress={() => toggleGroup(group.id)}
                           className={`min-h-11 flex-row items-center justify-between rounded-xl px-3 py-2.5 ${
                             isAnyChildActive && !isExpanded
-                              ? 'bg-[#EAF2EE]'
-                              : 'border-transparent active:bg-[#F0F4F2]'
+                              ? 'bg-[#E2E8E0]'
+                              : 'border-transparent active:bg-[#E2E8E0]'
                           }`}
                         >
                           <View className="flex-row items-center">
                             <Feather
                               name={group.icon}
-                              size={16}
-                              color={isAnyChildActive ? '#1E5B3F' : '#7B8982'}
+                              size={20}
+                              filled={isAnyChildActive}
+                              color={isAnyChildActive ? '#123B2A' : '#53655B'}
                             />
                             <Text
                               className={`ml-3 text-sm ${
                                 isAnyChildActive
-                                  ? 'font-semibold text-[#1E5B3F]'
-                                  : 'font-medium text-[#66766E]'
+                                  ? 'font-semibold text-brand-700'
+                                  : 'font-medium text-slate-700'
                               }`}
                             >
                               {group.title}
@@ -635,13 +637,13 @@ function SidebarMenu({ close }: { close(): void }) {
                           <Feather
                             name={isExpanded ? 'chevron-up' : 'chevron-down'}
                             size={16}
-                            color="#7A857D"
+                            color="#65756B"
                           />
                         </Pressable>
 
-                        {/* Expanded Hierarchy Sub-Items with Tree Connectors */}
+                        {/* Expanded sub-items */}
                         {isExpanded && visibleChildren.length > 0 ? (
-                          <View className="ml-5 mt-1 border-l-2 border-slate-200/80 pl-3.5 gap-1.5 py-1">
+                          <View className="mt-1 gap-1 py-1 pl-8">
                             {visibleChildren.map((subItem) => {
                               const active = isPathActive(pathname, subItem.href);
 
@@ -650,8 +652,6 @@ function SidebarMenu({ close }: { close(): void }) {
                                   key={subItem.title}
                                   className="relative flex-row items-center"
                                 >
-                                  {/* Horizontal Curved Connector Line */}
-                                  <View className="absolute -left-[15px] top-1/2 h-[2px] w-3.5 rounded-full bg-slate-200/90" />
                                   <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={`Go to ${subItem.title}`}
@@ -662,14 +662,14 @@ function SidebarMenu({ close }: { close(): void }) {
                                     }}
                                     className={`min-h-10 flex-1 flex-row items-center justify-between rounded-xl border px-3.5 py-2 ${
                                       active
-                                        ? 'bg-[#EAF2EE] border-[#DCE8E1]'
-                                        : 'border-transparent active:bg-[#F0F4F2]'
+                                        ? 'bg-slate-200 border-slate-200'
+                                        : 'border-transparent active:bg-[#E2E8E0]'
                                     }`}
                                   >
                                     <Text
                                       className={`text-sm ${
                                         active
-                                          ? 'font-semibold text-[#1E5B3F]'
+                                          ? 'font-semibold text-[#123B2A]'
                                           : 'font-medium text-slate-600'
                                       }`}
                                     >
@@ -702,7 +702,7 @@ function SidebarMenu({ close }: { close(): void }) {
 
       {/* User & Branch Footer */}
       <View className="mt-auto border-t border-slate-200/80 pt-3 gap-2">
-        <View className="flex-row items-center justify-between rounded-2xl border border-slate-200/60 bg-white p-3">
+        <View className="flex-row items-center justify-between rounded-2xl bg-white p-3">
           <Pressable
             accessibilityRole="button"
             onPress={() => {
@@ -755,7 +755,7 @@ function SidebarMenu({ close }: { close(): void }) {
 const railTabs: Array<{
   href: Href;
   label: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   /** Sidebar route that grants access, when it differs from the tab's own route. */
   gate?: string;
 }> = [
@@ -793,14 +793,17 @@ function NavigationRail() {
       accessibilityLabel={tab.label}
       accessibilityState={{ selected }}
       onPress={() => navigateOnce(tab.href)}
-      className={`h-16 w-[76px] items-center justify-center gap-1 rounded-[14px] ${
-        selected ? 'bg-brand-50' : 'active:bg-slate-100'
+      className={`h-16 w-[76px] items-center justify-center gap-1 rounded-2xl ${
+        selected ? 'bg-brand-700' : 'hover:bg-slate-200 active:bg-slate-200'
       }`}
     >
-      <Feather name={tab.icon} size={22} color={selected ? '#1E5B3F' : '#56625A'} />
-      <Text
-        className={`text-xs ${selected ? 'font-bold text-brand-700' : 'font-semibold text-slate-500'}`}
-      >
+      <Feather
+        name={tab.icon}
+        filled={selected}
+        size={24}
+        color={selected ? '#FFFFFF' : '#53655B'}
+      />
+      <Text className={`text-xs font-semibold ${selected ? 'text-white' : 'text-slate-500'}`}>
         {tab.label}
       </Text>
     </Pressable>
@@ -808,7 +811,7 @@ function NavigationRail() {
 
   return (
     <View
-      className="h-full w-24 items-center gap-1.5 border-r border-slate-200 bg-white"
+      className="h-full w-[100px] items-center gap-1.5 bg-slate-50"
       style={{ paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }}
     >
       <Pressable
@@ -818,7 +821,7 @@ function NavigationRail() {
         onPress={() => navigateOnce('/(tabs)')}
         className="mb-3 h-12 w-12 items-center justify-center overflow-hidden rounded-[14px] bg-brand-700"
       >
-        <Image source={ximoIcon} resizeMode="contain" style={{ width: 42, height: 42 }} />
+        <Image source={ximoIcon} resizeMode="contain" style={{ width: 50, height: 50 }} />
       </Pressable>
       {tabs.map((tab) => renderTab(tab, tab === active))}
       <View className="flex-1" />

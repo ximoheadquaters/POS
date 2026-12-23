@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { HardwareModuleCode } from '@ximo/shared';
 import { Button, ExpandableSection, Header, LoadingState, Screen } from '@/components/ui';
@@ -136,7 +137,7 @@ function HardwareContent() {
             {/* Informational banner */}
             <View className="flex-row items-center rounded-2xl border border-brand-200 bg-brand-50/80 p-4">
               <View className="mr-3.5 h-10 w-10 items-center justify-center rounded-xl bg-brand-100">
-                <Feather name="cpu" size={18} color="#1E5B3F" />
+                <Feather name="cpu" size={18} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="text-xs font-bold text-brand-950">
@@ -163,7 +164,7 @@ function HardwareContent() {
                 return (
                   <View
                     key={capability.code}
-                    className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                    className="overflow-hidden rounded-2xl bg-white p-5 shadow-sm"
                   >
                     <View className="flex-row items-start justify-between">
                       <View className="mr-3 flex-1 flex-row items-start">
@@ -187,7 +188,7 @@ function HardwareContent() {
                               }`}
                             >
                               <Text
-                                className={`text-[11px] font-bold ${
+                                className={`text-[12px] font-bold ${
                                   ready
                                     ? 'text-emerald-800'
                                     : configured

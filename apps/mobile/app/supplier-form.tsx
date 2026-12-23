@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, Field, Header, Screen } from '@/components/ui';
@@ -66,13 +67,13 @@ function SupplierFormContent() {
       />
       <ScrollView contentContainerClassName="items-center p-4 pb-12">
         <View className="w-full max-w-3xl gap-5">
-          <View className="rounded-2xl border border-slate-200 bg-white p-5">
+          <View className="rounded-2xl bg-white p-5">
             <View className="mb-5 flex-row items-center">
               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name="truck" size={18} color="#1E5B3F" />
+                <Feather name="truck" size={18} color="#123B2A" />
               </View>
               <View className="flex-1">
-                <Text className="font-semibold text-slate-900">Supplier Details</Text>
+                <Text className="text-base font-semibold text-slate-900">Supplier Details</Text>
                 <Text className="mt-1 text-sm text-slate-500">
                   Only the supplier name is required.
                 </Text>
@@ -125,7 +126,7 @@ function SupplierFormContent() {
             accessibilityRole="switch"
             accessibilityState={{ checked: isActive }}
             onPress={() => setIsActive((value) => !value)}
-            className="flex-row items-center rounded-2xl border border-slate-200 bg-white p-5"
+            className="flex-row items-center rounded-2xl bg-white p-5"
           >
             <View
               className={`mr-3 h-7 w-12 justify-center rounded-full px-1 ${

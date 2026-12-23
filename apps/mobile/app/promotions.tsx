@@ -1,20 +1,19 @@
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Modal,
   Platform,
   Pressable,
   StyleSheet,
-  Text,
-  TextInput,
   View,
   KeyboardAvoidingView,
   useWindowDimensions,
 } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { AppSidebarProvider } from '@/components/app-sidebar';
@@ -28,7 +27,12 @@ interface PromotionSummary {
   name: string;
   code?: string;
   description?: string;
-  type: 'combo_bundle' | 'buy_x_get_y' | 'tiered_quantity' | 'percentage_discount' | 'fixed_discount';
+  type:
+    | 'combo_bundle'
+    | 'buy_x_get_y'
+    | 'tiered_quantity'
+    | 'percentage_discount'
+    | 'fixed_discount';
   comboPrice?: string;
   discountPercentage?: string;
   discountAmount?: string;
@@ -63,7 +67,7 @@ const PROMO_TYPES: Array<{
   type: PromoType;
   label: string;
   shortLabel: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   desc: string;
 }> = [
   {
@@ -135,7 +139,8 @@ function PromotionsContent() {
   const hasModule = currentUser?.modules.includes('promotions') ?? false;
   const canManagePromotions = currentUser?.permissions.includes('promotions:manage') ?? false;
   const activeType = PROMO_TYPES.find((item) => item.type === type) ?? PROMO_TYPES[0];
-  const needsProducts = type === 'combo_bundle' || type === 'buy_x_get_y' || type === 'tiered_quantity';
+  const needsProducts =
+    type === 'combo_bundle' || type === 'buy_x_get_y' || type === 'tiered_quantity';
   const branch = activeBranch ?? currentUser?.branches?.[0] ?? null;
 
   useEffect(() => {
@@ -242,7 +247,8 @@ function PromotionsContent() {
 
   const productsQuery = useQuery({
     queryKey: ['promo-product-lookup', branch?.id, debouncedProductSearch],
-    enabled: modalVisible && needsProducts && hasModule && canManagePromotions && Boolean(branch?.id),
+    enabled:
+      modalVisible && needsProducts && hasModule && canManagePromotions && Boolean(branch?.id),
     queryFn: async () => {
       if (!branch?.id) throw new Error('No branch selected');
 
@@ -274,7 +280,8 @@ function PromotionsContent() {
       throw new Error('Add at least one product for the Buy X Get Y deal.');
     }
     if (type === 'percentage_discount') {
-      if (!normalizedDiscountPercentage) throw new Error('Enter a discount percentage before saving.');
+      if (!normalizedDiscountPercentage)
+        throw new Error('Enter a discount percentage before saving.');
       if (!/^(\d{1,2}(\.\d{1,2})?|100(\.0{1,2})?)$/.test(normalizedDiscountPercentage)) {
         throw new Error('Discount percentage must be between 0 and 100.');
       }
@@ -287,12 +294,20 @@ function PromotionsContent() {
     }
     if (type === 'tiered_quantity') {
       if (!normalizedDiscountPercentage && !normalizedDiscountAmount) {
-        throw new Error('Enter a discount percentage (e.g. 10) or fixed discount amount (e.g. 20.00).');
+        throw new Error(
+          'Enter a discount percentage (e.g. 10) or fixed discount amount (e.g. 20.00).',
+        );
       }
-      if (normalizedDiscountPercentage && !/^(\d{1,2}(\.\d{1,2})?|100(\.0{1,2})?)$/.test(normalizedDiscountPercentage)) {
+      if (
+        normalizedDiscountPercentage &&
+        !/^(\d{1,2}(\.\d{1,2})?|100(\.0{1,2})?)$/.test(normalizedDiscountPercentage)
+      ) {
         throw new Error('Discount percentage must be between 0 and 100.');
       }
-      if (normalizedDiscountAmount && !/^(0|[1-9]\d{0,11})\.\d{2}$/.test(normalizedDiscountAmount)) {
+      if (
+        normalizedDiscountAmount &&
+        !/^(0|[1-9]\d{0,11})\.\d{2}$/.test(normalizedDiscountAmount)
+      ) {
         throw new Error('Discount amount must be a valid amount (e.g. 20.00).');
       }
     }
@@ -304,7 +319,8 @@ function PromotionsContent() {
       description: description.trim() || undefined,
       comboPrice: type === 'combo_bundle' ? normalizedComboPrice : undefined,
       discountPercentage:
-        type === 'percentage_discount' || (type === 'tiered_quantity' && normalizedDiscountPercentage)
+        type === 'percentage_discount' ||
+        (type === 'tiered_quantity' && normalizedDiscountPercentage)
           ? normalizedDiscountPercentage
           : undefined,
       discountAmount:
@@ -317,7 +333,8 @@ function PromotionsContent() {
         selectedProducts.length > 0
           ? selectedProducts.map((product) => ({
               productId: product.productId,
-              role: type === 'buy_x_get_y' ? ('trigger_item' as const) : ('combo_component' as const),
+              role:
+                type === 'buy_x_get_y' ? ('trigger_item' as const) : ('combo_component' as const),
               requiredQuantity: product.quantity,
             }))
           : undefined,
@@ -472,34 +489,40 @@ function PromotionsContent() {
       <Header
         title="Promotions & Combos"
         subtitle="Combo deals, BOGO, and discounts"
-        action={canManagePromotions ?
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Create new promotion"
-            onPress={openCreateModal}
-            className="min-h-11 flex-row items-center rounded-xl bg-brand-700 px-4 active:bg-brand-800"
-          >
-            <Feather name="plus" size={16} color="#FFFFFF" />
-            <Text className="ml-1.5 text-sm font-semibold text-white">New</Text>
-          </Pressable>
-        : undefined}
+        action={
+          canManagePromotions ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Create new promotion"
+              onPress={openCreateModal}
+              className="min-h-11 flex-row items-center rounded-xl bg-brand-700 px-4 active:bg-brand-800"
+            >
+              <Feather name="plus" size={16} color="#FFFFFF" />
+              <Text className="ml-1.5 text-sm font-semibold text-white">New</Text>
+            </Pressable>
+          ) : undefined
+        }
       />
 
-      <View className="border-b border-slate-100 bg-white px-4 py-3">
-        <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#56625A" />
+      <View className="px-4 py-3">
+        <View className="min-h-11 flex-row items-center rounded-2xl border-2 border-white bg-white px-3">
+          <Feather name="search" size={17} color="#53655B" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search promotions…"
-            placeholderTextColor="#56625A"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#53655B"
+            selectionColor="#123B2A"
             style={{ outline: 'none' } as object}
             className="ml-2 flex-1 min-h-11 bg-transparent text-sm text-slate-900"
           />
           {search ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setSearch('')}>
-              <Feather name="x" size={16} color="#56625A" />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              onPress={() => setSearch('')}
+            >
+              <Feather name="x" size={16} color="#53655B" />
             </Pressable>
           ) : null}
         </View>
@@ -528,7 +551,7 @@ function PromotionsContent() {
               accessibilityLabel={`Edit ${item.name}`}
               disabled={!canManagePromotions}
               onPress={() => void openEditModal(item)}
-              className="rounded-2xl border border-slate-100 bg-white p-4 active:bg-slate-50"
+              className="rounded-2xl bg-white p-4 active:bg-slate-50"
             >
               <View className="flex-row items-start justify-between gap-3">
                 <View className="flex-1 flex-row items-start gap-3">
@@ -582,39 +605,43 @@ function PromotionsContent() {
                 <Text className="text-xs text-slate-500">
                   {item.itemCount} product{item.itemCount === 1 ? '' : 's'}
                 </Text>
-                {canManagePromotions ? <View className="ml-auto flex-row items-center gap-2">
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={item.isActive ? 'Turn off promotion' : 'Turn on promotion'}
-                    disabled={toggleMutation.isPending}
-                    onPress={(event) => {
-                      event.stopPropagation?.();
-                      toggleMutation.mutate(item.id);
-                    }}
-                    className={`min-h-9 flex-row items-center rounded-xl border px-3 ${
-                      item.isActive
-                        ? 'border-red-200 bg-red-50 active:bg-red-100'
-                        : 'border-emerald-200 bg-emerald-50 active:bg-emerald-100'
-                    }`}
-                  >
-                    <Feather
-                      name="power"
-                      size={13}
-                      color={item.isActive ? '#DC2626' : '#047857'}
-                    />
-                    <Text
-                      className={`ml-1.5 text-xs font-semibold ${
-                        item.isActive ? 'text-red-700' : 'text-emerald-700'
+                {canManagePromotions ? (
+                  <View className="ml-auto flex-row items-center gap-2">
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        item.isActive ? 'Turn off promotion' : 'Turn on promotion'
+                      }
+                      disabled={toggleMutation.isPending}
+                      onPress={(event) => {
+                        event.stopPropagation?.();
+                        toggleMutation.mutate(item.id);
+                      }}
+                      className={`min-h-9 flex-row items-center rounded-xl border px-3 ${
+                        item.isActive
+                          ? 'border-red-200 bg-red-50 active:bg-red-100'
+                          : 'border-emerald-200 bg-emerald-50 active:bg-emerald-100'
                       }`}
                     >
-                      {item.isActive ? 'Turn off' : 'Turn on'}
-                    </Text>
-                  </Pressable>
-                  <View className="min-h-9 flex-row items-center rounded-xl border border-brand-200 bg-brand-50 px-3">
-                    <Feather name="edit-2" size={13} color="#0D5C3A" />
-                    <Text className="ml-1.5 text-xs font-semibold text-brand-800">Edit</Text>
+                      <Feather
+                        name="power"
+                        size={13}
+                        color={item.isActive ? '#DC2626' : '#1B7048'}
+                      />
+                      <Text
+                        className={`ml-1.5 text-xs font-semibold ${
+                          item.isActive ? 'text-red-700' : 'text-emerald-700'
+                        }`}
+                      >
+                        {item.isActive ? 'Turn off' : 'Turn on'}
+                      </Text>
+                    </Pressable>
+                    <View className="min-h-9 flex-row items-center rounded-xl border border-brand-200 bg-brand-50 px-3">
+                      <Feather name="edit-2" size={13} color="#0D5C3A" />
+                      <Text className="ml-1.5 text-xs font-semibold text-brand-800">Edit</Text>
+                    </View>
                   </View>
-                </View> : null}
+                ) : null}
               </View>
             </Pressable>
           );
@@ -707,7 +734,7 @@ function PromotionsContent() {
                         <Feather
                           name={option.icon}
                           size={14}
-                          color={selected ? '#FFFFFF' : '#1E5B3F'}
+                          color={selected ? '#FFFFFF' : '#123B2A'}
                         />
                         <Text
                           className={`ml-1.5 text-sm font-semibold ${
@@ -789,13 +816,13 @@ function PromotionsContent() {
                   </View>
 
                   <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-white px-3">
-                    <Feather name="search" size={16} color="#56625A" />
+                    <Feather name="search" size={16} color="#53655B" />
                     <TextInput
                       value={productSearch}
                       onChangeText={setProductSearch}
                       placeholder="Search name or SKU…"
-                      placeholderTextColor="#56625A"
-                      selectionColor="#1E5B3F"
+                      placeholderTextColor="#53655B"
+                      selectionColor="#123B2A"
                       autoCorrect={false}
                       autoCapitalize="none"
                       returnKeyType="search"
@@ -809,13 +836,15 @@ function PromotionsContent() {
                         onPress={() => setProductSearch('')}
                         hitSlop={8}
                       >
-                        <Feather name="x" size={16} color="#56625A" />
+                        <Feather name="x" size={16} color="#53655B" />
                       </Pressable>
                     ) : null}
                   </View>
 
                   {!branch?.id ? (
-                    <Text className="text-xs text-amber-700">Select a branch before adding products.</Text>
+                    <Text className="text-xs text-amber-700">
+                      Select a branch before adding products.
+                    </Text>
                   ) : productsQuery.isLoading ? (
                     <Text className="text-xs text-slate-500">Loading products…</Text>
                   ) : productsQuery.isError ? (
@@ -834,7 +863,7 @@ function PromotionsContent() {
                   ) : availableProducts.length ? (
                     <View className="gap-1.5">
                       {productsQuery.isFetching ? (
-                        <Text className="text-[11px] text-slate-400">Updating…</Text>
+                        <Text className="text-[12px] text-slate-400">Updating…</Text>
                       ) : null}
                       <View
                         className="rounded-xl border border-slate-200 bg-white"
@@ -888,7 +917,10 @@ function PromotionsContent() {
                           key={product.productId}
                           className="flex-row items-center rounded-xl border border-slate-200 bg-white px-3 py-2.5"
                         >
-                          <Text className="flex-1 pr-2 text-sm font-semibold text-slate-900" numberOfLines={1}>
+                          <Text
+                            className="flex-1 pr-2 text-sm font-semibold text-slate-900"
+                            numberOfLines={1}
+                          >
                             {product.name}
                           </Text>
                           <View className="flex-row items-center gap-1.5">

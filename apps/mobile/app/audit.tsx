@@ -1,16 +1,10 @@
 import { navigateOnce } from '@/lib/navigation';
-import { useMemo, useState, type ComponentProps } from 'react';
-import {
-  Modal,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { useMemo, useState } from 'react';
+import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { useQuery } from '@tanstack/react-query';
 import type { RoleCode } from '@ximo/shared';
 import { api } from '@/lib/api';
@@ -34,7 +28,7 @@ interface AuditLogRecord {
   branchName?: string;
 }
 
-type FeatherName = ComponentProps<typeof Feather>['name'];
+type FeatherName = IconName;
 
 interface DetailRow {
   label: string;
@@ -84,6 +78,8 @@ function actionLabel(action: string): string {
     case 'return.created':
     case 'return.completed':
       return 'Customer refund';
+    case 'sale.offline_exception':
+      return 'Offline sale to check';
     case 'sale.voided':
       return 'Sale voided';
     case 'document.reprinted':
@@ -123,7 +119,7 @@ function actionLabel(action: string): string {
       return 'Settings updated';
     default:
       if (action.startsWith('purchase_order')) return 'Supplier order';
-      return action.replace(/[._]/g, ' ');
+      return action.replace(/[._]/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
   }
 }
 
@@ -214,7 +210,13 @@ function getDetailRows(log: AuditLogRecord): DetailRow[] {
   rows.push({ label: 'Log ID', value: `#${log.id.slice(0, 8)}` });
 
   for (const [key, val] of Object.entries(data)) {
-    if (val === null || val === undefined || val === '' || typeof val === 'object' || key === 'id') {
+    if (
+      val === null ||
+      val === undefined ||
+      val === '' ||
+      typeof val === 'object' ||
+      key === 'id'
+    ) {
       continue;
     }
     rows.push({ label: formatKeyName(key), value: formatValue(key, val) });
@@ -322,9 +324,9 @@ function AuditContent() {
         fallbackHref="/(tabs)/more"
       />
 
-      <View className="gap-2 border-b border-slate-100 bg-white px-4 py-3">
-        <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#56625A" />
+      <View className="mx-auto w-full max-w-6xl gap-2 px-4 py-3">
+        <View className="min-h-11 flex-row items-center rounded-2xl border-2 border-white bg-white px-3">
+          <Feather name="search" size={17} color="#53655B" />
           <TextInput
             value={search}
             onChangeText={(text) => {
@@ -332,8 +334,8 @@ function AuditContent() {
               setPage(1);
             }}
             placeholder="Search staff, action, or details"
-            placeholderTextColor="#56625A"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#53655B"
+            selectionColor="#123B2A"
             style={{ outline: 'none' } as object}
             className="ml-2 min-h-11 flex-1 bg-transparent text-sm text-slate-900"
           />
@@ -346,7 +348,7 @@ function AuditContent() {
                 setPage(1);
               }}
             >
-              <Feather name="x" size={16} color="#56625A" />
+              <Feather name="x" size={16} color="#53655B" />
             </Pressable>
           ) : null}
         </View>
@@ -358,12 +360,12 @@ function AuditContent() {
             className="min-h-11 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2">
-              <Feather name={activeCategory.icon} size={15} color="#1E5B3F" />
+              <Feather name={activeCategory.icon} size={15} color="#123B2A" />
               <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-slate-900">
                 {activeCategory.label}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#56625A" />
+            <Feather name="chevron-down" size={16} color="#53655B" />
           </Pressable>
 
           <Pressable
@@ -372,12 +374,12 @@ function AuditContent() {
             className="min-h-11 min-w-0 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2">
-              <Feather name="user" size={15} color="#1E5B3F" />
+              <Feather name="user" size={15} color="#123B2A" />
               <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-slate-900">
                 {activeRole.label}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#56625A" />
+            <Feather name="chevron-down" size={16} color="#53655B" />
           </Pressable>
 
           <Pressable
@@ -406,7 +408,10 @@ function AuditContent() {
         ) : null}
       </View>
 
-      <ScrollView className="flex-1 bg-[#F4F6F3]" contentContainerClassName="grow px-3 py-3 sm:px-4 sm:py-4">
+      <ScrollView
+        className="flex-1 bg-[#EEF1EC]"
+        contentContainerClassName="grow px-3 py-3 sm:px-4 sm:py-4"
+      >
         <View className="mx-auto w-full max-w-6xl">
           {query.isLoading ? (
             <LoadingState label="Loading Activity…" />
@@ -422,23 +427,27 @@ function AuditContent() {
               }
             />
           ) : isWide ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <ScrollView
+              horizontal
+              contentContainerClassName="grow"
+              showsHorizontalScrollIndicator={false}
+            >
               <View className="min-w-[980px] w-full">
-                <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+                <View className="overflow-hidden rounded-2xl bg-white">
                   <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                    <Text className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="w-[110px] text-[12px] font-semibold tracking-normal text-slate-400">
                       When
                     </Text>
-                    <Text className="w-[140px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="w-[140px] text-[12px] font-semibold tracking-normal text-slate-400">
                       Staff
                     </Text>
-                    <Text className="min-w-0 flex-[1.1] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="min-w-0 flex-[1.1] text-[12px] font-semibold tracking-normal text-slate-400">
                       Action
                     </Text>
-                    <Text className="min-w-0 flex-[1.3] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="min-w-0 flex-[1.3] text-[12px] font-semibold tracking-normal text-slate-400">
                       Details
                     </Text>
-                    <Text className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Text className="w-[110px] text-[12px] font-semibold tracking-normal text-slate-400">
                       Status
                     </Text>
                     <View className="w-[88px]" />
@@ -464,7 +473,7 @@ function AuditContent() {
                           <Text numberOfLines={1} className="text-sm font-medium text-slate-900">
                             {log.actorName}
                           </Text>
-                          <Text numberOfLines={1} className="text-[11px] text-slate-400">
+                          <Text numberOfLines={1} className="text-[12px] text-slate-400">
                             {roleLabel(log.actorRole || 'cashier')}
                           </Text>
                         </View>
@@ -489,7 +498,7 @@ function AuditContent() {
                             <Feather
                               name={negative ? 'x' : 'check'}
                               size={12}
-                              color={negative ? '#B91C1C' : '#1E5B3F'}
+                              color={negative ? '#B91C1C' : '#123B2A'}
                             />
                           </View>
                           <Text
@@ -507,7 +516,7 @@ function AuditContent() {
                           className="min-h-9 w-[88px] flex-row items-center justify-center gap-1 rounded-lg border border-brand-300 bg-white px-2 active:bg-brand-50"
                         >
                           <Text className="text-xs font-semibold text-brand-800">View</Text>
-                          <Feather name="arrow-right" size={13} color="#1E5B3F" />
+                          <Feather name="arrow-right" size={13} color="#123B2A" />
                         </Pressable>
                       </Pressable>
                     );
@@ -536,7 +545,7 @@ function AuditContent() {
               </View>
             </ScrollView>
           ) : (
-            <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <View className="overflow-hidden rounded-2xl bg-white">
               {logs.map((log, index) => {
                 const negative = isNegativeAction(log.action);
                 const target = getTargetSummary(log);
@@ -568,7 +577,7 @@ function AuditContent() {
                           <Feather
                             name={negative ? 'x' : 'check'}
                             size={12}
-                            color={negative ? '#B91C1C' : '#1E5B3F'}
+                            color={negative ? '#B91C1C' : '#123B2A'}
                           />
                         </View>
                         <Text
@@ -589,7 +598,7 @@ function AuditContent() {
                       </Text>
                       <View className="flex-row items-center gap-1 rounded-lg border border-brand-300 px-2.5 py-1.5">
                         <Text className="text-xs font-semibold text-brand-800">View</Text>
-                        <Feather name="arrow-right" size={12} color="#1E5B3F" />
+                        <Feather name="arrow-right" size={12} color="#123B2A" />
                       </View>
                     </View>
                   </Pressable>
@@ -689,7 +698,7 @@ function AuditContent() {
             <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-base font-bold text-slate-900">Category</Text>
               <Pressable onPress={() => setCategoryDropdownOpen(false)}>
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -708,11 +717,7 @@ function AuditContent() {
                     }`}
                   >
                     <View className="flex-row items-center gap-2.5">
-                      <Feather
-                        name={opt.icon}
-                        size={17}
-                        color={selected ? '#1E5B3F' : '#56625A'}
-                      />
+                      <Feather name={opt.icon} size={17} color={selected ? '#123B2A' : '#53655B'} />
                       <Text
                         className={`text-sm ${
                           selected ? 'font-bold text-brand-900' : 'font-medium text-slate-700'
@@ -721,7 +726,7 @@ function AuditContent() {
                         {opt.label}
                       </Text>
                     </View>
-                    {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={16} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}
@@ -745,7 +750,7 @@ function AuditContent() {
             <View className="mb-3 flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-base font-bold text-slate-900">Staff Role</Text>
               <Pressable onPress={() => setRoleDropdownOpen(false)}>
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -770,7 +775,7 @@ function AuditContent() {
                     >
                       {opt.label}
                     </Text>
-                    {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={16} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}

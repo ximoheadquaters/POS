@@ -5,16 +5,15 @@ import {
   Modal,
   Platform,
   Pressable,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useFocusEffect } from 'expo-router';
 import { navigateOnce } from '@/lib/navigation';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { type POSBarcodeItem } from '@ximo/shared';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -252,6 +251,8 @@ export default function PosScreen() {
     staleTime: 30_000,
   });
   const heldCount = heldSalesQuery.data?.length ?? 0;
+
+  const canHold = currentUser?.modules.includes('held_sales') ?? false;
 
   const holdMutation = useMutation({
     mutationFn: () =>
@@ -658,6 +659,8 @@ export default function PosScreen() {
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
   const vat = cartVat(taxedItems);
   const customerLabel = customerId ? (customerName ?? 'Customer linked') : 'Walk-in';
+  // A linked customer stays visible after the feature is turned off, so it can still be removed.
+  const showCustomer = Boolean(customerId) || (currentUser?.modules.includes('customers') ?? false);
   const synced = isOnline && !pendingSales;
   const syncLabel = !isOnline ? 'Offline' : pendingSales ? `${pendingSales} to sync` : 'Online';
   const shiftLabel = [
@@ -741,7 +744,7 @@ export default function PosScreen() {
             className={`flex-row items-center gap-2.5 ${isTablet ? 'px-6 pt-5' : 'px-[18px] pt-4'}`}
           >
             <View className="min-w-0 flex-1">
-              <Text className="text-[22px] font-extrabold tracking-tight text-slate-900">Sell</Text>
+              <Text className="text-[28px] font-bold tracking-tight text-slate-900">Sell</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`${shiftLabel}. Open registers and shifts`}
@@ -750,7 +753,7 @@ export default function PosScreen() {
               >
                 <Text
                   numberOfLines={1}
-                  className={`mt-0.5 text-slate-500 ${isTablet ? 'text-[13px]' : 'text-xs'}`}
+                  className={`mt-0.5 text-slate-500 ${isTablet ? 'text-sm' : 'text-xs'}`}
                 >
                   {shiftLabel}
                 </Text>
@@ -762,10 +765,10 @@ export default function PosScreen() {
                 accessibilityLabel={`Open held sales, ${heldCount} saved`}
                 hitSlop={8}
                 onPress={() => navigateOnce('/food/parked-sales')}
-                className="h-9 flex-row items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 active:bg-slate-100"
+                className="h-11 flex-row items-center gap-2 rounded-xl bg-white px-3.5 hover:bg-brand-50 active:bg-brand-50"
               >
-                <Feather name="bookmark" size={14} color="#1E5B3F" />
-                <Text className="text-[13px] font-semibold text-brand-700">{heldCount} held</Text>
+                <Feather name="bookmark" size={18} color="#123B2A" />
+                <Text className="text-sm font-semibold text-brand-700">{heldCount} held</Text>
               </Pressable>
             ) : null}
             <Pressable
@@ -775,14 +778,14 @@ export default function PosScreen() {
               onPress={() => navigateOnce('/offline-sync')}
               className={`flex-row items-center rounded-full ${
                 isTablet ? 'h-9 gap-2 px-3.5' : 'h-[30px] gap-1.5 px-2.5'
-              } ${synced ? 'bg-brand-50' : 'bg-amber-50'}`}
+              } ${synced ? '' : 'bg-amber-50'}`}
             >
               <View
-                className={`h-2 w-2 rounded-full ${synced ? 'bg-[#2E8B57]' : 'bg-[#B45309]'}`}
+                className={`h-2 w-2 rounded-full ${synced ? 'bg-[#1B7048]' : 'bg-[#B45309]'}`}
               />
               <Text
                 className={`font-semibold ${isTablet ? 'text-[13px]' : 'text-xs'} ${
-                  synced ? 'text-brand-700' : 'text-amber-900'
+                  synced ? 'text-brand-600' : 'text-amber-900'
                 }`}
               >
                 {isTablet && synced ? 'Online · synced' : syncLabel}
@@ -792,13 +795,11 @@ export default function PosScreen() {
 
           <View className={`${isTablet ? 'gap-4 px-6 pt-4' : 'gap-2.5 px-[18px] pt-2.5'}`}>
             <View
-              className={`flex-row items-center border-[1.5px] border-slate-300 bg-white focus-within:border-brand-700 ${
-                isTablet
-                  ? 'h-14 rounded-2xl pl-[18px] pr-3'
-                  : 'h-[50px] rounded-[14px] pl-3.5 pr-1.5'
+              className={`flex-row items-center border-2 border-white bg-white focus-within:border-brand-700 ${
+                isTablet ? 'h-14 rounded-2xl pl-4 pr-2' : 'h-[52px] rounded-2xl pl-3.5 pr-1.5'
               }`}
             >
-              <Feather name="search" size={isTablet ? 20 : 18} color="#56625A" />
+              <Feather name="search" size={22} color="#53655B" />
               <TextInput
                 ref={inputRef}
                 value={search}
@@ -812,8 +813,8 @@ export default function PosScreen() {
                       ? 'Search item or scan barcode'
                       : 'Search or scan'
                 }
-                placeholderTextColor="#7A857D"
-                selectionColor="#1E5B3F"
+                placeholderTextColor="#65756B"
+                selectionColor="#123B2A"
                 returnKeyType={scannerEnabled ? 'done' : 'search'}
                 onSubmitEditing={() => void submitBarcode()}
                 blurOnSubmit={false}
@@ -828,9 +829,9 @@ export default function PosScreen() {
                   onPress={() =>
                     navigateOnce({ pathname: '/product-scan', params: { addToCart: '1' } })
                   }
-                  className="h-9 min-w-9 flex-row items-center justify-center gap-1.5 rounded-[10px] bg-slate-100 px-2.5 active:bg-slate-200"
+                  className="h-10 min-w-10 flex-row items-center justify-center gap-2 rounded-xl px-2 hover:bg-slate-100 active:bg-slate-200"
                 >
-                  <Feather name="maximize" size={16} color="#3F4A43" />
+                  <Feather name="maximize" size={22} color="#3F4A43" />
                   {isTablet ? (
                     <Text className="text-xs font-semibold text-slate-500">
                       {scanPending ? 'Looking up…' : 'Scanner ready'}
@@ -857,14 +858,14 @@ export default function PosScreen() {
                       setCategory(name);
                       focusInput();
                     }}
-                    className={`shrink-0 items-center justify-center rounded-full border ${
-                      isTablet ? 'h-10 px-[18px]' : 'h-9 px-4'
-                    } ${selected ? 'border-brand-700 bg-brand-700' : 'border-slate-300 bg-white'}`}
+                    className={`shrink-0 items-center justify-center rounded-full ${
+                      isTablet ? 'h-11 px-5' : 'h-10 px-4'
+                    } ${selected ? 'bg-slate-900' : 'bg-slate-200 hover:bg-slate-300'}`}
                   >
                     <Text
                       numberOfLines={1}
-                      className={`text-sm ${
-                        selected ? 'font-bold text-white' : 'font-semibold text-slate-900'
+                      className={`text-sm font-semibold ${
+                        selected ? 'text-white' : 'text-slate-900'
                       }`}
                     >
                       {name}
@@ -885,14 +886,14 @@ export default function PosScreen() {
                 key={`products-${productColumns}`}
                 data={tiles}
                 numColumns={productColumns}
-                columnWrapperClassName={isTablet ? 'gap-3' : 'gap-2.5'}
+                columnWrapperClassName={'gap-2.5'}
                 keyExtractor={(item, index) => item?.key ?? `empty-${index}`}
                 onEndReached={() =>
                   category !== 'Combos' && query.hasNextPage && void query.fetchNextPage()
                 }
                 onEndReachedThreshold={0.4}
                 contentContainerClassName={
-                  isTablet ? 'gap-3 px-6 pb-6 pt-4' : 'gap-2.5 px-[18px] pb-4 pt-3'
+                  isTablet ? 'gap-2.5 px-6 pb-6 pt-4' : 'gap-2.5 px-[18px] pb-4 pt-3'
                 }
                 ListEmptyComponent={
                   promotionsQuery.isError && (category === 'All' || category === 'Combos') ? (
@@ -911,7 +912,15 @@ export default function PosScreen() {
                     />
                   )
                 }
-                renderItem={({ item }) => (item ? renderTile(item) : <View className="flex-1" />)}
+                renderItem={({ item }) =>
+                  item ? (
+                    renderTile(item)
+                  ) : (
+                    <View
+                      className={`flex-1 border-2 border-transparent ${isTablet ? 'p-3.5' : 'p-3'}`}
+                    />
+                  )
+                }
               />
             )}
           </View>
@@ -934,14 +943,14 @@ export default function PosScreen() {
                   </Text>
                 </Pressable>
               ) : (
-                <View className="h-[62px] flex-row overflow-hidden rounded-2xl bg-brand-700">
+                <View className="h-[62px] flex-row overflow-hidden rounded-2xl bg-lime">
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={`View or change the ${itemCount} items in this sale`}
                     onPress={() => navigateOnce('/cart')}
-                    className="h-full justify-center pl-[18px] pr-3 active:bg-brand-800"
+                    className="h-full justify-center pl-[18px] pr-3 active:bg-black/10"
                   >
-                    <View className="h-[30px] min-w-[30px] flex-row items-center justify-center gap-0.5 rounded-full bg-white/20 px-2">
+                    <View className="h-[30px] min-w-[30px] flex-row items-center justify-center gap-0.5 rounded-full bg-brand-700 px-2">
                       <Text className="text-sm font-extrabold text-white">{itemCount}</Text>
                       <Feather name="chevron-up" size={14} color="#FFFFFF" />
                     </View>
@@ -951,12 +960,12 @@ export default function PosScreen() {
                     accessibilityLabel={`Charge ${formatMoney(posTotal)}`}
                     disabled={hasStockConflict}
                     onPress={() => navigateOnce('/payment')}
-                    className={`h-full flex-1 flex-row items-center justify-between pr-[18px] active:bg-brand-800 ${
+                    className={`h-full flex-1 flex-row items-center justify-between pr-[18px] active:bg-black/10 ${
                       hasStockConflict ? 'opacity-40' : ''
                     }`}
                   >
-                    <Text className="text-[17px] font-extrabold text-white">Charge</Text>
-                    <Text className="text-[19px] font-extrabold text-white">
+                    <Text className="text-lg font-bold text-slate-900">Charge</Text>
+                    <Text className="text-[20px] font-extrabold text-slate-900">
                       {formatMoney(posTotal)}
                     </Text>
                   </Pressable>
@@ -968,29 +977,31 @@ export default function PosScreen() {
 
         {isTablet ? (
           <View
-            className="border-l border-slate-200 bg-white"
+            className="on-dark my-3 mr-3 overflow-hidden rounded-3xl bg-brand-700"
             style={{ width: width >= 1200 ? 380 : 330 }}
           >
             <View className="flex-row items-center justify-between gap-3 px-[22px] pb-3 pt-5">
-              <Text className="text-lg font-extrabold text-slate-900">Current sale</Text>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Customer: ${customerLabel}. Change`}
-                hitSlop={4}
-                onPress={() => setCustomerPickerVisible(true)}
-                className="h-9 max-w-[180px] flex-row items-center gap-1.5 rounded-[10px] border border-slate-300 px-3 active:bg-slate-100"
-              >
-                <Feather name="user" size={15} color="#15211A" />
-                <Text numberOfLines={1} className="shrink text-[13px] font-semibold text-slate-900">
-                  {customerLabel}
-                </Text>
-              </Pressable>
+              <Text className="text-[20px] font-bold text-white">Current sale</Text>
+              {showCustomer ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Customer: ${customerLabel}. Change`}
+                  hitSlop={4}
+                  onPress={() => setCustomerPickerVisible(true)}
+                  className="h-11 max-w-[180px] flex-row items-center gap-2 rounded-xl border border-white/20 px-3.5 hover:bg-white/10 active:bg-white/10"
+                >
+                  <Feather name="user" size={18} color="#FFFFFF" />
+                  <Text numberOfLines={1} className="shrink text-sm font-semibold text-white">
+                    {customerLabel}
+                  </Text>
+                </Pressable>
+              ) : null}
             </View>
             <ScrollView className="flex-1" contentContainerClassName="px-[22px] pb-3">
               {!items.length ? (
                 <View className="items-center py-16">
-                  <Text className="text-[15px] font-semibold text-slate-900">No items yet</Text>
-                  <Text className="mt-1 text-center text-[13px] text-slate-500">
+                  <Text className="text-[15px] font-semibold text-white">No items yet</Text>
+                  <Text className="mt-1 text-center text-[13px] text-[#B9CCC1]">
                     Tap an item or scan a barcode.
                   </Text>
                 </View>
@@ -1004,28 +1015,25 @@ export default function PosScreen() {
                     return (
                       <View
                         key={key}
-                        className="flex-row items-center gap-2.5 border-b border-slate-100 py-3.5"
+                        className="flex-row items-center gap-2.5 border-b border-white/15 py-3.5"
                       >
                         <View className="min-w-0 flex-1">
-                          <Text
-                            numberOfLines={2}
-                            className="text-[15px] font-semibold text-slate-900"
-                          >
+                          <Text numberOfLines={2} className="text-[15px] font-semibold text-white">
                             {name}
                           </Text>
-                          <Text numberOfLines={2} className="mt-0.5 text-[13px] text-slate-500">
+                          <Text numberOfLines={2} className="mt-0.5 text-[13px] text-[#B9CCC1]">
                             {item.product.isComboBundle
                               ? comboIncludesLabel(item.product.comboComponents)
                               : `${formatMoney(item.product.sellingPrice)} each`}
                           </Text>
                           {activePromo?.appliedProductIds.has(item.product.id) &&
                           !item.product.isComboBundle ? (
-                            <Text className="mt-0.5 text-xs font-semibold text-brand-700">
+                            <Text className="mt-0.5 text-xs font-semibold text-lime">
                               {activePromo.name || 'Discount applied'}
                             </Text>
                           ) : null}
                         </View>
-                        <View className="flex-row items-center gap-1">
+                        <View className="flex-row items-center rounded-xl border border-white/20">
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel={`Less ${name}`}
@@ -1033,12 +1041,13 @@ export default function PosScreen() {
                             onPress={() =>
                               setQuantity(key, item.quantity - quantityStep(item.product))
                             }
-                            className="h-9 w-9 items-center justify-center rounded-[10px] border border-slate-300 bg-white active:bg-slate-100"
+                            className="h-11 w-9 items-center justify-center rounded-xl hover:bg-white/10 active:bg-white/10"
                           >
-                            <Feather name="minus" size={16} color="#15211A" />
+                            <Feather name="minus" size={18} color="#FFFFFF" />
                           </Pressable>
                           <QuantityInput
                             plain
+                            onDark
                             product={item.product}
                             quantity={item.quantity}
                             onChange={(quantity) => setQuantity(key, quantity)}
@@ -1050,12 +1059,12 @@ export default function PosScreen() {
                             onPress={() =>
                               setQuantity(key, item.quantity + quantityStep(item.product))
                             }
-                            className="h-9 w-9 items-center justify-center rounded-[10px] bg-brand-50 active:bg-brand-100"
+                            className="h-11 w-9 items-center justify-center rounded-xl hover:bg-white/10 active:bg-white/10"
                           >
-                            <Feather name="plus" size={16} color="#1E5B3F" />
+                            <Feather name="plus" size={18} color="#FFFFFF" />
                           </Pressable>
                         </View>
-                        <Text className="min-w-[64px] text-right text-[15px] font-bold text-slate-900">
+                        <Text className="min-w-[64px] text-right text-[15px] font-bold text-white">
                           {formatMoney(cartLineTotal(item))}
                         </Text>
                       </View>
@@ -1070,7 +1079,7 @@ export default function PosScreen() {
                       }
                       className="mt-2 min-h-11 justify-center self-start"
                     >
-                      <Text className="text-sm font-semibold text-brand-700">
+                      <Text className="text-sm font-semibold text-lime">
                         + Add discount (Senior / PWD, %)
                       </Text>
                     </Pressable>
@@ -1078,32 +1087,32 @@ export default function PosScreen() {
                 </>
               )}
             </ScrollView>
-            <View className="gap-1.5 border-t border-slate-200 px-[22px] pb-[22px] pt-4">
+            <View className="gap-1.5 px-[22px] pb-[22px] pt-4">
               <View className="flex-row justify-between">
-                <Text className="text-sm text-slate-500">
+                <Text className="text-sm text-[#B9CCC1]">
                   {itemCount} {itemCount === 1 ? 'item' : 'items'}
                 </Text>
-                <Text className="text-sm text-slate-500">{formatMoney(posSubtotal)}</Text>
+                <Text className="text-sm text-[#B9CCC1]">{formatMoney(posSubtotal)}</Text>
               </View>
               {activePromo ? (
                 <View className="flex-row justify-between gap-3">
-                  <Text numberOfLines={1} className="shrink text-[13px] text-brand-700">
+                  <Text numberOfLines={1} className="shrink text-[13px] text-lime">
                     {activePromo.name}
                   </Text>
-                  <Text className="text-[13px] text-brand-700">
+                  <Text className="text-[13px] text-lime">
                     -{formatMoney(activePromo.discountMoney)}
                   </Text>
                 </View>
               ) : null}
               {vat ? (
                 <View className="flex-row justify-between">
-                  <Text className="text-[13px] text-slate-500">{vat.label}</Text>
-                  <Text className="text-[13px] text-slate-500">{formatMoney(vat.amount)}</Text>
+                  <Text className="text-[13px] text-[#B9CCC1]">{vat.label}</Text>
+                  <Text className="text-[13px] text-[#B9CCC1]">{formatMoney(vat.amount)}</Text>
                 </View>
               ) : null}
               <View className="mt-1 flex-row items-baseline justify-between">
-                <Text className="text-base font-bold text-slate-900">Total</Text>
-                <Text className="text-[32px] font-extrabold tracking-tight text-slate-900">
+                <Text className="text-lg font-bold text-white">Total</Text>
+                <Text className="text-[40px] font-bold leading-[48px] tracking-tighter text-white">
                   {formatMoney(posTotal)}
                 </Text>
               </View>
@@ -1116,11 +1125,11 @@ export default function PosScreen() {
                 accessibilityRole="button"
                 disabled={Boolean(activeShift) && (!items.length || hasStockConflict)}
                 onPress={() => navigateOnce(activeShift ? '/payment' : '/registers')}
-                className={`mt-2 h-16 items-center justify-center rounded-2xl bg-brand-700 active:bg-brand-800 ${
+                className={`mt-2 h-16 items-center justify-center rounded-2xl bg-lime hover:opacity-90 active:opacity-80 ${
                   activeShift && (!items.length || hasStockConflict) ? 'opacity-40' : ''
                 }`}
               >
-                <Text className="text-[19px] font-extrabold text-white">
+                <Text className="text-[20px] font-bold text-slate-900">
                   {!activeShift
                     ? 'Open a shift to sell'
                     : items.length
@@ -1129,28 +1138,30 @@ export default function PosScreen() {
                 </Text>
               </Pressable>
               <View className="mt-1 flex-row gap-2">
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={!items.length || !activeShift || holdMutation.isPending}
-                  onPress={() => setHoldModalVisible(true)}
-                  className={`h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 active:bg-slate-100 ${
-                    !items.length || !activeShift ? 'opacity-40' : ''
-                  }`}
-                >
-                  <Text className="text-sm font-semibold text-slate-900">
-                    {holdMutation.isPending ? 'Holding…' : 'Hold sale'}
-                  </Text>
-                </Pressable>
+                {canHold ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={!items.length || !activeShift || holdMutation.isPending}
+                    onPress={() => setHoldModalVisible(true)}
+                    className={`h-12 flex-1 items-center justify-center rounded-2xl border border-white/20 hover:bg-white/10 active:bg-white/10 ${
+                      !items.length || !activeShift ? 'opacity-40' : ''
+                    }`}
+                  >
+                    <Text className="text-sm font-semibold text-white">
+                      {holdMutation.isPending ? 'Holding…' : 'Hold sale'}
+                    </Text>
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Clear sale"
                   disabled={!items.length}
                   onPress={handleClearCart}
-                  className={`h-11 flex-1 items-center justify-center rounded-xl border border-slate-300 active:bg-slate-100 ${
+                  className={`h-12 flex-1 items-center justify-center rounded-2xl border border-white/20 hover:bg-white/10 active:bg-white/10 ${
                     !items.length ? 'opacity-40' : ''
                   }`}
                 >
-                  <Text className="text-sm font-semibold text-[#9A3412]">Clear</Text>
+                  <Text className="text-sm font-semibold text-white">Clear</Text>
                 </Pressable>
               </View>
             </View>

@@ -1,11 +1,19 @@
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { appAlert } from '@/providers/ios-alert';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, Switch, Text, View, useWindowDimensions } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { AppSidebarProvider } from '@/components/app-sidebar';
-import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
+import { Button, ErrorState, Field, Header, LoadingState, Screen, Toggle } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
@@ -146,7 +154,9 @@ function CatalogueContent() {
       await client.cancelQueries({ queryKey });
       const previous = client.getQueryData<MasterItem[]>(queryKey);
       client.setQueryData<MasterItem[]>(queryKey, (items) =>
-        items?.map((entry) => entry.id === item.id ? { ...entry, isActive: !item.isActive } : entry),
+        items?.map((entry) =>
+          entry.id === item.id ? { ...entry, isActive: !item.isActive } : entry,
+        ),
       );
       return { previous, queryKey };
     },
@@ -164,9 +174,7 @@ function CatalogueContent() {
     const needle = search.trim().toLowerCase();
     if (!needle) return data;
     return data.filter((item) =>
-      [item.name, item.description].some((value) =>
-        value?.toLowerCase().includes(needle),
-      ),
+      [item.name, item.description].some((value) => value?.toLowerCase().includes(needle)),
     );
   }, [data, search]);
   const activeCount = data.filter((item) => item.isActive).length;
@@ -186,7 +194,7 @@ function CatalogueContent() {
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="p-4 pb-12">
         <View className="w-full max-w-5xl self-center gap-4">
-          <View className="rounded-2xl border border-slate-200 bg-white p-1">
+          <View className="rounded-2xl bg-white p-1">
             <View className="flex-row gap-1">
               {sections.map((item) => {
                 const active = section === item.key;
@@ -200,7 +208,7 @@ function CatalogueContent() {
                       active ? 'bg-brand-700' : 'active:bg-slate-100'
                     }`}
                   >
-                    <Feather name={item.icon} size={15} color={active ? '#FFFFFF' : '#56625A'} />
+                    <Feather name={item.icon} size={15} color={active ? '#FFFFFF' : '#53655B'} />
                     <Text
                       numberOfLines={1}
                       className={`ml-2 text-xs font-semibold sm:text-sm ${
@@ -215,11 +223,11 @@ function CatalogueContent() {
             </View>
           </View>
 
-          <View className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <View className="rounded-2xl bg-white p-4 sm:p-5">
             <View className="gap-4 md:flex-row md:items-center">
               <View className="flex-row items-center md:flex-1">
                 <View className="h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                  <Feather name={selected.icon} size={21} color="#1E5B3F" />
+                  <Feather name={selected.icon} size={21} color="#123B2A" />
                 </View>
                 <View className="ml-3 flex-1">
                   <Text className="text-lg font-semibold text-slate-900">{selected.label}</Text>
@@ -232,13 +240,13 @@ function CatalogueContent() {
               <View className="flex-row gap-2">
                 <View className="min-w-20 rounded-xl bg-brand-50 px-3 py-2">
                   <Text className="text-lg font-semibold text-brand-800">{activeCount}</Text>
-                  <Text className="text-[10px] font-medium uppercase tracking-wider text-brand-700">
+                  <Text className="text-[12px] font-medium tracking-normal text-brand-700">
                     Active
                   </Text>
                 </View>
                 <View className="min-w-20 rounded-xl bg-slate-100 px-3 py-2">
                   <Text className="text-lg font-semibold text-slate-700">{inactiveCount}</Text>
-                  <Text className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+                  <Text className="text-[12px] font-medium tracking-normal text-slate-500">
                     Inactive
                   </Text>
                 </View>
@@ -265,11 +273,11 @@ function CatalogueContent() {
           </View>
 
           {query.isLoading ? (
-            <View className="min-h-64 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-64 rounded-2xl bg-white">
               <LoadingState label={`Loading ${selected.label.toLowerCase()}…`} />
             </View>
           ) : query.isError ? (
-            <View className="min-h-64 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-64 rounded-2xl bg-white">
               <ErrorState message={query.error.message} retry={() => void query.refetch()} />
             </View>
           ) : filteredData.length ? (
@@ -290,7 +298,7 @@ function CatalogueContent() {
                       <Feather
                         name={selected.icon}
                         size={18}
-                        color={item.isActive ? '#1E5B3F' : '#7A857D'}
+                        color={item.isActive ? '#123B2A' : '#65756B'}
                       />
                     </View>
                     <View className="ml-3 flex-1 pr-2">
@@ -302,7 +310,7 @@ function CatalogueContent() {
                           }`}
                         >
                           <Text
-                            className={`text-[10px] font-semibold ${
+                            className={`text-[12px] font-semibold ${
                               item.isActive ? 'text-brand-700' : 'text-slate-500'
                             }`}
                           >
@@ -321,12 +329,10 @@ function CatalogueContent() {
                   {editable ? (
                     <View className="mt-4 flex-row items-center border-t border-slate-100 pt-3">
                       <View className="flex-1 flex-row items-center">
-                        <Switch
+                        <Toggle
                           value={item.isActive}
                           disabled={toggle.isPending}
                           onValueChange={() => toggle.mutate(item)}
-                          trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                          thumbColor={item.isActive ? '#1E5B3F' : '#FFFFFF'}
                         />
                         <Text className="ml-2 text-xs font-medium text-slate-500">
                           {item.isActive ? 'Enabled for products' : 'Hidden from selection'}
@@ -347,12 +353,14 @@ function CatalogueContent() {
               ))}
             </View>
           ) : (
-            <View className="min-h-64 items-center justify-center rounded-2xl border border-slate-200 bg-white p-8">
+            <View className="min-h-64 items-center justify-center rounded-2xl bg-white p-8">
               <View className="h-14 w-14 items-center justify-center rounded-2xl bg-slate-100">
-                <Feather name={search ? 'search' : selected.icon} size={24} color="#7A857D" />
+                <Feather name={search ? 'search' : selected.icon} size={24} color="#65756B" />
               </View>
               <Text className="mt-4 text-base font-semibold text-slate-900">
-                {search ? `No ${selected.label.toLowerCase()} found` : `No ${selected.label.toLowerCase()} yet`}
+                {search
+                  ? `No ${selected.label.toLowerCase()} found`
+                  : `No ${selected.label.toLowerCase()} yet`}
               </Text>
               <Text className="mt-1 max-w-sm text-center text-xs leading-5 text-slate-500">
                 {search
@@ -369,30 +377,33 @@ function CatalogueContent() {
         </View>
       </ScrollView>
 
-      <Modal
-        visible={formOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={closeForm}
-      >
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 items-center justify-end bg-black/45 p-0 sm:justify-center sm:p-6">
+      <Modal visible={formOpen} transparent animationType="fade" onRequestClose={closeForm}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          className="flex-1 items-center justify-end bg-black/45 p-0 sm:justify-center sm:p-6"
+        >
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Close Form"
             onPress={closeForm}
             className="absolute inset-0"
           />
-          <View style={{ maxHeight: Math.min(windowHeight * 0.86, 680) }} className="w-full max-w-lg overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl">
+          <View
+            style={{ maxHeight: Math.min(windowHeight * 0.86, 680) }}
+            className="w-full max-w-lg overflow-hidden rounded-t-3xl bg-white sm:rounded-3xl"
+          >
             <View className="flex-row items-center border-b border-slate-100 p-5">
               <View className="h-11 w-11 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name={selected.icon} size={19} color="#1E5B3F" />
+                <Feather name={selected.icon} size={19} color="#123B2A" />
               </View>
               <View className="ml-3 flex-1">
                 <Text className="text-lg font-semibold text-slate-900">
                   {editing ? `Edit ${selected.singular}` : `New ${selected.singular}`}
                 </Text>
                 <Text className="mt-0.5 text-xs text-slate-500">
-                  {editing ? 'Update the details used across your catalog.' : `Add a ${selected.singular.toLowerCase()} for product setup.`}
+                  {editing
+                    ? 'Update the details used across your catalog.'
+                    : `Add a ${selected.singular.toLowerCase()} for product setup.`}
                 </Text>
               </View>
               <Pressable
@@ -422,12 +433,18 @@ function CatalogueContent() {
                 label={`${selected.singular} name`}
                 value={name}
                 onChangeText={setName}
-                placeholder={section === 'categories' ? 'For example: Beverages' : section === 'brands' ? 'For example: Coca-Cola' : 'For example: Tray'}
+                placeholder={
+                  section === 'categories'
+                    ? 'For example: Beverages'
+                    : section === 'brands'
+                      ? 'For example: Coca-Cola'
+                      : 'For example: Tray'
+                }
               />
 
               {section === 'units' ? (
                 <>
-                  <Text className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600">
+                  <Text className="mb-1.5 text-xs font-semibold tracking-normal text-slate-600">
                     Quantity Behavior
                   </Text>
                   <View className="mb-3 flex-row rounded-xl bg-slate-100 p-1">
@@ -443,7 +460,9 @@ function CatalogueContent() {
                             active ? 'bg-brand-700' : ''
                           }`}
                         >
-                          <Text className={`text-sm font-semibold capitalize ${active ? 'text-white' : 'text-slate-600'}`}>
+                          <Text
+                            className={`text-sm font-semibold capitalize ${active ? 'text-white' : 'text-slate-600'}`}
+                          >
                             {value}
                           </Text>
                         </Pressable>
@@ -451,7 +470,8 @@ function CatalogueContent() {
                     })}
                   </View>
                   <Text className="mb-3 text-xs leading-5 text-slate-500">
-                    Discrete units use whole quantities, while decimal units support values such as 0.25 kg or 125 ml.
+                    Discrete units use whole quantities, while decimal units support values such as
+                    0.25 kg or 125 ml.
                   </Text>
                   <Field
                     label="Default Quantity Step"
@@ -479,7 +499,13 @@ function CatalogueContent() {
                 </View>
                 <View className="flex-[2]">
                   <Button
-                    title={save.isPending ? 'Saving…' : editing ? 'Save Changes' : `Create ${selected.singular.toLowerCase()}`}
+                    title={
+                      save.isPending
+                        ? 'Saving…'
+                        : editing
+                          ? 'Save Changes'
+                          : `Create ${selected.singular.toLowerCase()}`
+                    }
                     disabled={save.isPending || !canSave}
                     onPress={() => save.mutate()}
                   />

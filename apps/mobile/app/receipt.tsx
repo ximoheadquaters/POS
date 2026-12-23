@@ -1,7 +1,8 @@
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -178,7 +179,7 @@ export default function ReceiptScreen() {
         <View className="mx-auto w-full max-w-md">
           <View className="items-center gap-1.5 pb-3.5">
             <View className="h-14 w-14 items-center justify-center rounded-full bg-brand-50">
-              <Feather name="check" size={28} color="#1E5B3F" />
+              <Feather name="check" size={28} color="#123B2A" />
             </View>
             <Text className="mt-1 text-xl font-extrabold text-slate-900">
               {offline ? 'Sale saved offline' : viewing ? 'Receipt' : 'Sale complete'}
@@ -205,7 +206,7 @@ export default function ReceiptScreen() {
           ) : receipt ? (
             <InvoicePaper invoice={receipt} />
           ) : (
-            <View className="h-64 rounded-2xl border border-slate-200 bg-white" />
+            <View className="h-64 rounded-2xl bg-white" />
           )}
         </View>
       </ScrollView>
@@ -247,7 +248,7 @@ export default function ReceiptScreen() {
                   action.disabled ? 'opacity-40' : ''
                 }`}
               >
-                <Feather name={action.icon} size={18} color="#15211A" />
+                <Feather name={action.icon} size={18} color="#10261C" />
                 <Text className="text-[15px] font-bold text-slate-900">{action.label}</Text>
               </Pressable>
             ))}

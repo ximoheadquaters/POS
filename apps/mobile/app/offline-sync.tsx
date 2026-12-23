@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { FlatList, Pressable, Text, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useFocusEffect } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, Header, Screen } from '@/components/ui';
 import {
@@ -60,10 +61,10 @@ function OfflineSyncContent() {
         backLabel="More"
         fallbackHref="/(tabs)/more"
       />
-      <View className="border-b border-slate-200 bg-white p-4">
+      <View className="p-4">
         <View className="mx-auto w-full max-w-[720px] rounded-2xl bg-brand-50 p-4">
           <View className="flex-row items-center">
-            <Feather name={isOnline ? 'wifi' : 'wifi-off'} size={20} color="#1E5B3F" />
+            <Feather name={isOnline ? 'wifi' : 'wifi-off'} size={20} color="#123B2A" />
             <View className="ml-3 flex-1">
               <Text className="font-medium text-brand-900">
                 {isOnline ? 'Online and ready to sync' : 'Working from saved branch data'}
@@ -89,7 +90,7 @@ function OfflineSyncContent() {
         contentContainerClassName="mx-auto w-full max-w-[720px] gap-2 p-4 pb-12"
         ListEmptyComponent={
           <View className="items-center py-16">
-            <Feather name="check-circle" size={38} color="#1E5B3F" />
+            <Feather name="check-circle" size={38} color="#123B2A" />
             <Text className="mt-3 font-medium text-slate-800">Everything Is Synchronized</Text>
             <Text className="mt-1 text-sm text-slate-500">There are no offline sales waiting.</Text>
           </View>

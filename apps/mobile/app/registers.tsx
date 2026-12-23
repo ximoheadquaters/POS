@@ -1,10 +1,11 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useFocusEffect } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { minorToMoney, moneyToMinor } from '@ximo/shared';
 import { api } from '@/lib/api';
@@ -61,9 +62,7 @@ function validMoney(value: string) {
 
 function SectionLabel({ children }: { children: string }) {
   return (
-    <Text className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
-      {children}
-    </Text>
+    <Text className="mb-3 text-xs font-semibold tracking-normal text-slate-500">{children}</Text>
   );
 }
 
@@ -394,11 +393,11 @@ function RegistersContent() {
           {shift ? (
             <>
               <SectionLabel>Active Shift</SectionLabel>
-              <View className="mb-7 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <View className="mb-7 overflow-hidden rounded-2xl bg-white">
                 <View className="flex-row items-start justify-between p-5">
                   <View className="mr-4 flex-1 flex-row items-center">
                     <View className="mr-3 h-11 w-11 items-center justify-center rounded-2xl bg-brand-50">
-                      <Feather name="briefcase" size={20} color="#1E5B3F" />
+                      <Feather name="briefcase" size={20} color="#123B2A" />
                     </View>
                     <View className="flex-1">
                       <Text className="text-lg font-semibold text-slate-950">
@@ -411,24 +410,24 @@ function RegistersContent() {
                     </View>
                   </View>
                   <View className="flex-row items-center rounded-full bg-emerald-50 px-3 py-2">
-                    <View className="mr-2 h-2 w-2 rounded-full bg-emerald-600" />
+                    <View className="mr-2 h-2 w-2 rounded-full bg-brand-700" />
                     <Text className="text-xs font-medium text-emerald-800">Open</Text>
                   </View>
                 </View>
 
                 {shiftDetail ? (
                   <View className="border-t border-slate-100 bg-slate-50/80 p-5">
-                    <Text className="mb-3 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                    <Text className="mb-3 text-xs font-semibold tracking-normal text-slate-500">
                       Live Drawer Balance
                     </Text>
                     <View className="flex-row flex-wrap gap-2">
-                      <View className="w-[48%] rounded-2xl border border-slate-200/60 bg-white p-3">
+                      <View className="w-[48%] rounded-2xl bg-white p-3">
                         <Text className="text-xs text-slate-500">Starting Cash</Text>
                         <Text className="mt-1 text-base font-semibold text-slate-900">
                           {formatMoney(shiftDetail.startingCash)}
                         </Text>
                       </View>
-                      <View className="w-[48%] rounded-2xl border border-slate-200/60 bg-white p-3">
+                      <View className="w-[48%] rounded-2xl bg-white p-3">
                         <Text className="text-xs text-slate-500">
                           Cash Sales ({shiftDetail.transactions})
                         </Text>
@@ -436,7 +435,7 @@ function RegistersContent() {
                           +{formatMoney(shiftDetail.cashSales)}
                         </Text>
                       </View>
-                      <View className="w-[48%] rounded-2xl border border-slate-200/60 bg-white p-3">
+                      <View className="w-[48%] rounded-2xl bg-white p-3">
                         <Text className="text-xs text-slate-500">Net Cash Moved</Text>
                         <Text className="mt-1 text-base font-semibold text-slate-900">
                           {formatMoney(
@@ -461,8 +460,8 @@ function RegistersContent() {
                 {canMoveCash ? (
                   <View className="border-t border-slate-100 p-5">
                     <View className="mb-3 flex-row items-center">
-                      <Feather name="repeat" size={15} color="#56625A" />
-                      <Text className="ml-2 text-xs font-semibold uppercase tracking-widest text-slate-500">
+                      <Feather name="repeat" size={15} color="#53655B" />
+                      <Text className="ml-2 text-xs font-semibold tracking-normal text-slate-500">
                         Cash Movement
                       </Text>
                     </View>
@@ -487,7 +486,7 @@ function RegistersContent() {
                             <Feather
                               name={cashIn ? 'arrow-down-left' : 'arrow-up-right'}
                               size={16}
-                              color={selected ? '#FFFFFF' : '#56625A'}
+                              color={selected ? '#FFFFFF' : '#53655B'}
                             />
                             <Text
                               className={`ml-2 text-sm font-medium ${
@@ -556,10 +555,10 @@ function RegistersContent() {
               {canCloseShift ? (
                 <>
                   <SectionLabel>Close Shift</SectionLabel>
-                  <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
+                  <View className="mb-7 rounded-2xl bg-white p-5">
                     <View className="mb-4 flex-row items-start">
                       <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-slate-100">
-                        <Feather name="archive" size={18} color="#56625A" />
+                        <Feather name="archive" size={18} color="#53655B" />
                       </View>
                       <View className="flex-1">
                         <Text className="font-medium text-slate-900">
@@ -610,10 +609,10 @@ function RegistersContent() {
           ) : (
             <>
               <SectionLabel>Step 1 · Starting Cash</SectionLabel>
-              <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
+              <View className="mb-7 rounded-2xl bg-white p-5">
                 <View className="mb-4 flex-row items-start">
                   <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                    <Feather name="inbox" size={18} color="#1E5B3F" />
+                    <Feather name="inbox" size={18} color="#123B2A" />
                   </View>
                   <View className="flex-1">
                     <Text className="font-medium text-slate-900">Count The Opening Drawer</Text>
@@ -636,7 +635,7 @@ function RegistersContent() {
                 />
               </View>
               {canAssignCashier ? (
-                <View className="mb-7 rounded-2xl border border-slate-200 bg-white p-5">
+                <View className="mb-7 rounded-2xl bg-white p-5">
                   <SectionLabel>Open shift for</SectionLabel>
                   <Pressable
                     accessibilityRole="button"
@@ -668,7 +667,7 @@ function RegistersContent() {
           )}
 
           <View className="mb-3 flex-row items-center justify-between">
-            <Text className="text-xs font-semibold uppercase tracking-widest text-slate-500">
+            <Text className="text-xs font-semibold tracking-normal text-slate-500">
               {shift ? 'Registers' : 'Step 2 · Choose a register'}
             </Text>
             {canManageRegisters ? (
@@ -683,7 +682,7 @@ function RegistersContent() {
                 }}
                 className="flex-row items-center gap-1.5 rounded-xl bg-brand-50 px-3 py-1.5 active:bg-brand-100"
               >
-                <Feather name="plus-circle" size={14} color="#1E5B3F" />
+                <Feather name="plus-circle" size={14} color="#123B2A" />
                 <Text className="text-xs font-semibold text-brand-800">+ Add Counter</Text>
               </Pressable>
             ) : null}
@@ -697,11 +696,11 @@ function RegistersContent() {
             </Pressable>
           </View>
           {query.isLoading ? (
-            <View className="min-h-40 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-40 rounded-2xl bg-white">
               <LoadingState label="Loading Registers…" />
             </View>
           ) : query.isError ? (
-            <View className="min-h-40 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-40 rounded-2xl bg-white">
               <ErrorState message={query.error.message} retry={() => void query.refetch()} />
             </View>
           ) : query.data?.length ? (
@@ -747,7 +746,7 @@ function RegistersContent() {
                       <Feather
                         name="credit-card"
                         size={19}
-                        color={current ? '#1E5B3F' : '#56625A'}
+                        color={current ? '#123B2A' : '#53655B'}
                       />
                     </View>
                     <View className="flex-1">
@@ -755,9 +754,7 @@ function RegistersContent() {
                         <Text className="font-medium text-slate-950">{register.name}</Text>
                         {current ? (
                           <View className="ml-2 rounded-full bg-brand-50 px-2 py-1">
-                            <Text className="text-[10px] font-medium uppercase text-brand-700">
-                              Open
-                            </Text>
+                            <Text className="text-[12px] font-medium text-brand-700">Open</Text>
                           </View>
                         ) : null}
                       </View>
@@ -765,7 +762,7 @@ function RegistersContent() {
                         {register.code} · {status}
                       </Text>
                     </View>
-                    {!disabled ? <Feather name="chevron-right" size={20} color="#1E5B3F" /> : null}
+                    {!disabled ? <Feather name="chevron-right" size={20} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}
@@ -813,12 +810,12 @@ function RegistersContent() {
               </Pressable>
             </View>
             <View className="mb-5 rounded-2xl bg-slate-50 p-4">
-              <Text className="text-xs uppercase tracking-wider text-slate-500">Register</Text>
+              <Text className="text-xs tracking-normal text-slate-500">Register</Text>
               <Text className="mt-1 font-medium text-slate-900">
                 {shift?.registerName ?? 'Active register'}
               </Text>
               <View className="my-3 h-px bg-slate-200" />
-              <Text className="text-xs uppercase tracking-wider text-slate-500">Counted Cash</Text>
+              <Text className="text-xs tracking-normal text-slate-500">Counted Cash</Text>
               <Text className="mt-1 text-xl font-semibold text-slate-950">
                 {formatMoney(actualCash || '0')}
               </Text>

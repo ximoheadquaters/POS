@@ -1,5 +1,6 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
@@ -99,7 +100,7 @@ function ShiftReportDetailContent() {
             </View>
           ))}
         </View>
-        <Text className="mb-2 mt-7 font-semibold text-slate-900">Payment Breakdown</Text>
+        <Text className="mb-2 mt-7 text-base font-semibold text-slate-900">Payment Breakdown</Text>
         {shift.payments.map((payment) => (
           <View
             key={payment.method}
@@ -109,7 +110,10 @@ function ShiftReportDetailContent() {
             <Text className="font-medium">{formatMoney(payment.payments)}</Text>
           </View>
         ))}
-        <Text className="mb-2 mt-7 font-semibold text-slate-900">Cash Movements</Text>
+        {shift.payments.length === 0 ? (
+          <Text className="text-sm text-slate-500">No Payments</Text>
+        ) : null}
+        <Text className="mb-2 mt-7 text-base font-semibold text-slate-900">Cash Movements</Text>
         {shift.movements.length ? (
           shift.movements.map((movement) => (
             <View key={movement.id} className="mb-2 rounded-xl bg-white p-4">
@@ -126,14 +130,15 @@ function ShiftReportDetailContent() {
                 </Text>
               ) : null}
               <Text className="mt-1 text-xs text-slate-500">
-                {movement.reason} · {new Date(movement.createdAt).toLocaleString()} · {movement.createdBy}
+                {movement.reason} · {new Date(movement.createdAt).toLocaleString()} ·{' '}
+                {movement.createdBy}
               </Text>
             </View>
           ))
         ) : (
           <Text className="text-sm text-slate-500">No Cash Movements</Text>
         )}
-        <Text className="mb-2 mt-7 font-semibold text-slate-900">Sales Invoices</Text>
+        <Text className="mb-2 mt-7 text-base font-semibold text-slate-900">Sales Invoices</Text>
         {shift.sales?.length ? (
           shift.sales.map((sale) => (
             <Pressable
@@ -150,7 +155,10 @@ function ShiftReportDetailContent() {
                 {sale.receiptNumber}
               </Text>
               <View className="mt-3 flex-row items-center justify-between gap-3">
-                <Text numberOfLines={1} className="min-w-0 flex-1 text-xs capitalize text-slate-500">
+                <Text
+                  numberOfLines={1}
+                  className="min-w-0 flex-1 text-xs capitalize text-slate-500"
+                >
                   {new Date(sale.completedAt).toLocaleString()} · {sale.status.replace('_', ' ')}
                 </Text>
                 <Text className="shrink-0 text-xs font-semibold text-brand-700">View</Text>
@@ -160,7 +168,9 @@ function ShiftReportDetailContent() {
         ) : (
           <Text className="text-sm text-slate-500">No Sales Transactions</Text>
         )}
-        <Text className="mb-2 mt-7 font-semibold text-slate-900">Refunds In This Shift</Text>
+        <Text className="mb-2 mt-7 text-base font-semibold text-slate-900">
+          Refunds In This Shift
+        </Text>
         {shift.refunds.length ? (
           shift.refunds.map((refund) => (
             <View key={refund.id} className="mb-2 flex-row justify-between rounded-xl bg-white p-4">

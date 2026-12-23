@@ -87,7 +87,7 @@ export function authenticate(db: Queryable, verifyToken: VerifyToken) {
       ) {
         throw forbidden(
           'SUBSCRIPTION_EXPIRED',
-          'Your subscription has expired. Renew it from Billing on the Ximo website to continue.',
+          'Your license has ended. Contact Ximo to continue.',
         );
       }
       const [effectiveModules, platformAccess] = await Promise.all([

@@ -1,4 +1,5 @@
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/text';
 import { formatMoney } from '@/lib/format';
 import type { ReportsWorkspace } from '@/lib/report-types';
 import { changePercent, dailySales, shareOf, shortAmount } from '@/lib/sales-summary';
@@ -8,7 +9,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   card: 'Card',
   ewallet: 'E-wallet',
 };
-const PAYMENT_COLORS = ['#1E5B3F', '#1D4ED8', '#B45309', '#56625A'];
+const PAYMENT_COLORS = ['#123B2A', '#1D4ED8', '#B45309', '#53655B'];
 
 function paymentLabel(method: string): string {
   const text = PAYMENT_LABELS[method] ?? method.replaceAll('_', ' ');
@@ -39,7 +40,7 @@ export function SalesSummary({
 
   return (
     <View className="gap-3">
-      <View className="rounded-2xl border border-slate-200 bg-white p-4">
+      <View className="rounded-2xl bg-white p-4">
         <View className="flex-row flex-wrap items-end justify-between gap-2">
           <View>
             <Text className="text-[13px] font-semibold text-slate-500">Total sales</Text>
@@ -82,7 +83,7 @@ export function SalesSummary({
                 >
                   <View className="h-[110px] w-full items-center justify-end">
                     {showEveryLabel ? (
-                      <Text numberOfLines={1} className="mb-1 text-[11px] font-bold text-slate-700">
+                      <Text numberOfLines={1} className="mb-1 text-[12px] font-bold text-slate-700">
                         {day.sales > 0 ? shortAmount(day.sales) : ''}
                       </Text>
                     ) : null}
@@ -97,7 +98,7 @@ export function SalesSummary({
                     {showDate ? (
                       <Text
                         numberOfLines={1}
-                        className="text-[11px] font-semibold text-slate-500"
+                        className="text-[12px] font-semibold text-slate-500"
                         style={showEveryLabel ? undefined : { width: 48, textAlign: 'center' }}
                       >
                         {showEveryLabel ? day.weekday : day.label}
@@ -112,7 +113,7 @@ export function SalesSummary({
       </View>
 
       {payments.length && paymentTotal > 0 ? (
-        <View className="gap-2.5 rounded-2xl border border-slate-200 bg-white p-4">
+        <View className="gap-2.5 rounded-2xl bg-white p-4">
           <Text className="text-[15px] font-extrabold text-slate-900">How customers paid</Text>
           <View className="h-3.5 flex-row overflow-hidden rounded-full" style={{ gap: 2 }}>
             {payments.map((row, index) => (
@@ -142,7 +143,7 @@ export function SalesSummary({
       ) : null}
 
       {categories.length ? (
-        <View className="rounded-2xl border border-slate-200 bg-white px-4 pb-1 pt-3.5">
+        <View className="rounded-2xl bg-white px-4 pb-1 pt-3.5">
           <Text className="pb-2.5 text-[15px] font-extrabold text-slate-900">By category</Text>
           {categories.slice(0, 8).map((row) => (
             <View

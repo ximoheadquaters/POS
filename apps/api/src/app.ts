@@ -41,12 +41,22 @@ import { usersRouter } from './modules/users/routes.js';
 import { forbidden, serviceUnavailable } from './shared/errors.js';
 import { sendData } from './shared/http.js';
 
+export interface ServerConnectionInfo {
+  storeCode: string;
+  supabaseUrl: string;
+  /** The public key, which is safe to send to the app. Never the service role key. */
+  anonKey: string;
+  version: string;
+}
+
 export interface AppDependencies {
   database: Database;
   verifyToken: VerifyToken;
   authActions: AuthActions;
   assetStorage?: AssetStorage;
   invoiceSupplier?: InvoiceSupplier;
+  /** Public details the app needs to sign in to this server. */
+  connection?: ServerConnectionInfo | undefined;
   /**
    * Routes that require a server-only integration and therefore cannot safely
    * run in the loopback fallback API.
@@ -95,6 +105,15 @@ export function createApp(dependencies: AppDependencies) {
   app.get('/health', async (_request, response) => {
     await dependencies.database.query('select 1');
     sendData(response, { status: 'ok' });
+  });
+
+  // The app calls this once, after it finds the server address from the store code.
+  app.get('/api/v1/connect', (_request, response, next) => {
+    if (!dependencies.connection) {
+      next(serviceUnavailable('CONNECT_UNAVAILABLE', 'This server does not accept store codes'));
+      return;
+    }
+    sendData(response, dependencies.connection);
   });
 
   const auth = express.Router();

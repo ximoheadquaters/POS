@@ -26,6 +26,7 @@ export function salesRouter(database: Database, invoiceSupplier?: InvoiceSupplie
   // POST /sales/hold -> Park / Hold an active cart
   router.post(
     '/hold',
+    requireModule('held_sales'),
     requirePermission('sales:create'),
     requireBranchAccess('body'),
     validateBody(holdSaleSchema),

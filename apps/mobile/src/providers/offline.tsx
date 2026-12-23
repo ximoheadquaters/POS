@@ -1,5 +1,6 @@
 import { useEffect, useRef, type PropsWithChildren } from 'react';
-import { AppState, InteractionManager, Platform, Text, View } from 'react-native';
+import { AppState, InteractionManager, Platform, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, probeApiHealth } from '@/lib/api';
 import { getOfflineSales, syncOfflineSales } from '@/lib/offline-sales';
@@ -80,7 +81,8 @@ function scheduleWhenIdle(task: () => void): () => void {
 export function OfflineProvider({ children }: PropsWithChildren) {
   const previewMode = isUiPreviewMode();
   const queryClient = useQueryClient();
-  const { session } = useSession();
+  const { session, currentUser } = useSession();
+  const canSellOffline = currentUser?.modules.includes('offline') ?? false;
   const branch = useBranchStore((state) => state.activeBranch);
   const lastSnapshotAt = useRef(0);
   const isOnline = useConnectivityStore((state) => state.isOnline);
@@ -149,7 +151,12 @@ export function OfflineProvider({ children }: PropsWithChildren) {
           // A rejected queued sale is a sync error, not a loss of connectivity.
         }
 
-        if (branch?.id && !snapshotScheduled && Date.now() - lastSnapshotAt.current > 5 * 60_000) {
+        if (
+          canSellOffline &&
+          branch?.id &&
+          !snapshotScheduled &&
+          Date.now() - lastSnapshotAt.current > 5 * 60_000
+        ) {
           snapshotScheduled = true;
           const branchId = branch.id;
           // A complete offline snapshot is useful, but it is expensive. Let the first
@@ -190,7 +197,16 @@ export function OfflineProvider({ children }: PropsWithChildren) {
         globalThis.removeEventListener?.('offline', offline);
       }
     };
-  }, [branch?.id, previewMode, queryClient, session, setOfflineQueue, setOnline, setPendingSales]);
+  }, [
+    branch?.id,
+    canSellOffline,
+    previewMode,
+    queryClient,
+    session,
+    setOfflineQueue,
+    setOnline,
+    setPendingSales,
+  ]);
 
   const banner =
     failedSales > 0

@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { type Href } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import type { RoleCode } from '@ximo/shared';
@@ -64,18 +65,18 @@ function UsersContent() {
       <ScrollView contentContainerClassName="px-4 pb-12 pt-2">
         <View className="w-full max-w-3xl gap-3 self-center">
           {usersQuery.isLoading ? (
-            <View className="min-h-64 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-64 rounded-2xl bg-white">
               <LoadingState label="Loading staff…" />
             </View>
           ) : usersQuery.isError ? (
-            <View className="min-h-64 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-64 rounded-2xl bg-white">
               <ErrorState
                 message={usersQuery.error.message}
                 retry={() => void usersQuery.refetch()}
               />
             </View>
           ) : users.length ? (
-            <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <View className="overflow-hidden rounded-2xl bg-white">
               {users.map((user, index) => {
                 const where = user.branches.length
                   ? user.branches.map((branch) => branch.name).join(', ')
@@ -145,22 +146,20 @@ function UsersContent() {
             />
           )}
 
-          <Text className="mt-2 text-[13px] font-bold uppercase text-slate-500">
-            What each role can do
-          </Text>
+          <Text className="mt-2 text-[13px] font-bold text-slate-500">What each role can do</Text>
           {accessQuery.isLoading ? (
-            <View className="min-h-40 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-40 rounded-2xl bg-white">
               <LoadingState label="Loading roles…" />
             </View>
           ) : accessQuery.isError ? (
-            <View className="min-h-40 rounded-2xl border border-slate-200 bg-white">
+            <View className="min-h-40 rounded-2xl bg-white">
               <ErrorState
                 message={accessQuery.error.message}
                 retry={() => void accessQuery.refetch()}
               />
             </View>
           ) : (
-            <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <View className="overflow-hidden rounded-2xl bg-white">
               {accessQuery.data?.roles.map((role, index) => (
                 <Pressable
                   key={role.id}
@@ -176,7 +175,7 @@ function UsersContent() {
                       {roleDescription(role.code)}
                     </Text>
                   </View>
-                  <Feather name="chevron-right" size={18} color="#56625A" />
+                  <Feather name="chevron-right" size={18} color="#53655B" />
                 </Pressable>
               ))}
             </View>

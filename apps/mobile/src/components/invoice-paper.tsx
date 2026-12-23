@@ -41,10 +41,7 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceContent }) {
   const rows = (lines: InvoiceContent['items']) =>
     lines.map((line, index) => <Line key={index} label={line.label} amount={line.amount} />);
   return (
-    <View
-      accessibilityLabel="Receipt preview"
-      className="rounded-2xl border border-slate-200 bg-white px-[18px] py-4"
-    >
+    <View accessibilityLabel="Receipt preview" className="rounded-2xl bg-white px-[18px] py-4">
       <Text className="text-center text-sm font-extrabold text-slate-900">
         {invoice.businessName}
       </Text>

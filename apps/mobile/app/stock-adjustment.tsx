@@ -1,8 +1,9 @@
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
@@ -269,7 +270,7 @@ function StockAdjustmentContent() {
 
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="px-4 pb-6 pt-2">
         <View className="w-full max-w-2xl self-center gap-3.5">
-          <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <View className="overflow-hidden rounded-2xl bg-white">
             {selectedProduct && !isChoosingProduct ? (
               <Pressable
                 accessibilityRole="button"
@@ -345,7 +346,7 @@ function StockAdjustmentContent() {
                             ? `${formatQuantity(Number(product.sealedQuantity ?? 0))} sealed · ${formatQuantity(Number(product.openedQuantity ?? 0))} ${product.unit} open`
                             : `${formatQuantity(product.quantity)} in stock`}
                         </Text>
-                        <Feather name="chevron-right" size={17} color="#1E5B3F" />
+                        <Feather name="chevron-right" size={17} color="#123B2A" />
                       </Pressable>
                     ))}
                   </ScrollView>
@@ -412,14 +413,14 @@ function StockAdjustmentContent() {
                 })}
               </View>
 
-              <View className="flex-row items-center justify-between rounded-2xl border border-slate-200 bg-white p-4">
+              <View className="flex-row items-center justify-between rounded-2xl bg-white p-4">
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Less"
                   onPress={() => stepQuantity(-1)}
                   className="h-[60px] w-[60px] items-center justify-center rounded-2xl border border-slate-300 bg-white active:bg-slate-100"
                 >
-                  <Feather name="minus" size={24} color="#15211A" />
+                  <Feather name="minus" size={24} color="#10261C" />
                 </Pressable>
                 <View className="min-w-0 flex-1 items-center px-2">
                   <TextInput
@@ -429,8 +430,8 @@ function StockAdjustmentContent() {
                     keyboardType="decimal-pad"
                     selectTextOnFocus
                     placeholder="0"
-                    placeholderTextColor="#7A857D"
-                    selectionColor="#1E5B3F"
+                    placeholderTextColor="#65756B"
+                    selectionColor="#123B2A"
                     style={{ paddingVertical: 0 }}
                     className="h-14 w-full text-center text-[42px] font-extrabold text-slate-900"
                   />
@@ -453,7 +454,7 @@ function StockAdjustmentContent() {
                   onPress={() => stepQuantity(1)}
                   className="h-[60px] w-[60px] items-center justify-center rounded-2xl bg-brand-50 active:bg-brand-100"
                 >
-                  <Feather name="plus" size={24} color="#1E5B3F" />
+                  <Feather name="plus" size={24} color="#123B2A" />
                 </Pressable>
               </View>
               {projectedQuantity !== null && projectedQuantity < 0 ? (
@@ -463,7 +464,7 @@ function StockAdjustmentContent() {
               ) : null}
 
               <View className="gap-2">
-                <Text className="text-[13px] font-bold uppercase text-slate-500">Why?</Text>
+                <Text className="text-[13px] font-bold text-slate-500">Why?</Text>
                 <View className="flex-row flex-wrap gap-2">
                   {commonReasons.map((item) => {
                     const active = reasonChoice === item;

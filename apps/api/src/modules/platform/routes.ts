@@ -2,6 +2,9 @@ import type { Request, Response } from 'express';
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
 import {
+  CORE_MODULE_CODES,
+  MODULE_CODES,
+  UNAVAILABLE_MODULE_CODES,
   businessProfileSchema,
   moduleCodeSchema,
   paginationSchema,
@@ -26,7 +29,7 @@ import {
   EntitlementService,
   expandRequiredDependencies,
 } from '../../services/entitlement-service.js';
-import { badRequest, notFound } from '../../shared/errors.js';
+import { badRequest, notFound, unprocessable } from '../../shared/errors.js';
 import { sendData, sendPage } from '../../shared/http.js';
 import { setupSubscriptionBranches } from '../../platform/subscription-setup-service.js';
 
@@ -55,6 +58,12 @@ const moduleOverrideSchema = z.object({
   reason: z.string().trim().min(1, 'Reason is required').max(1000),
 });
 
+const organizationSetupSchema = z.object({
+  businessProfile: businessProfileSchema,
+  enabledModules: z.array(z.enum(MODULE_CODES)).max(MODULE_CODES.length),
+  reason: z.string().trim().min(1).max(1000).default('Client setup'),
+});
+
 const updatePlanModulesSchema = z.object({
   moduleCodes: z.array(moduleCodeSchema).max(200),
 });
@@ -62,6 +71,15 @@ const updatePlanModulesSchema = z.object({
 const auditQuerySchema = paginationSchema.extend({
   organizationId: uuidSchema.optional(),
 });
+
+/** The first active owner of organization `o`. Join as `owner`. */
+const OWNER_SQL = `left join lateral (
+  select pr.display_name,pr.email
+  from profiles pr
+  join roles r on r.id=pr.role_id and r.organization_id=pr.organization_id
+  where pr.organization_id=o.id and r.code='owner' and pr.is_active
+  order by pr.created_at limit 1
+) owner on true`;
 
 const MODULE_STATUS_SQL = `
 select m.code,m.name,m.description,
@@ -147,14 +165,21 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
     authenticatePlatformClient(database),
   );
 
-  router.post('/organizations/:organizationId/subscription-setup',
+  router.post(
+    '/organizations/:organizationId/subscription-setup',
     requirePlatformScope('platform:write'),
     validateBody(z.object({ branchCount: z.number().int().min(1).max(50), orderId: uuidSchema })),
     async (request, response) => {
       const organizationId = uuidSchema.parse(request.params.organizationId);
-      const result = await setupSubscriptionBranches(database, organizationId, request.body.branchCount, request.body.orderId);
+      const result = await setupSubscriptionBranches(
+        database,
+        organizationId,
+        request.body.branchCount,
+        request.body.orderId,
+      );
       sendData(response, result);
-    });
+    },
+  );
 
   router.get('/plans', requirePlatformScope('platform:read'), async (_request, response) => {
     const result = await database.query(
@@ -199,9 +224,7 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
     async (request, response) => {
       const planCode = z.string().trim().min(1).max(80).parse(request.params.planCode);
       const { moduleCodes } = request.body as z.infer<typeof updatePlanModulesSchema>;
-      const uniqueCodes = [
-        ...new Set(expandRequiredDependencies(moduleCodes as ModuleCode[])),
-      ];
+      const uniqueCodes = [...new Set(expandRequiredDependencies(moduleCodes as ModuleCode[]))];
       const client = platformClient(response);
 
       const updated = await database.transaction(async (transaction) => {
@@ -336,11 +359,12 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
     requirePlatformScope('platform:read'),
     validateQuery(organizationListQuery),
     async (request, response) => {
-      const { page, pageSize, search, planCode, status, ownerEmail } = request.query as unknown as z.infer<
-        typeof organizationListQuery
-      >;
+      const { page, pageSize, search, planCode, status, ownerEmail } =
+        request.query as unknown as z.infer<typeof organizationListQuery>;
       const result = await database.query(
         `select o.id,o.name,o.slug,o.currency,o.timezone,o.logo_path as "logoPath",
+          coalesce(o.business_profile, 'retail') as "businessProfile",o.created_at as "createdAt",
+          owner.display_name as "ownerName",owner.email as "ownerEmail",
           p.code as "planCode",p.name as "planName",
           coalesce(s.status::text,'cancelled') as "subscriptionStatus",
           s.trial_ends_at as "trialEndsAt",s.current_period_ends_at as "currentPeriodEndsAt",
@@ -360,6 +384,7 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
          left join subscriptions s on s.organization_id=o.id
            and s.application_id=(select id from applications where code='ximo_pos')
          left join plans p on p.id=s.plan_id
+         ${OWNER_SQL}
          where ($1::text is null or o.name ilike '%'||$1||'%' or o.slug ilike '%'||$1||'%')
            and ($2::text is null or p.code=$2)
            and ($3::subscription_status is null or
@@ -369,7 +394,14 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
              where pr.organization_id = o.id and lower(pr.email) = lower($6)
            ))
          order by o.name limit $4 offset $5`,
-        [search ?? null, planCode ?? null, status ?? null, pageSize, (page - 1) * pageSize, ownerEmail ?? null],
+        [
+          search ?? null,
+          planCode ?? null,
+          status ?? null,
+          pageSize,
+          (page - 1) * pageSize,
+          ownerEmail ?? null,
+        ],
       );
       const total = result.rows[0]?.total ?? 0;
       sendPage(
@@ -468,6 +500,109 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
     },
   );
 
+  // Save the business type and the full feature list of one client in a single step.
+  router.put(
+    '/organizations/:organizationId/setup',
+    requirePlatformScope('platform:write'),
+    validateBody(organizationSetupSchema),
+    async (request, response) => {
+      const organizationId = uuidSchema.parse(request.params.organizationId);
+      const input = request.body as z.infer<typeof organizationSetupSchema>;
+      const enabled = new Set<ModuleCode>([...CORE_MODULE_CODES, ...input.enabledModules]);
+
+      const unavailable = [...enabled].filter((code) =>
+        (UNAVAILABLE_MODULE_CODES as readonly ModuleCode[]).includes(code),
+      );
+      if (unavailable.length) {
+        throw unprocessable(
+          'MODULE_NOT_AVAILABLE',
+          `These features are not built yet: ${unavailable.join(', ')}`,
+        );
+      }
+      const missing = expandRequiredDependencies([...enabled]).filter((code) => !enabled.has(code));
+      if (missing.length) {
+        throw unprocessable(
+          'MODULE_DEPENDENCY_MISSING',
+          `The chosen features also need: ${missing.join(', ')}`,
+        );
+      }
+
+      const setup = await database.transaction(async (transaction) => {
+        await ensureOrganization(transaction, organizationId);
+        const before = await transaction.query<{ businessProfile: string }>(
+          `select coalesce(business_profile, 'retail') as "businessProfile"
+           from organizations where id=$1 for update`,
+          [organizationId],
+        );
+        const modules = await transaction.query<{ id: string; code: ModuleCode }>(
+          `select m.id,m.code from modules m
+           join applications application
+             on application.id=m.application_id and application.code='ximo_pos'
+           order by m.code`,
+        );
+        const known = new Set(modules.rows.map((row) => row.code));
+        const unknown = [...enabled].filter((code) => !known.has(code));
+        if (unknown.length) {
+          throw unprocessable(
+            'MODULE_NOT_INSTALLED',
+            `The POS database does not have these features: ${unknown.join(', ')}`,
+          );
+        }
+        const previous = await transaction.query<{ code: string; enabled: boolean }>(
+          `select m.code,om.enabled from organization_modules om
+           join modules m on m.id=om.module_id
+           where om.organization_id=$1 order by m.code`,
+          [organizationId],
+        );
+        await transaction.query(
+          'update organizations set business_profile=$2, updated_at=now() where id=$1',
+          [organizationId, input.businessProfile],
+        );
+        await transaction.query(
+          `insert into organization_modules (organization_id,module_id,enabled,reason,updated_at)
+           select $1,choice.module_id,choice.enabled,$4,now()
+           from unnest($2::uuid[],$3::boolean[]) as choice(module_id,enabled)
+           on conflict (organization_id,module_id) do update set
+             enabled=excluded.enabled,reason=excluded.reason,updated_at=now()`,
+          [
+            organizationId,
+            modules.rows.map((row) => row.id),
+            modules.rows.map((row) => enabled.has(row.code)),
+            input.reason,
+          ],
+        );
+        await transaction.query(
+          `insert into platform_audit_logs (
+            api_client_id,organization_id,action,before_data,after_data,metadata
+           ) values ($1,$2,'organization.setup.saved',$3::jsonb,$4::jsonb,$5::jsonb)`,
+          [
+            platformClient(response).id,
+            organizationId,
+            JSON.stringify({
+              businessProfile: before.rows[0]?.businessProfile ?? null,
+              modules: previous.rows,
+            }),
+            JSON.stringify({
+              businessProfile: input.businessProfile,
+              enabledModules: [...enabled].sort(),
+              reason: input.reason,
+            }),
+            JSON.stringify(auditMetadata(request, response)),
+          ],
+        );
+        return {
+          businessProfile: input.businessProfile,
+          enabledModules: await entitlementService.getEffectiveModules(
+            organizationId,
+            input.businessProfile,
+            transaction,
+          ),
+        };
+      });
+      sendData(response, setup);
+    },
+  );
+
   router.get(
     '/organizations/:organizationId/modules',
     requirePlatformScope('platform:read'),
@@ -486,7 +621,8 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
       const result = await database.query(
         `select o.id,o.name,o.slug,o.currency,o.timezone,o.logo_path as "logoPath",
           coalesce(o.business_profile, 'retail') as "businessProfile",
-          o.created_at as "createdAt",p.code as "planCode",p.name as "planName",
+          o.created_at as "createdAt",owner.display_name as "ownerName",owner.email as "ownerEmail",
+          p.code as "planCode",p.name as "planName",
           p.price_monthly::text as "priceMonthly",
           coalesce(s.status::text,'cancelled') as "subscriptionStatus",
           s.trial_ends_at as "trialEndsAt",s.current_period_ends_at as "currentPeriodEndsAt",
@@ -496,6 +632,7 @@ export function platformRouter(database: Database, authActions: AuthActions): Ro
          left join subscriptions s on s.organization_id=o.id
            and s.application_id=(select id from applications where code='ximo_pos')
          left join plans p on p.id=s.plan_id
+         ${OWNER_SQL}
          where o.id=$1`,
         [organizationId],
       );

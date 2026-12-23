@@ -1,5 +1,6 @@
 import '../src/global.css';
 import { useEffect, useState } from 'react';
+import { useFonts } from 'expo-font';
 import { Platform, View, useWindowDimensions } from 'react-native';
 import { Stack, usePathname } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -14,6 +15,11 @@ import { AppSidebarProvider } from '@/components/app-sidebar';
 import { QuickActionBar } from '@/components/quick-access';
 import { useSession } from '@/providers/session';
 import { ApiError } from '@/lib/api';
+import { iconFonts } from '@/components/icon';
+import regular from '../assets/fonts/HankenGrotesk-400.ttf';
+import medium from '../assets/fonts/HankenGrotesk-500.ttf';
+import semiBold from '../assets/fonts/HankenGrotesk-600.ttf';
+import bold from '../assets/fonts/HankenGrotesk-700.ttf';
 
 function WorkspaceNavigator() {
   const { width } = useWindowDimensions();
@@ -48,7 +54,7 @@ function WorkspaceNavigator() {
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#F4F6F3' },
+          contentStyle: { backgroundColor: '#EEF1EC' },
           animation: Platform.OS === 'web' || width >= 768 ? 'none' : 'slide_from_right',
         }}
       >
@@ -68,6 +74,18 @@ function WorkspaceNavigator() {
 }
 
 export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    HankenGrotesk: regular,
+    'HankenGrotesk-Medium': medium,
+    'HankenGrotesk-SemiBold': semiBold,
+    'HankenGrotesk-Bold': bold,
+    ...iconFonts,
+  });
+  const [fontWaitOver, setFontWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFontWaitOver(true), 1500);
+    return () => clearTimeout(timer);
+  }, []);
   const hydrateBranch = useBranchStore((state) => state.hydrate);
   const hydrateShift = useShiftStore((state) => state.hydrate);
   const [queryClient] = useState(
@@ -102,13 +120,16 @@ export default function RootLayout() {
     }
     void navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   }, []);
+  // A font that fails to load must never keep a shop from selling, so errors fall through.
+  // A slow connection waits at most a moment before showing the page in a system font.
+  if (!fontsLoaded && !fontError && !fontWaitOver) return null;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
         <SessionProvider>
           <OfflineProvider>
             <IosAlertProvider>
-              <StatusBar style="dark" backgroundColor="#FFFFFF" />
+              <StatusBar style="dark" backgroundColor="#EEF1EC" />
               <AppSidebarProvider>
                 <WorkspaceNavigator />
               </AppSidebarProvider>

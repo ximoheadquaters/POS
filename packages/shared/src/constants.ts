@@ -10,7 +10,7 @@ export type RoleCode = (typeof ROLE_CODES)[number];
 export const EMPLOYEE_ROLE_CODES = ['manager', 'cashier', 'inventory_staff'] as const;
 export type EmployeeRoleCode = (typeof EMPLOYEE_ROLE_CODES)[number];
 
-export const BUSINESS_PROFILES = ['retail', 'food_service', 'hybrid'] as const;
+export const BUSINESS_PROFILES = ['retail', 'cafe', 'food_service', 'hybrid'] as const;
 export type BusinessProfile = (typeof BUSINESS_PROFILES)[number];
 
 export const PREPARATION_BEHAVIORS = ['standard', 'cook_to_order', 'preproduced'] as const;
@@ -48,6 +48,27 @@ export const PLANNED_MODULE_CODES = [
   'delivery_orders',
 ] as const;
 export type PlannedModuleCode = (typeof PLANNED_MODULE_CODES)[number];
+
+/** Modules that exist by name only. Nothing in the POS uses them yet, so they cannot be sold. */
+export const UNAVAILABLE_MODULE_CODES = [
+  ...PLANNED_MODULE_CODES,
+  'expenses',
+  'loyalty',
+  'integrations',
+  'cash_drawer',
+  'payment_terminal',
+  'customer_display',
+] as const;
+
+/** Modules every store needs. A client setup always includes them. */
+export const CORE_MODULE_CODES = [
+  'pos',
+  'products',
+  'registers',
+  'returns',
+  'dashboard',
+  'audit',
+] as const;
 
 export const MODULE_CODES = [
   'dashboard',

@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/text';
 import type { Href } from 'expo-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { STATUTORY_DISCOUNTS } from '@ximo/shared';
@@ -23,10 +24,8 @@ import { useBranchStore } from '@/store/branch';
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-1.5">
-      <Text className="mt-1 text-[13px] font-bold uppercase text-slate-500">{title}</Text>
-      <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-4">
-        {children}
-      </View>
+      <Text className="mt-1 text-[13px] font-bold text-slate-500">{title}</Text>
+      <View className="overflow-hidden rounded-2xl bg-white px-4">{children}</View>
     </View>
   );
 }
@@ -42,8 +41,12 @@ function Line({
 }) {
   return (
     <View className="flex-row justify-between gap-3 border-b border-slate-100 py-2.5">
-      <Text className={`text-[15px] text-slate-900 ${strong ? 'font-bold' : ''}`}>{label}</Text>
-      <Text className={`text-[15px] text-slate-900 ${strong ? 'font-bold' : ''}`}>{value}</Text>
+      <Text className={`shrink text-[15px] text-slate-900 ${strong ? 'font-bold' : ''}`}>
+        {label}
+      </Text>
+      <Text className={`shrink-0 text-[15px] text-slate-900 ${strong ? 'font-bold' : ''}`}>
+        {value}
+      </Text>
     </View>
   );
 }
@@ -132,12 +135,12 @@ function TaxReportContent() {
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   onPress={() => setPeriod(item.id)}
-                  className={`min-h-11 justify-center rounded-xl border px-3.5 ${
-                    selected ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'
+                  className={`min-h-11 justify-center rounded-full px-5 ${
+                    selected ? 'bg-slate-900' : 'bg-slate-200 hover:bg-slate-300'
                   }`}
                 >
                   <Text
-                    className={`text-sm font-semibold ${selected ? 'text-brand-700' : 'text-slate-900'}`}
+                    className={`text-sm font-semibold ${selected ? 'text-white' : 'text-slate-900'}`}
                   >
                     {item.label}
                   </Text>
@@ -158,7 +161,7 @@ function TaxReportContent() {
                 <Line label="VAT-exempt sales" value={formatMoney(report.summary.vatExemptSales)} />
                 <Line label="Zero-rated sales" value={formatMoney(report.summary.zeroRatedSales)} />
                 <Line
-                  label="Less ID discounts (senior, PWD, others)"
+                  label="Less 20% senior & PWD, 10% solo parent"
                   value={`-${formatMoney(report.summary.statutoryDiscount)}`}
                 />
                 <Line
@@ -202,7 +205,7 @@ function TaxReportContent() {
                               ? ''
                               : ` · ${row.status.replaceAll('_', ' ')}`
                           }`,
-                          `Price ${formatMoney(row.grossSales)} · VAT -${formatMoney(row.vatExemption)} · 20% -${formatMoney(row.discount)}`,
+                          `Price ${formatMoney(row.grossSales)} · VAT -${formatMoney(row.vatExemption)} · ${STATUTORY_DISCOUNTS[row.kind].percent}% -${formatMoney(row.discount)}`,
                         ]}
                         onPress={() => navigateOnce(`/sale/${row.id}`)}
                       />

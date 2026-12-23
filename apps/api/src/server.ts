@@ -1,4 +1,5 @@
 import { createApp } from './app.js';
+import { isPublicSupabaseKey } from './auth/public-key.js';
 import { createSupabaseAuth } from './auth/supabase.js';
 import { loadConfig } from './config.js';
 import { PostgresDatabase } from './database/postgres.js';
@@ -12,6 +13,15 @@ const app = createApp({
   verifyToken: auth.verifyToken,
   authActions: auth.actions,
   assetStorage: createSupabaseAssetStorage(config),
+  connection:
+    config.STORE_CODE && isPublicSupabaseKey(config.SUPABASE_ANON_KEY)
+      ? {
+          storeCode: config.STORE_CODE,
+          supabaseUrl: config.SUPABASE_URL,
+          anonKey: config.SUPABASE_ANON_KEY,
+          version: config.APP_VERSION,
+        }
+      : undefined,
   invoiceSupplier: {
     name: config.INVOICE_SUPPLIER_NAME,
     address: config.INVOICE_SUPPLIER_ADDRESS,

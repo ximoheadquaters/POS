@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { router } from 'expo-router';
 import type { Href } from 'expo-router';
 import { useMutation } from '@tanstack/react-query';
@@ -7,7 +8,7 @@ import type { ModuleCode, Permission } from '@ximo/shared';
 import { api } from '@/lib/api';
 import { navigateOnce } from '@/lib/navigation';
 import { Button, Field, Header, Screen } from '@/components/ui';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useAppSidebar } from '@/components/app-sidebar';
 import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
@@ -135,6 +136,7 @@ const links: Array<{
     subtitle: 'Saved data, pending sales and sync errors',
     icon: 'wifi-off',
     href: '/offline-sync' as Href,
+    module: 'offline',
   },
 ];
 
@@ -201,7 +203,7 @@ export default function MoreScreen() {
         columnWrapperClassName="gap-3"
         contentContainerClassName="px-4 pb-10 pt-1 gap-3"
         ListHeaderComponent={
-          <View className="mb-1 flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <View className="mb-1 flex-row items-center gap-3 rounded-2xl bg-white p-4">
             <View className="h-12 w-12 items-center justify-center rounded-full bg-brand-50">
               <Text className="text-base font-black text-brand-700">{initials}</Text>
             </View>
@@ -275,11 +277,11 @@ export default function MoreScreen() {
             accessibilityRole="button"
             accessibilityLabel={item.title}
             accessibilityHint={item.subtitle}
-            className="min-h-[104px] flex-1 justify-between rounded-2xl border border-slate-200 bg-white p-3.5 active:bg-slate-100"
+            className="min-h-[104px] flex-1 justify-between rounded-2xl bg-white p-3.5 active:bg-slate-100"
             onPress={() => navigateOnce(item.href)}
           >
             <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-              <Feather name={item.icon as any} size={19} color="#1E5B3F" />
+              <Feather name={item.icon as any} size={19} color="#123B2A" />
             </View>
             <Text numberOfLines={2} className="mt-3 text-[15px] font-bold text-slate-900">
               {item.title}
@@ -310,9 +312,9 @@ export default function MoreScreen() {
                 keyboardType="number-pad"
                 maxLength={8}
                 placeholder="New PIN (e.g. 1234)"
-                placeholderTextColor="#7A857D"
+                placeholderTextColor="#65756B"
                 autoFocus
-                className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest bg-slate-50 text-slate-900"
+                className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-normal bg-slate-50 text-slate-900"
               />
             </View>
 

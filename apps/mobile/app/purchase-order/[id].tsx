@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import {
-  Modal,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  type ScrollView as NativeScrollView,
-} from 'react-native';
+import { Modal, Pressable, View, type ScrollView as NativeScrollView } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useLocalSearchParams } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Field, Header, LoadingState, Screen } from '@/components/ui';
@@ -490,7 +484,7 @@ function PurchaseOrderContent() {
               </Pressable>
             </View>
 
-            <View className="rounded-2xl border border-slate-200 bg-white px-3.5 py-1">
+            <View className="rounded-2xl bg-white px-3.5 py-1">
               {openItems.map((item, index) => {
                 const remaining = remainingOf(item);
                 const text = quantities[item.id] ?? '0';
@@ -539,7 +533,7 @@ function PurchaseOrderContent() {
                       onPress={() => step(-1)}
                       className="h-11 w-11 items-center justify-center rounded-xl border border-slate-300 bg-white active:bg-slate-100"
                     >
-                      <Feather name="minus" size={18} color="#15211A" />
+                      <Feather name="minus" size={18} color="#10261C" />
                     </Pressable>
                     <TextInput
                       accessibilityLabel={`${item.productName} received`}
@@ -556,7 +550,7 @@ function PurchaseOrderContent() {
                       onPress={() => step(1)}
                       className="h-11 w-11 items-center justify-center rounded-xl bg-brand-50 active:bg-brand-100"
                     >
-                      <Feather name="plus" size={18} color="#1E5B3F" />
+                      <Feather name="plus" size={18} color="#123B2A" />
                     </Pressable>
                   </View>
                 );
@@ -569,7 +563,7 @@ function PurchaseOrderContent() {
               ) : null}
             </View>
 
-            <View className="rounded-2xl border border-slate-200 bg-white px-3.5 pb-1 pt-3.5">
+            <View className="rounded-2xl bg-white px-3.5 pb-1 pt-3.5">
               <Field
                 label="Supplier invoice (optional)"
                 value={deliveryInvoiceNumber}
@@ -628,9 +622,9 @@ function PurchaseOrderContent() {
       />
       <ScrollView ref={scrollViewRef} contentContainerClassName="items-center p-4 pb-12">
         <View className="w-full max-w-5xl gap-5">
-          <View className="rounded-2xl border border-slate-200 bg-white p-5">
+          <View className="rounded-2xl bg-white p-5">
             <View className="flex-row flex-wrap items-start justify-between gap-4">
-              <View>
+              <View className="min-w-0 shrink">
                 <View
                   className={`self-start rounded-full px-3 py-1.5 ${statusColors(order.status)}`}
                 >
@@ -650,7 +644,7 @@ function PurchaseOrderContent() {
                   </Text>
                 ) : null}
               </View>
-              <View className="items-end">
+              <View className="sm:items-end">
                 <Text className="text-sm text-slate-500">Order Total</Text>
                 <Text className="mt-1 text-2xl font-semibold text-brand-900">
                   {formatMoney(order.subtotal)}
@@ -722,7 +716,7 @@ function PurchaseOrderContent() {
                   onPress={() => setMode(null)}
                   className="h-10 w-10 items-center justify-center"
                 >
-                  <Feather name="x" size={20} color="#56625A" />
+                  <Feather name="x" size={20} color="#53655B" />
                 </Pressable>
               </View>
               <View className="overflow-hidden rounded-xl border border-slate-200">
@@ -830,9 +824,9 @@ function PurchaseOrderContent() {
             </View>
           ) : null}
 
-          <View className="rounded-2xl border border-slate-200 bg-white">
+          <View className="rounded-2xl bg-white">
             <View className="border-b border-slate-100 px-5 py-4">
-              <Text className="font-semibold text-slate-900">Ordered Items</Text>
+              <Text className="text-base font-semibold text-slate-900">Ordered Items</Text>
             </View>
             {order.items.map((item, index) => (
               <View
@@ -860,7 +854,11 @@ function PurchaseOrderContent() {
                 </View>
                 <View className="w-28">
                   <Text className="text-xs text-slate-400">Returned</Text>
-                  <Text className="mt-1 font-medium text-red-700">{item.returnedQuantity}</Text>
+                  <Text
+                    className={`mt-1 font-medium ${Number(item.returnedQuantity) > 0 ? 'text-red-700' : 'text-slate-500'}`}
+                  >
+                    {item.returnedQuantity}
+                  </Text>
                 </View>
                 <View className="w-32 items-end">
                   <Text className="text-xs text-slate-400">
@@ -874,10 +872,12 @@ function PurchaseOrderContent() {
             ))}
           </View>
 
-          <View className="rounded-2xl border border-slate-200 bg-white p-5">
+          <View className="rounded-2xl bg-white p-5">
             <View className="mb-4 flex-row flex-wrap items-start justify-between gap-3">
               <View className="flex-1">
-                <Text className="font-semibold text-slate-900">Supplier Invoices And Payments</Text>
+                <Text className="text-base font-semibold text-slate-900">
+                  Supplier Invoices And Payments
+                </Text>
                 <Text className="mt-1 text-sm leading-5 text-slate-500">
                   Receiving stock updates inventory. Recording an invoice creates the amount owed to
                   the supplier.
@@ -939,7 +939,7 @@ function PurchaseOrderContent() {
                             <Feather
                               name={payment.source === 'cashier_drawer' ? 'inbox' : 'credit-card'}
                               size={14}
-                              color="#56625A"
+                              color="#53655B"
                             />
                             <Text className="ml-2 flex-1 text-xs text-slate-500">
                               {payment.paymentNumber} · {payment.source.replaceAll('_', ' ')}
@@ -976,7 +976,7 @@ function PurchaseOrderContent() {
           </View>
 
           {order.receipts.length ? (
-            <View className="rounded-2xl border border-slate-200 bg-white p-5">
+            <View className="rounded-2xl bg-white p-5">
               <Text className="mb-4 font-semibold text-slate-900">Receiving History</Text>
               <View className="gap-2">
                 {order.receipts.map((receipt) => (
@@ -984,7 +984,7 @@ function PurchaseOrderContent() {
                     key={receipt.id}
                     className="flex-row items-center rounded-xl bg-slate-50 p-4"
                   >
-                    <Feather name="check-circle" size={18} color="#1E5B3F" />
+                    <Feather name="check-circle" size={18} color="#123B2A" />
                     <View className="ml-3 flex-1">
                       <Text className="font-medium text-slate-800">{receipt.receiptNumber}</Text>
                       <Text className="mt-1 text-xs text-slate-400">
@@ -1003,7 +1003,7 @@ function PurchaseOrderContent() {
             </View>
           ) : null}
           {order.returns.length ? (
-            <View className="rounded-2xl border border-slate-200 bg-white p-5">
+            <View className="rounded-2xl bg-white p-5">
               <Text className="mb-4 font-semibold text-slate-900">Supplier Return History</Text>
               <View className="gap-2">
                 {order.returns.map((item) => (
@@ -1042,7 +1042,7 @@ function PurchaseOrderContent() {
                             <Feather
                               name={refund.source === 'cashier_drawer' ? 'inbox' : 'credit-card'}
                               size={13}
-                              color="#56625A"
+                              color="#53655B"
                             />
                             <Text className="ml-2 flex-1 text-xs text-slate-500">
                               {refund.refundNumber} · {refund.source.replaceAll('_', ' ')}
@@ -1082,7 +1082,7 @@ function PurchaseOrderContent() {
           <View className="w-full max-w-lg rounded-3xl bg-white p-6 shadow-xl">
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="file-text" size={21} color="#1E5B3F" />
+                <Feather name="file-text" size={21} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">
@@ -1171,7 +1171,7 @@ function PurchaseOrderContent() {
           >
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="credit-card" size={21} color="#1E5B3F" />
+                <Feather name="credit-card" size={21} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">
@@ -1210,7 +1210,7 @@ function PurchaseOrderContent() {
                       </Text>
                       <Text className="mt-1 text-xs text-slate-500">{source.description}</Text>
                     </View>
-                    {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}
@@ -1218,7 +1218,7 @@ function PurchaseOrderContent() {
             {paymentSource === 'cashier_drawer' ? (
               activeShift?.branchId === order.branchId ? (
                 <View className="mb-4 flex-row items-start rounded-xl bg-brand-50 p-4">
-                  <Feather name="check-circle" size={17} color="#1E5B3F" />
+                  <Feather name="check-circle" size={17} color="#123B2A" />
                   <Text className="ml-2 flex-1 text-sm leading-5 text-brand-800">
                     Cash Out will be recorded in {activeShift.registerName}. The server will also
                     verify that enough expected cash is available.
@@ -1293,7 +1293,7 @@ function PurchaseOrderContent() {
           >
             <View className="mb-5 flex-row items-start">
               <View className="mr-3 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                <Feather name="corner-down-left" size={21} color="#1E5B3F" />
+                <Feather name="corner-down-left" size={21} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="text-xl font-semibold text-slate-950">Record Supplier Refund</Text>
@@ -1340,7 +1340,7 @@ function PurchaseOrderContent() {
                           Refundable
                         </Text>
                       </View>
-                      {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
+                      {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
                     </Pressable>
                   );
                 })}
@@ -1365,7 +1365,7 @@ function PurchaseOrderContent() {
             {refundPayment?.source === 'cashier_drawer' ? (
               activeShift?.branchId === order.branchId ? (
                 <View className="mb-4 flex-row items-start rounded-xl bg-brand-50 p-4">
-                  <Feather name="check-circle" size={17} color="#1E5B3F" />
+                  <Feather name="check-circle" size={17} color="#123B2A" />
                   <Text className="ml-2 flex-1 text-sm leading-5 text-brand-800">
                     The actual amount received will be recorded as Cash In for{' '}
                     {activeShift.registerName}.

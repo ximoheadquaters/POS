@@ -1,10 +1,11 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
-import { Modal, Pressable, RefreshControl, Text, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, RefreshControl, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useQuery } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { api } from '@/lib/api';
 import { formatMoney, todayRange } from '@/lib/format';
 import { greeting, hourlyBars, lastWeekRange, wholePesos } from '@/lib/today-summary';
@@ -70,7 +71,7 @@ function AttentionRow({
           {detail}
         </Text>
       </View>
-      <Feather name="chevron-right" size={16} color="#56625A" />
+      <Feather name="chevron-right" size={16} color="#53655B" />
     </Pressable>
   );
 }
@@ -136,9 +137,7 @@ export default function TodayScreen() {
           {greeting(new Date().getHours())},{' '}
           {currentUser?.displayName?.trim().split(/\s+/)[0] || 'there'}
         </Text>
-        <Text className="mt-0.5 text-[22px] font-extrabold tracking-tight text-slate-900">
-          Today
-        </Text>
+        <Text className="mt-0.5 text-[28px] font-bold tracking-tight text-slate-900">Today</Text>
       </View>
       {branches.length > 1 ? (
         <Pressable
@@ -151,7 +150,7 @@ export default function TodayScreen() {
           <Text numberOfLines={1} className="shrink text-sm font-semibold text-slate-900">
             {branchLabel}
           </Text>
-          <Feather name="chevron-down" size={15} color="#15211A" />
+          <Feather name="chevron-down" size={15} color="#10261C" />
         </Pressable>
       ) : null}
     </View>
@@ -187,7 +186,10 @@ export default function TodayScreen() {
     const best = (data.bestSellingProducts ?? []).filter((product) => product.quantity > 0);
     const change = changePercent(data.salesTotal, lastWeekQuery.data?.salesTotal);
     const weekday = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-    const bars = data.salesByHour ? hourlyBars(data.salesByHour, new Date().getHours()) : [];
+    const bars = data.salesByHour
+      ? hourlyBars(data.salesByHour, new Date().getHours(), wide ? 170 : 96)
+      : [];
+    const busiest = Math.max(...bars.map((bar) => bar.total));
     const lowNames = lowStock.slice(0, 2).map((item) => item.name);
     const stats = [
       { label: 'Sales', value: String(data.transactions) },
@@ -197,17 +199,19 @@ export default function TodayScreen() {
 
     return (
       <View className={wide ? 'flex-row items-start gap-4' : 'gap-3'}>
-        <View className={`gap-3 ${wide ? 'flex-1' : ''}`}>
-          <View className="rounded-[20px] bg-brand-700 p-[18px]">
-            <Text className="text-[13px] font-semibold text-[#CFE6D6]">Sales today</Text>
+        <View className={`gap-3 ${wide ? 'flex-[1.7]' : ''}`}>
+          <View className={`rounded-3xl bg-brand-700 ${wide ? 'p-7' : 'p-5'}`}>
+            <Text className="text-base text-[#C3D5CA]">Sales today</Text>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
-              className="mt-0.5 text-4xl font-extrabold tracking-tighter text-white"
+              className={`mt-0.5 font-bold tracking-tighter text-white ${
+                wide ? 'text-[64px] leading-[72px]' : 'text-[44px] leading-[52px]'
+              }`}
             >
               {wholePesos(data.salesTotal)}
             </Text>
-            <Text className="mt-0.5 text-[13px] text-[#CFE6D6]">
+            <Text className="mt-0.5 text-sm text-[#C3D5CA]">
               {change === null
                 ? `No sales last ${weekday} by this time`
                 : `${change >= 0 ? '▲' : '▼'} ${Math.abs(change)}% vs last ${weekday} by this time`}
@@ -216,14 +220,18 @@ export default function TodayScreen() {
               <View
                 accessible
                 accessibilityLabel="Sales by hour today"
-                className="mt-3 h-14 flex-row items-end gap-2"
+                className={`flex-row items-end gap-1.5 ${wide ? 'mt-7 h-[170px]' : 'mt-5 h-24'}`}
               >
                 {bars.map((bar) => (
                   <View
                     key={bar.hour}
                     accessibilityLabel={`${bar.label}: ${formatMoney(bar.total)}`}
-                    className={`flex-1 rounded ${
-                      bar.future || !bar.total ? 'bg-white/20' : 'bg-[#7FC49A]'
+                    className={`flex-1 rounded-t ${
+                      bar.future || !bar.total
+                        ? 'bg-white/20'
+                        : bar.total === busiest
+                          ? 'bg-lime'
+                          : 'bg-brand-400'
                     }`}
                     style={{ height: bar.height }}
                   />
@@ -232,23 +240,20 @@ export default function TodayScreen() {
             ) : null}
             {bars.length ? (
               <View className="mt-1.5 flex-row justify-between">
-                <Text className="text-[11px] text-[#CFE6D6]">{bars[0]!.label}</Text>
-                <Text className="text-[11px] text-[#CFE6D6]">{bars.at(-1)!.label}</Text>
+                <Text className="text-[12px] text-[#C3D5CA]">{bars[0]!.label}</Text>
+                <Text className="text-[12px] text-[#C3D5CA]">{bars.at(-1)!.label}</Text>
               </View>
             ) : null}
           </View>
 
-          <View className="flex-row gap-2">
+          <View className="flex-row gap-3">
             {stats.map((stat) => (
-              <View
-                key={stat.label}
-                className="min-w-0 flex-1 rounded-[14px] border border-slate-200 bg-white p-3"
-              >
-                <Text className="text-xs font-semibold text-slate-500">{stat.label}</Text>
+              <View key={stat.label} className="min-w-0 flex-1 rounded-2xl bg-white p-4">
+                <Text className="text-sm text-slate-500">{stat.label}</Text>
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
-                  className="mt-0.5 text-xl font-extrabold text-slate-900"
+                  className="mt-0.5 text-[26px] font-bold leading-8 tracking-tight text-slate-900"
                 >
                   {stat.value}
                 </Text>
@@ -258,9 +263,9 @@ export default function TodayScreen() {
         </View>
 
         <View className={`gap-3 ${wide ? 'flex-1' : ''}`}>
-          <View className="rounded-2xl border border-slate-200 bg-white px-3.5 py-1.5">
+          <View className="rounded-2xl bg-white px-5 py-3">
             <View className="h-10 flex-row items-center justify-between">
-              <Text className="text-[15px] font-extrabold text-slate-900">Needs attention</Text>
+              <Text className="text-lg font-bold text-slate-900">Needs attention</Text>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="See all reports"
@@ -303,15 +308,15 @@ export default function TodayScreen() {
             ) : null}
           </View>
 
-          <View className="rounded-2xl border border-slate-200 bg-white px-3.5 py-1.5">
+          <View className="rounded-2xl bg-white px-5 py-3">
             <View className="h-10 justify-center">
-              <Text className="text-[15px] font-extrabold text-slate-900">Best sellers today</Text>
+              <Text className="text-lg font-bold text-slate-900">Best sellers today</Text>
             </View>
             {best.length ? (
               best.slice(0, wide ? 5 : 3).map((product, index) => (
                 <View
                   key={`${product.name}-${index}`}
-                  className="min-h-[38px] flex-row items-center gap-2.5 border-t border-slate-100"
+                  className="min-h-[48px] flex-row items-center gap-2.5 border-t border-slate-100"
                 >
                   <Text className="w-[18px] text-sm font-bold text-slate-500">{index + 1}</Text>
                   <Text numberOfLines={1} className="flex-1 text-sm font-semibold text-slate-900">
@@ -341,8 +346,8 @@ export default function TodayScreen() {
       <ScrollView
         refreshControl={
           <RefreshControl
-            tintColor="#1E5B3F"
-            colors={['#1E5B3F']}
+            tintColor="#123B2A"
+            colors={['#123B2A']}
             refreshing={summaryQuery.isRefetching}
             onRefresh={() => {
               void summaryQuery.refetch();
@@ -350,7 +355,7 @@ export default function TodayScreen() {
             }}
           />
         }
-        contentContainerClassName="mx-auto w-full max-w-[1080px] grow gap-3 px-[18px] pb-6 pt-[18px]"
+        contentContainerClassName="mx-auto w-full max-w-[1240px] grow gap-3 px-[18px] pb-6 pt-[18px]"
       >
         {header}
         {content()}
@@ -387,7 +392,7 @@ export default function TodayScreen() {
                     >
                       {branch.name}
                     </Text>
-                    {selected ? <Feather name="check" size={18} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={18} color="#123B2A" /> : null}
                   </Pressable>
                 );
               },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
@@ -14,11 +15,14 @@ import {
   SETUP_SESSION_EXPIRED_MESSAGE,
   setInvitationSetupActive,
   parseInvitationCallback,
+  storeFromUrl,
   runInvitationSubmission,
   validateInvitationPassword,
   type PasswordValidation,
 } from '@/lib/invitation';
+import { StoreCodeError, storeCodesEnabled } from '@/lib/store-connection';
 import { supabase } from '@/lib/supabase';
+import { connectToStore } from '@/lib/switch-store';
 import { useSession } from '@/providers/session';
 
 type PageState =
@@ -64,6 +68,9 @@ export default function AcceptInvitationScreen() {
         return;
       }
       try {
+        // The link names the client's own store. Connecting restarts the app on the same link.
+        const store = storeCodesEnabled && storeFromUrl(callbackUrl);
+        if (store && (await connectToStore(store))) return;
         const callback = parseInvitationCallback(callbackUrl);
         await establishInvitationSession(supabase.auth, callback);
         // Clear the one-time token from the address bar only after the session
@@ -75,7 +82,7 @@ export default function AcceptInvitationScreen() {
         setPage({
           kind: 'error',
           message:
-            error instanceof InvitationFlowError
+            error instanceof InvitationFlowError || error instanceof StoreCodeError
               ? error.message
               : 'Could not verify the invitation. Check your connection and open the link again.',
         });
@@ -136,11 +143,7 @@ export default function AcceptInvitationScreen() {
           setInvitationSetupActive(false);
           await supabase.auth.signOut();
           const apiMessage =
-            error instanceof ApiError
-              ? error.message
-              : error instanceof Error
-                ? error.message
-                : '';
+            error instanceof ApiError ? error.message : error instanceof Error ? error.message : '';
           setPage({
             kind: 'success',
             goToLogin: true,
@@ -202,7 +205,7 @@ export default function AcceptInvitationScreen() {
               </Text>
             </View>
 
-            <View className="rounded-3xl border border-slate-100 bg-white p-5">
+            <View className="rounded-3xl bg-white p-5">
               {page.kind === 'success' ? (
                 <View accessibilityRole="alert">
                   <Text className="text-2xl font-black text-brand-900">Password Created</Text>

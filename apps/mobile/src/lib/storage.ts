@@ -2,6 +2,7 @@ interface AppStorage {
   getItem(key: string): Promise<string | null>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
+  getAllKeys(): Promise<string[]>;
 }
 
 const nativeStorage: AppStorage = {
@@ -16,6 +17,10 @@ const nativeStorage: AppStorage = {
   async removeItem(key) {
     const { default: storage } = await import('@react-native-async-storage/async-storage');
     await storage.removeItem(key);
+  },
+  async getAllKeys() {
+    const { default: storage } = await import('@react-native-async-storage/async-storage');
+    return [...(await storage.getAllKeys())];
   },
 };
 
@@ -46,6 +51,9 @@ const webStorage: AppStorage = {
       // Ignore storage removal failures.
     }
   },
+  async getAllKeys() {
+    return Object.keys(globalThis.localStorage ?? {});
+  },
 };
 
 const memory = new Map<string, string>();
@@ -58,6 +66,9 @@ const testStorage: AppStorage = {
   },
   async removeItem(key) {
     memory.delete(key);
+  },
+  async getAllKeys() {
+    return [...memory.keys()];
   },
 };
 

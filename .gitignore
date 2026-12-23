@@ -3,6 +3,8 @@ dist/
 dist-web/
 .expo/
 .env
+*.cloud.env
+*.server.env
 .env.local
 .env.payments-deploy.local
 coverage/

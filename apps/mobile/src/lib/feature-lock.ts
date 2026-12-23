@@ -12,7 +12,7 @@ export interface ResolveFeatureLockInput {
   module?: ModuleCode;
   permission?: Permission;
   proOnly?: boolean;
-  applicableProfiles?: Array<'retail' | 'food_service' | 'hybrid'>;
+  applicableProfiles?: Array<'retail' | 'cafe' | 'food_service' | 'hybrid'>;
   user: {
     businessProfile?: string;
     modules?: string[];

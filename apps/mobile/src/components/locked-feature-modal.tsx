@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Modal, Pressable, Text, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import type { FeatureAvailability } from '@/lib/feature-lock';
 import { router } from 'expo-router';
 
@@ -71,7 +72,7 @@ export function LockedFeatureModal({
                 onPress={onClose}
                 className="h-10 w-10 items-center justify-center rounded-full bg-slate-100 active:bg-slate-200"
               >
-                <Feather name="x" size={18} color="#56625A" />
+                <Feather name="x" size={18} color="#53655B" />
               </Pressable>
             </View>
 
@@ -83,7 +84,7 @@ export function LockedFeatureModal({
             </View>
 
             <View className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-amber-800">
+              <Text className="text-xs font-semibold tracking-normal text-amber-800">
                 Access Status
               </Text>
               <Text className="mt-1 text-sm font-medium text-amber-950">{statusText}</Text>

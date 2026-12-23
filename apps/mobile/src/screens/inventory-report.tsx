@@ -1,15 +1,10 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Modal,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useQuery } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { DateRangeCalendar } from '@/components/date-range-calendar';
@@ -103,7 +98,10 @@ function inventoryMovementTypeLabel(type: string): string {
   return type.replaceAll('_', ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-function inventoryStockStatus(quantity: number, isLowStock: boolean): {
+function inventoryStockStatus(
+  quantity: number,
+  isLowStock: boolean,
+): {
   label: string;
   tone: string;
 } {
@@ -134,9 +132,7 @@ function ReportFilterChips({
 }) {
   return (
     <View className="mb-3 gap-2">
-      <Text className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
-        {label}
-      </Text>
+      <Text className="text-[12px] font-medium tracking-normal text-slate-500">{label}</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <View className="flex-row gap-2 pr-2">
           {options.map((option) => {
@@ -148,9 +144,7 @@ function ReportFilterChips({
                 accessibilityState={{ selected }}
                 onPress={() => onChange(option.value)}
                 className={`min-h-9 justify-center rounded-lg border px-3 ${
-                  selected
-                    ? 'border-brand-700 bg-brand-700'
-                    : 'border-slate-200 bg-white'
+                  selected ? 'border-brand-700 bg-brand-700' : 'border-slate-200 bg-white'
                 }`}
               >
                 <Text
@@ -179,7 +173,7 @@ function ReportCard({
   action?: ReactNode;
 }) {
   return (
-    <View className="rounded-2xl border border-slate-100 bg-white p-5">
+    <View className="rounded-2xl bg-white p-5">
       <View className="mb-4 flex-row items-center justify-between gap-3">
         <View className="min-w-0 flex-1">
           <Text className="text-[15px] font-semibold text-slate-900">{title}</Text>
@@ -241,7 +235,7 @@ function InventoryReportTables({
             className="min-h-10 flex-row items-center rounded-xl bg-brand-50 px-3"
           >
             <Text className="text-xs font-medium text-brand-700">Open Inventory</Text>
-            <Feather name="chevron-right" size={14} color="#1E5B3F" />
+            <Feather name="chevron-right" size={14} color="#123B2A" />
           </Pressable>
         }
       >
@@ -268,28 +262,28 @@ function InventoryReportTables({
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View className="min-w-[820px] w-full overflow-hidden rounded-xl border border-slate-200">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Text className="w-[190px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[190px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Product
                 </Text>
-                <Text className="w-[78px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[78px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Role
                 </Text>
-                <Text className="w-[72px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[72px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Qty
                 </Text>
-                <Text className="w-[70px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[70px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Sealed
                 </Text>
-                <Text className="w-[70px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[70px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Opened
                 </Text>
-                <Text className="w-[58px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[58px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Unit
                 </Text>
-                <Text className="w-[100px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[100px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Status
                 </Text>
-                <Text className="w-[96px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[96px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Value
                 </Text>
               </View>
@@ -327,7 +321,7 @@ function InventoryReportTables({
                     <Text className="w-[58px] text-sm text-slate-600">{item.unit}</Text>
                     <View className="w-[100px]">
                       <Text
-                        className={`self-start rounded-md px-2 py-0.5 text-[11px] font-medium ${status.tone}`}
+                        className={`self-start rounded-md px-2 py-0.5 text-[12px] font-medium ${status.tone}`}
                       >
                         {status.label}
                       </Text>
@@ -353,13 +347,13 @@ function InventoryReportTables({
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View className="min-w-[760px] w-full overflow-hidden rounded-xl border border-slate-200">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Text className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="min-w-0 flex-1 text-[12px] font-semibold tracking-normal text-slate-400">
                   Product
                 </Text>
-                <Text className="min-w-0 flex-[1.2] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="min-w-0 flex-[1.2] text-[12px] font-semibold tracking-normal text-slate-400">
                   Conversion Rule
                 </Text>
-                <Text className="w-[110px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[110px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Portioning
                 </Text>
               </View>
@@ -419,31 +413,31 @@ function InventoryReportTables({
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View className="min-w-[1040px] w-full overflow-hidden rounded-xl border border-slate-200">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Text className="w-[126px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[126px] text-[12px] font-semibold tracking-normal text-slate-400">
                   When
                 </Text>
-                <Text className="w-[160px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[160px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Product
                 </Text>
-                <Text className="w-[108px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[108px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Type
                 </Text>
-                <Text className="w-[78px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[78px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Qty
                 </Text>
-                <Text className="w-[54px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[54px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Unit
                 </Text>
-                <Text className="w-[142px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[142px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Conversion
                 </Text>
-                <Text className="w-[78px] text-right text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[78px] text-right text-[12px] font-semibold tracking-normal text-slate-400">
                   Balance
                 </Text>
-                <Text className="w-[146px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[146px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Reason
                 </Text>
-                <Text className="w-[116px] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="w-[116px] text-[12px] font-semibold tracking-normal text-slate-400">
                   Performed By
                 </Text>
               </View>
@@ -622,7 +616,7 @@ function InventoryReportContent() {
                   const active =
                     period === 'custom'
                       ? customRange
-                      : PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange;
+                      : (PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange);
                   setDraftFrom(active.from);
                   setDraftTo(active.to);
                   setDateRangeError('');
@@ -636,7 +630,7 @@ function InventoryReportContent() {
                 <Feather
                   name="calendar"
                   size={15}
-                  color={period === 'custom' ? '#FFFFFF' : '#1E5B3F'}
+                  color={period === 'custom' ? '#FFFFFF' : '#123B2A'}
                 />
                 <Text
                   className={`ml-2 text-[13px] font-medium ${
@@ -703,7 +697,11 @@ function InventoryReportContent() {
             ) : null}
             <View className="mt-5 flex-row gap-2">
               <View className="flex-1">
-                <Button title="Cancel" variant="secondary" onPress={() => setDateRangeVisible(false)} />
+                <Button
+                  title="Cancel"
+                  variant="secondary"
+                  onPress={() => setDateRangeVisible(false)}
+                />
               </View>
               <View className="flex-1">
                 <Button

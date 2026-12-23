@@ -1,10 +1,11 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { shortPrice, stockBadge, type StockTone } from '@/lib/sell-display';
 
-const TONES: Record<StockTone, { text: string; dot: string }> = {
-  good: { text: 'text-[#2E7D4F]', dot: 'bg-[#2E7D4F]' },
-  low: { text: 'text-[#B45309]', dot: 'bg-[#B45309]' },
-  out: { text: 'text-[#B42318]', dot: 'bg-[#B42318]' },
+const TONES: Record<StockTone, string> = {
+  good: 'text-slate-500',
+  low: 'text-[#A33E0B]',
+  out: 'text-[#B42318]',
 };
 
 /** Big tap target on the Sell screen: name, price, stock, and how many are in the sale. */
@@ -38,14 +39,14 @@ export function ProductTile({
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`flex-1 justify-between border-[1.5px] bg-white active:bg-brand-50 ${
-        large ? 'min-h-[112px] rounded-2xl p-3.5' : 'min-h-[96px] rounded-[14px] p-3'
-      } ${quantity ? 'border-brand-700' : 'border-slate-200'}`}
+      className={`flex-1 justify-between border-2 bg-white hover:bg-brand-50 active:bg-brand-50 ${
+        large ? 'min-h-[112px] rounded-2xl p-3.5' : 'min-h-[96px] rounded-2xl p-3'
+      } ${quantity ? 'border-brand-700' : 'border-white hover:border-brand-50'}`}
     >
       <Text
         numberOfLines={2}
         className={`pr-6 font-semibold text-slate-900 ${
-          large ? 'text-[15px] leading-5' : 'text-sm leading-[18px]'
+          large ? 'text-base leading-5' : 'text-[15px] leading-[19px]'
         }`}
       >
         {name}
@@ -53,22 +54,21 @@ export function ProductTile({
       <View className="mt-2 flex-row items-end justify-between gap-1">
         <Text
           numberOfLines={1}
-          className={`font-extrabold text-slate-900 ${large ? 'text-lg' : 'text-[17px]'}`}
+          className={`font-extrabold text-slate-900 ${large ? 'text-[20px]' : 'text-lg'}`}
         >
           {shortPrice(price)}
         </Text>
         {stock ? (
           <View className="mb-0.5 flex-row items-center gap-1.5">
-            <View className={`h-1.5 w-1.5 rounded-full ${TONES[stock.tone].dot}`} />
             <Text
               numberOfLines={1}
-              className={`${large ? 'text-xs' : 'text-[11px]'} font-semibold ${TONES[stock.tone].text}`}
+              className={`text-[13px] ${stock.tone === 'good' ? '' : 'font-semibold'} ${TONES[stock.tone]}`}
             >
               {stock.label}
             </Text>
           </View>
         ) : note ? (
-          <Text className="mb-0.5 text-[11px] font-semibold text-brand-700">{note}</Text>
+          <Text className="mb-0.5 text-[12px] font-semibold text-brand-700">{note}</Text>
         ) : null}
       </View>
       {quantity ? (

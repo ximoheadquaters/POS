@@ -1,16 +1,9 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { Modal, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { REPORT_PERMISSION_MATRIX, type ReportAccessLevel } from '@ximo/shared';
@@ -78,7 +71,7 @@ interface SaleTransactionDetail {
 const REPORTS: Array<{
   id: ReportSectionId;
   label: string;
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   matrix: string;
 }> = [
   { id: 'overview', label: 'Overview', icon: 'file-text', matrix: 'overview' },
@@ -253,7 +246,7 @@ function rowSortValue(
 
 function statusTone(value: ReportCell): {
   kind: 'success' | 'danger' | 'warning' | 'neutral';
-  icon: keyof typeof Feather.glyphMap;
+  icon: IconName;
   iconBg: string;
   iconColor: string;
   textClass: string;
@@ -288,7 +281,7 @@ function statusTone(value: ReportCell): {
       kind: 'success',
       icon: 'check',
       iconBg: 'bg-brand-100',
-      iconColor: '#1E5B3F',
+      iconColor: '#123B2A',
       textClass: 'text-brand-800',
     };
   }
@@ -296,7 +289,7 @@ function statusTone(value: ReportCell): {
     kind: 'neutral',
     icon: 'minus',
     iconBg: 'bg-slate-100',
-    iconColor: '#56625A',
+    iconColor: '#53655B',
     textClass: 'text-slate-600',
   };
 }
@@ -393,9 +386,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
       </View>
 
       <View className="gap-2">
-        <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-          Items
-        </Text>
+        <Text className="text-[12px] font-semibold tracking-normal text-slate-400">Items</Text>
         {detail.items.map((line) => (
           <View key={line.id} className="rounded-xl border border-slate-100 bg-white px-3 py-2">
             <View className="flex-row items-start justify-between gap-3">
@@ -403,7 +394,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
                 <Text className="text-xs font-semibold text-slate-900" numberOfLines={2}>
                   {line.productName}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-slate-500">
+                <Text className="mt-0.5 text-[12px] text-slate-500">
                   {line.sku || 'No SKU'} · {line.quantity} {line.sellingUnit}
                   {line.baseUnit && line.baseUnit !== line.sellingUnit
                     ? ` · ${line.baseQuantity} ${line.baseUnit}`
@@ -412,7 +403,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
               </View>
               <Text className="text-xs font-bold text-brand-800">{line.lineTotal}</Text>
             </View>
-            <Text className="mt-1 text-[11px] leading-4 text-slate-500">
+            <Text className="mt-1 text-[12px] leading-4 text-slate-500">
               Unit Price: {line.unitPrice} · Tax: {line.taxTotal} · Discount: {line.discountTotal}
               {line.unitCost ? ` · Unit Cost: ${line.unitCost}` : ''}
               {line.lineProfit ? ` · Profit: ${line.lineProfit}` : ''}
@@ -423,9 +414,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
 
       {detail.payments.length ? (
         <View className="gap-2">
-          <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            Payments
-          </Text>
+          <Text className="text-[12px] font-semibold tracking-normal text-slate-400">Payments</Text>
           {detail.payments.map((payment, index) => (
             <View
               key={`${payment.method}-${index}`}
@@ -466,7 +455,7 @@ function CompactReportTable({
             <View className="border-b border-slate-100 bg-slate-50 px-3 py-3">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="min-w-0 flex-1">
-                  <Text className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <Text className="mb-1 text-[12px] font-semibold tracking-normal text-slate-400">
                     {table.columns[0]}
                   </Text>
                   <ReportCellValue value={row[0]} column={table.columns[0] ?? ''} primary />
@@ -475,7 +464,7 @@ function CompactReportTable({
                   <Feather
                     name={expanded ? 'chevron-up' : 'chevron-down'}
                     size={15}
-                    color="#56625A"
+                    color="#53655B"
                   />
                 ) : null}
               </View>
@@ -485,9 +474,16 @@ function CompactReportTable({
               const isDefinition = table.id === 'metrics' && column.toLowerCase() === 'definition';
               if (isDefinition) {
                 return (
-                  <View key={`${table.id}-compact-${entry.key}-${column}`} className="border-t border-slate-100 px-3 py-3">
-                    <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">{column}</Text>
-                    <View className="mt-1.5"><ReportCellValue value={row[columnIndex]} column={column} /></View>
+                  <View
+                    key={`${table.id}-compact-${entry.key}-${column}`}
+                    className="border-t border-slate-100 px-3 py-3"
+                  >
+                    <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                      {column}
+                    </Text>
+                    <View className="mt-1.5">
+                      <ReportCellValue value={row[columnIndex]} column={column} />
+                    </View>
                   </View>
                 );
               }
@@ -496,7 +492,7 @@ function CompactReportTable({
                   key={`${table.id}-compact-${entry.key}-${column}`}
                   className="flex-row items-start justify-between gap-4 border-t border-slate-100 px-3 py-3"
                 >
-                  <Text className="max-w-[44%] text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <Text className="max-w-[44%] text-[12px] font-semibold tracking-normal text-slate-400">
                     {column}
                   </Text>
                   <View className="max-w-[56%] items-end">
@@ -510,7 +506,7 @@ function CompactReportTable({
         return (
           <View
             key={`${table.id}-compact-${entry.key}`}
-            className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+            className="overflow-hidden rounded-2xl bg-white"
           >
             {transactionId ? (
               <Pressable
@@ -609,7 +605,8 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
   ]);
   const filteredRows = filteredEntries.map((entry) => entry.row);
   useEffect(() => setVisibleLimit(50), [filteredEntries]);
-  const displayedEntries = Platform.OS === 'web' ? filteredEntries : filteredEntries.slice(0, visibleLimit);
+  const displayedEntries =
+    Platform.OS === 'web' ? filteredEntries : filteredEntries.slice(0, visibleLimit);
   const activeFilterCount =
     Object.values(columnFilters).filter((value) => value.trim()).length +
     brandFilters.length +
@@ -655,7 +652,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
     );
   };
   return (
-    <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+    <View className="overflow-hidden rounded-2xl bg-white">
       <View className="flex-row items-start justify-between gap-3 border-b border-slate-100 px-4 py-3.5">
         <View className="min-w-0 flex-1">
           <Text className="text-[15px] font-semibold text-slate-900">{table.title}</Text>
@@ -664,13 +661,13 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
           ) : null}
         </View>
         <View className="rounded-full bg-slate-100 px-2.5 py-1">
-          <Text className="text-[10px] font-medium text-slate-500">{totalRecordLabel}</Text>
+          <Text className="text-[12px] font-medium text-slate-500">{totalRecordLabel}</Text>
         </View>
       </View>
       {table.rows.length === 0 ? (
         <View className="items-center px-4 py-10">
           <View className="mb-3 h-10 w-10 items-center justify-center rounded-full bg-slate-100">
-            <Feather name="inbox" size={17} color="#7A857D" />
+            <Feather name="inbox" size={17} color="#65756B" />
           </View>
           <Text className="max-w-[360px] text-center text-sm leading-5 text-slate-500">
             {table.emptyMessage}
@@ -692,14 +689,14 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                 }}
                 className="min-h-8 flex-row items-center rounded-lg bg-white px-2.5"
               >
-                <Feather name="x" size={13} color="#56625A" />
+                <Feather name="x" size={13} color="#53655B" />
                 <Text className="ml-1.5 text-xs font-medium text-slate-600">Clear Filters</Text>
               </Pressable>
             </View>
           </View>
           <View className="items-center px-4 py-10">
             <View className="mb-3 h-10 w-10 items-center justify-center rounded-full bg-slate-100">
-              <Feather name="filter" size={17} color="#7A857D" />
+              <Feather name="filter" size={17} color="#65756B" />
             </View>
             <Text className="max-w-[360px] text-center text-sm leading-5 text-slate-500">
               No records match the current column filters.
@@ -710,7 +707,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
         <View>
           {categoryOptions.length > 1 ? (
             <View className="border-b border-slate-100 bg-white px-3 py-3">
-              <Text className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <Text className="mb-2 text-[12px] font-semibold tracking-normal text-slate-500">
                 Category
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -746,7 +743,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
           ) : null}
           {brandOptions.length > 1 ? (
             <View className="border-b border-slate-100 bg-white px-3 py-3">
-              <Text className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <Text className="mb-2 text-[12px] font-semibold tracking-normal text-slate-500">
                 Brand
               </Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false}>
@@ -786,7 +783,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                   onPress={() => toggleSort(columnIndex)}
                   className="flex-row items-center"
                 >
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-500">
                     {column}
                   </Text>
                   <Feather
@@ -798,7 +795,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                         : 'chevrons-down'
                     }
                     size={12}
-                    color="#56625A"
+                    color="#53655B"
                     style={{ marginLeft: 4 }}
                   />
                 </Pressable>
@@ -806,7 +803,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                   value={columnFilters[columnIndex] ?? ''}
                   onChangeText={(value) => setColumnFilter(columnIndex, value)}
                   placeholder={`Search ${column}`}
-                  placeholderTextColor="#7A857D"
+                  placeholderTextColor="#65756B"
                   className="min-h-11 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -826,7 +823,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
           {categoryOptions.length > 1 ? (
             <View className="border-b border-slate-100 bg-white px-3 py-3">
               <View className="flex-row flex-wrap items-center gap-2">
-                <Text className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <Text className="mr-1 text-[12px] font-semibold tracking-normal text-slate-500">
                   Category
                 </Text>
                 {['all', ...categoryOptions].map((category) => {
@@ -845,7 +842,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                       }`}
                     >
                       <Text
-                        className={`text-[11px] font-medium ${
+                        className={`text-[12px] font-medium ${
                           selected ? 'text-white' : 'text-slate-600'
                         }`}
                       >
@@ -860,7 +857,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
           {brandOptions.length > 1 ? (
             <View className="border-b border-slate-100 bg-white px-3 py-3">
               <View className="flex-row flex-wrap items-center gap-2">
-                <Text className="mr-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <Text className="mr-1 text-[12px] font-semibold tracking-normal text-slate-500">
                   Brand
                 </Text>
                 {['all', ...brandOptions].map((brand) => {
@@ -877,7 +874,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                       }`}
                     >
                       <Text
-                        className={`text-[11px] font-medium ${
+                        className={`text-[12px] font-medium ${
                           selected ? 'text-white' : 'text-slate-600'
                         }`}
                       >
@@ -904,7 +901,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                   >
                     <Text
                       numberOfLines={2}
-                      className={`min-w-0 shrink text-[10px] font-semibold uppercase tracking-wide text-slate-500 ${numeric ? 'text-right' : ''}`}
+                      className={`min-w-0 shrink text-[12px] font-semibold tracking-normal text-slate-500 ${numeric ? 'text-right' : ''}`}
                     >
                       {column}
                     </Text>
@@ -917,7 +914,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                           : 'chevrons-down'
                       }
                       size={11}
-                      color={sortColumn === columnIndex ? '#1E5B3F' : '#7A857D'}
+                      color={sortColumn === columnIndex ? '#123B2A' : '#65756B'}
                       style={{ marginLeft: 4 }}
                     />
                   </Pressable>
@@ -925,8 +922,8 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                     value={columnFilters[columnIndex] ?? ''}
                     onChangeText={(value) => setColumnFilter(columnIndex, value)}
                     placeholder="Search"
-                    placeholderTextColor="#7A857D"
-                    className={`mt-1 min-h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[11px] text-slate-900 ${numeric ? 'text-right' : ''}`}
+                    placeholderTextColor="#65756B"
+                    className={`mt-1 min-h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[12px] text-slate-900 ${numeric ? 'text-right' : ''}`}
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
@@ -966,7 +963,7 @@ function ReportTable({ table, compact }: { table: ReportTableDefinition; compact
                     <Feather
                       name={expanded ? 'chevron-up' : 'chevron-down'}
                       size={15}
-                      color="#56625A"
+                      color="#53655B"
                     />
                   </View>
                 ) : null}
@@ -1083,13 +1080,15 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
     ],
     enabled: enabled && Boolean(previousDateRange),
     queryFn: async () =>
-      requireReportsWorkspace(await api<ReportsWorkspace>(
-        `/reports/workspace?from=${encodeURIComponent(previousDateRange!.from)}&to=${encodeURIComponent(previousDateRange!.to)}&branchId=${branch!.id}`,
-      )),
+      requireReportsWorkspace(
+        await api<ReportsWorkspace>(
+          `/reports/workspace?from=${encodeURIComponent(previousDateRange!.from)}&to=${encodeURIComponent(previousDateRange!.to)}&branchId=${branch!.id}`,
+        ),
+      ),
     staleTime: 60_000,
   });
   const document = useMemo(
-    () => query.data ? buildReportDocument(query.data, section, previousQuery.data) : null,
+    () => (query.data ? buildReportDocument(query.data, section, previousQuery.data) : null),
     [query.data, section, previousQuery.data],
   );
   const metadata = {
@@ -1116,7 +1115,8 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
     let stage: 'creating' | 'saving' = 'creating';
     try {
       // Keep the PDF/Excel libraries out of the report screen's startup path.
-      const { buildReportsCsv, buildReportsExcel, buildReportsPdf } = await import('@/lib/report-export');
+      const { buildReportsCsv, buildReportsExcel, buildReportsPdf } =
+        await import('@/lib/report-export');
       const { reportSaveMessage, saveReportExport } = await import('@/lib/save-report-export');
       const output =
         format === 'csv'
@@ -1128,7 +1128,11 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
       const result = await saveReportExport(output.bytes, output.fileName, format);
       if (result.status === 'cancelled') return;
       setExportVisible(false);
-      showAlert({ type: 'success', title: result.status === 'saved' ? 'Report saved' : 'Report ready', message: reportSaveMessage(result) });
+      showAlert({
+        type: 'success',
+        title: result.status === 'saved' ? 'Report saved' : 'Report ready',
+        message: reportSaveMessage(result),
+      });
     } catch (error) {
       showAlert({
         type: 'error',
@@ -1168,7 +1172,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
               onPress={() => setExportVisible(true)}
               className="h-11 w-11 items-center justify-center rounded-xl active:bg-slate-200 disabled:opacity-40"
             >
-              <Feather name="download" size={20} color="#15211A" />
+              <Feather name="download" size={20} color="#10261C" />
             </Pressable>
           ) : null
         }
@@ -1223,7 +1227,8 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                       'Report'}
                   </Text>
                   <Text className="mt-1 text-sm leading-5 text-slate-500">
-                    {document?.purpose ?? `Branch report for ${branch?.name ?? 'the selected branch'}.`}
+                    {document?.purpose ??
+                      `Branch report for ${branch?.name ?? 'the selected branch'}.`}
                   </Text>
                   <Text className="mt-1 text-xs text-slate-400">
                     {displayRange(dateRange)} · {branch?.name ?? 'Current branch'}
@@ -1235,7 +1240,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                     onPress={() => void query.refetch()}
                     className="h-10 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"
                   >
-                    <Feather name="refresh-cw" size={14} color="#1E5B3F" />
+                    <Feather name="refresh-cw" size={14} color="#123B2A" />
                     <Text className="ml-2 text-xs font-medium text-slate-700">Refresh</Text>
                   </Pressable>
                   {permissions.includes('reports:export') ? (
@@ -1253,30 +1258,87 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
               </View>
 
               <View className="flex-row items-center gap-2">
-                <Pressable onPress={() => setReportPickerVisible(true)} className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"><Feather name={activeReport?.icon ?? 'file-text'} size={15} color="#1E5B3F" /><View className="ml-2 flex-1"><Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Report</Text><Text className="text-xs font-semibold text-slate-800">{activeReport?.label ?? 'Reports'}</Text></View><Feather name="chevron-down" size={16} color="#56625A" /></Pressable>
-                <Pressable onPress={() => setPeriodPickerVisible(true)} className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"><Feather name="calendar" size={15} color="#1E5B3F" /><View className="ml-2 min-w-0 flex-1"><Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date range</Text><Text numberOfLines={1} className="text-xs font-semibold text-slate-800">{period === 'today' ? 'Today' : period === 'yesterday' ? 'Yesterday' : period === '7d' ? 'Last 7 days' : period === '30d' ? 'Last 30 days' : 'Custom dates'}</Text></View><Feather name="chevron-down" size={16} color="#56625A" /></Pressable>
+                <Pressable
+                  onPress={() => setReportPickerVisible(true)}
+                  className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"
+                >
+                  <Feather name={activeReport?.icon ?? 'file-text'} size={15} color="#123B2A" />
+                  <View className="ml-2 flex-1">
+                    <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                      Report
+                    </Text>
+                    <Text className="text-xs font-semibold text-slate-800">
+                      {activeReport?.label ?? 'Reports'}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-down" size={16} color="#53655B" />
+                </Pressable>
+                <Pressable
+                  onPress={() => setPeriodPickerVisible(true)}
+                  className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"
+                >
+                  <Feather name="calendar" size={15} color="#123B2A" />
+                  <View className="ml-2 min-w-0 flex-1">
+                    <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                      Date range
+                    </Text>
+                    <Text numberOfLines={1} className="text-xs font-semibold text-slate-800">
+                      {period === 'today'
+                        ? 'Today'
+                        : period === 'yesterday'
+                          ? 'Yesterday'
+                          : period === '7d'
+                            ? 'Last 7 days'
+                            : period === '30d'
+                              ? 'Last 30 days'
+                              : 'Custom dates'}
+                    </Text>
+                  </View>
+                  <Feather name="chevron-down" size={16} color="#53655B" />
+                </Pressable>
               </View>
 
-              <Pressable onPress={() => setComparisonPickerVisible(true)} className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"><Feather name="git-branch" size={15} color="#1E5B3F" /><View className="ml-2 flex-1"><Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Compare</Text><Text className="text-xs font-semibold text-slate-800">{comparison === 'none' ? 'No comparison' : comparison === 'previous_period' ? 'Previous period' : comparison === 'previous_month' ? 'Previous month' : 'Previous year'}</Text></View><Feather name="chevron-down" size={16} color="#56625A" /></Pressable>
+              <Pressable
+                onPress={() => setComparisonPickerVisible(true)}
+                className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-white px-3"
+              >
+                <Feather name="git-branch" size={15} color="#123B2A" />
+                <View className="ml-2 flex-1">
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Compare
+                  </Text>
+                  <Text className="text-xs font-semibold text-slate-800">
+                    {comparison === 'none'
+                      ? 'No comparison'
+                      : comparison === 'previous_period'
+                        ? 'Previous period'
+                        : comparison === 'previous_month'
+                          ? 'Previous month'
+                          : 'Previous year'}
+                  </Text>
+                </View>
+                <Feather name="chevron-down" size={16} color="#53655B" />
+              </Pressable>
 
               {query.data ? (
                 <View className="flex-row flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-slate-50 px-3 py-2">
-                  <Text className="text-[11px] text-slate-500">
-                    Status: {query.isFetching ? 'Refreshing' : (query.data.metadata?.status ?? 'Ready')}
+                  <Text className="text-[12px] text-slate-500">
+                    Status:{' '}
+                    {query.isFetching ? 'Refreshing' : (query.data.metadata?.status ?? 'Ready')}
                   </Text>
-                  <Text className="text-[11px] text-slate-500">
+                  <Text className="text-[12px] text-slate-500">
                     Last Updated:{' '}
-                    {new Date(query.data.metadata?.generatedAt ?? query.dataUpdatedAt).toLocaleString(
-                      'en-PH',
-                    )}
+                    {new Date(
+                      query.data.metadata?.generatedAt ?? query.dataUpdatedAt,
+                    ).toLocaleString('en-PH')}
                   </Text>
-                  <Text className="text-[11px] text-slate-500">
+                  <Text className="text-[12px] text-slate-500">
                     Timezone:{' '}
                     {query.data.metadata?.timezone ??
                       currentUser?.organization.timezone ??
                       'Asia/Manila'}
                   </Text>
-                  <Text className="text-[11px] text-slate-500">
+                  <Text className="text-[12px] text-slate-500">
                     Currency:{' '}
                     {query.data.metadata?.currency ?? currentUser?.organization.currency ?? 'PHP'}
                   </Text>
@@ -1324,7 +1386,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                     accessibilityRole="button"
                     accessibilityState={{ expanded: showDetails }}
                     onPress={() => setShowDetails((value) => !value)}
-                    className="min-h-[52px] flex-row items-center rounded-2xl border border-slate-200 bg-white px-4 active:bg-slate-50"
+                    className="min-h-[52px] flex-row items-center rounded-2xl bg-white px-4 active:bg-slate-50"
                   >
                     <Text className="flex-1 text-[15px] font-semibold text-slate-900">
                       {showDetails ? 'Hide details' : 'See every sale and full figures'}
@@ -1332,7 +1394,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                     <Feather
                       name={showDetails ? 'chevron-up' : 'chevron-down'}
                       size={18}
-                      color="#56625A"
+                      color="#53655B"
                     />
                   </Pressable>
                 </View>
@@ -1341,7 +1403,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setComparisonPickerVisible(true)}
-                  className="min-h-11 flex-row items-center rounded-2xl border border-slate-200 bg-white px-4"
+                  className="min-h-11 flex-row items-center rounded-2xl bg-white px-4"
                 >
                   <Text className="flex-1 text-sm text-slate-500">Compare with</Text>
                   <Text className="mr-2 text-sm font-semibold text-slate-900">
@@ -1353,7 +1415,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                           ? 'Previous month'
                           : 'Previous year'}
                   </Text>
-                  <Feather name="chevron-down" size={16} color="#56625A" />
+                  <Feather name="chevron-down" size={16} color="#53655B" />
                 </Pressable>
               ) : null}
               {!salesView || showDetails
@@ -1389,7 +1451,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                   onPress={() => setCustomVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={16} color="#56625A" />
+                  <Feather name="x" size={16} color="#53655B" />
                 </Pressable>
               </View>
 
@@ -1438,16 +1500,182 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
         </View>
       </Modal>
 
-      <Modal visible={reportPickerVisible} transparent animationType="fade" onRequestClose={() => setReportPickerVisible(false)}>
-        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center"><Pressable className="absolute inset-0" onPress={() => setReportPickerVisible(false)} /><View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl"><View className="mb-2 flex-row items-center justify-between"><Text className="text-base font-semibold text-slate-950">Choose report</Text><Pressable onPress={() => setReportPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#3F4A43" /></Pressable></View><View className="gap-1">{visibleReports.map((item) => { const selected = item.id === section; return <Pressable key={item.id} onPress={() => { setReportPickerVisible(false); router.replace(`/reports/${item.id}` as never); }} className={`flex-row items-center rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}><View className={`h-9 w-9 items-center justify-center rounded-xl ${selected ? 'bg-brand-700' : 'bg-slate-100'}`}><Feather name={item.icon} size={17} color={selected ? '#FFFFFF' : '#56625A'} /></View><Text className={`ml-3 flex-1 text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{item.label}</Text>{selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}</Pressable>; })}</View></View></View>
+      <Modal
+        visible={reportPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setReportPickerVisible(false)}
+      >
+        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center">
+          <Pressable className="absolute inset-0" onPress={() => setReportPickerVisible(false)} />
+          <View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl">
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-base font-semibold text-slate-950">Choose report</Text>
+              <Pressable
+                onPress={() => setReportPickerVisible(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Feather name="x" size={18} color="#3F4A43" />
+              </Pressable>
+            </View>
+            <View className="gap-1">
+              {visibleReports.map((item) => {
+                const selected = item.id === section;
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => {
+                      setReportPickerVisible(false);
+                      router.replace(`/reports/${item.id}` as never);
+                    }}
+                    className={`flex-row items-center rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}
+                  >
+                    <View
+                      className={`h-9 w-9 items-center justify-center rounded-xl ${selected ? 'bg-brand-700' : 'bg-slate-100'}`}
+                    >
+                      <Feather
+                        name={item.icon}
+                        size={17}
+                        color={selected ? '#FFFFFF' : '#53655B'}
+                      />
+                    </View>
+                    <Text
+                      className={`ml-3 flex-1 text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}
+                    >
+                      {item.label}
+                    </Text>
+                    {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
       </Modal>
 
-      <Modal visible={periodPickerVisible} transparent animationType="fade" onRequestClose={() => setPeriodPickerVisible(false)}>
-        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center"><Pressable className="absolute inset-0" onPress={() => setPeriodPickerVisible(false)} /><View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl"><View className="mb-2 flex-row items-center justify-between"><Text className="text-base font-semibold text-slate-950">Date range</Text><Pressable onPress={() => setPeriodPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#3F4A43" /></Pressable></View><View className="gap-1">{([['today', 'Today'], ['yesterday', 'Yesterday'], ['7d', 'Last 7 days'], ['30d', 'Last 30 days']] as Array<[Period, string]>).map(([id, label]) => <Pressable key={id} onPress={() => { setPeriod(id); setPeriodPickerVisible(false); }} className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${period === id ? 'bg-brand-50' : 'active:bg-slate-50'}`}><Text className={`text-sm ${period === id ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{label}</Text>{period === id ? <Feather name="check" size={17} color="#1E5B3F" /> : null}</Pressable>)}<Pressable onPress={() => { setDraftRange(customRange); setCalendarSession((value) => value + 1); setPeriodPickerVisible(false); setCustomVisible(true); }} className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3"><Feather name="calendar" size={16} color="#1E5B3F" /><Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text><Feather name="chevron-right" size={17} color="#56625A" /></Pressable></View></View></View>
+      <Modal
+        visible={periodPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPeriodPickerVisible(false)}
+      >
+        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center">
+          <Pressable className="absolute inset-0" onPress={() => setPeriodPickerVisible(false)} />
+          <View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl">
+            <View className="mb-2 flex-row items-center justify-between">
+              <Text className="text-base font-semibold text-slate-950">Date range</Text>
+              <Pressable
+                onPress={() => setPeriodPickerVisible(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Feather name="x" size={18} color="#3F4A43" />
+              </Pressable>
+            </View>
+            <View className="gap-1">
+              {(
+                [
+                  ['today', 'Today'],
+                  ['yesterday', 'Yesterday'],
+                  ['7d', 'Last 7 days'],
+                  ['30d', 'Last 30 days'],
+                ] as Array<[Period, string]>
+              ).map(([id, label]) => (
+                <Pressable
+                  key={id}
+                  onPress={() => {
+                    setPeriod(id);
+                    setPeriodPickerVisible(false);
+                  }}
+                  className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${period === id ? 'bg-brand-50' : 'active:bg-slate-50'}`}
+                >
+                  <Text
+                    className={`text-sm ${period === id ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}
+                  >
+                    {label}
+                  </Text>
+                  {period === id ? <Feather name="check" size={17} color="#123B2A" /> : null}
+                </Pressable>
+              ))}
+              <Pressable
+                onPress={() => {
+                  setDraftRange(customRange);
+                  setCalendarSession((value) => value + 1);
+                  setPeriodPickerVisible(false);
+                  setCustomVisible(true);
+                }}
+                className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3"
+              >
+                <Feather name="calendar" size={16} color="#123B2A" />
+                <Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text>
+                <Feather name="chevron-right" size={17} color="#53655B" />
+              </Pressable>
+            </View>
+          </View>
+        </View>
       </Modal>
 
-      <Modal visible={comparisonPickerVisible} transparent animationType="fade" onRequestClose={() => setComparisonPickerVisible(false)}>
-        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center"><Pressable className="absolute inset-0" onPress={() => setComparisonPickerVisible(false)} /><View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl"><View className="mb-2 flex-row items-center justify-between"><View><Text className="text-base font-semibold text-slate-950">Compare periods</Text><Text className="mt-0.5 text-xs text-slate-500">Add context to the selected date range.</Text></View><Pressable onPress={() => setComparisonPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#3F4A43" /></Pressable></View><View className="gap-1">{([['none', 'No comparison', 'Show the selected period only'], ['previous_period', 'Previous period', 'Compare with the preceding date range'], ['previous_month', 'Previous month', 'Compare with the same range last month'], ['previous_year', 'Previous year', 'Compare with the same range last year']] as Array<[Comparison, string, string]>).map(([id, label, note]) => { const selected = comparison === id; return <Pressable key={id} onPress={() => { setComparison(id); setComparisonPickerVisible(false); }} className={`rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}><View className="flex-row items-center justify-between"><View className="flex-1"><Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{label}</Text><Text className="mt-0.5 text-xs text-slate-500">{note}</Text></View>{selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}</View></Pressable>; })}</View></View></View>
+      <Modal
+        visible={comparisonPickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setComparisonPickerVisible(false)}
+      >
+        <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center">
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setComparisonPickerVisible(false)}
+          />
+          <View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl">
+            <View className="mb-2 flex-row items-center justify-between">
+              <View>
+                <Text className="text-base font-semibold text-slate-950">Compare periods</Text>
+                <Text className="mt-0.5 text-xs text-slate-500">
+                  Add context to the selected date range.
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setComparisonPickerVisible(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Feather name="x" size={18} color="#3F4A43" />
+              </Pressable>
+            </View>
+            <View className="gap-1">
+              {(
+                [
+                  ['none', 'No comparison', 'Show the selected period only'],
+                  ['previous_period', 'Previous period', 'Compare with the preceding date range'],
+                  ['previous_month', 'Previous month', 'Compare with the same range last month'],
+                  ['previous_year', 'Previous year', 'Compare with the same range last year'],
+                ] as Array<[Comparison, string, string]>
+              ).map(([id, label, note]) => {
+                const selected = comparison === id;
+                return (
+                  <Pressable
+                    key={id}
+                    onPress={() => {
+                      setComparison(id);
+                      setComparisonPickerVisible(false);
+                    }}
+                    className={`rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}
+                  >
+                    <View className="flex-row items-center justify-between">
+                      <View className="flex-1">
+                        <Text
+                          className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}
+                        >
+                          {label}
+                        </Text>
+                        <Text className="mt-0.5 text-xs text-slate-500">{note}</Text>
+                      </View>
+                      {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
       </Modal>
 
       <Modal
@@ -1466,7 +1694,8 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
             </Text>
             {Platform.OS === 'android' ? (
               <Text className="mt-2 text-xs leading-5 text-slate-600">
-                Choose a folder such as Downloads or Documents. The report will be saved there and can be found in Files.
+                Choose a folder such as Downloads or Documents. The report will be saved there and
+                can be found in Files.
               </Text>
             ) : null}
             <View className="mt-4 gap-2">
@@ -1477,7 +1706,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                   onPress={() => void exportReport(format)}
                   className="min-h-12 flex-row items-center rounded-xl border border-slate-200 px-4"
                 >
-                  <Feather name="file-text" size={16} color="#1E5B3F" />
+                  <Feather name="file-text" size={16} color="#123B2A" />
                   <Text className="ml-3 flex-1 text-sm font-medium text-slate-800">
                     {format === 'csv'
                       ? 'CSV data'
@@ -1485,7 +1714,7 @@ function ReportsTableContent({ initialSection }: { initialSection: ReportSection
                         ? 'Excel workbook'
                         : 'PDF document'}
                   </Text>
-                  <Text className="text-xs font-semibold uppercase text-brand-700">{format}</Text>
+                  <Text className="text-xs font-semibold capitalize text-brand-700">{format}</Text>
                 </Pressable>
               ))}
             </View>

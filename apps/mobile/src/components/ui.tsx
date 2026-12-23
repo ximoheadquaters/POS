@@ -5,17 +5,14 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  Switch,
-  Text,
-  TextInput,
   View,
   useWindowDimensions,
   type PressableProps,
-  type SwitchProps,
   type TextInputProps,
 } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { goBackOnce, navigateOnce } from '@/lib/navigation';
 
 export function Screen({ children }: PropsWithChildren) {
@@ -68,12 +65,17 @@ export function Header({
           onPress={goBack}
           className="-ml-2 mr-1 min-h-11 min-w-11 flex-row items-center justify-center rounded-xl px-2 active:bg-slate-200"
         >
-          <Feather name="chevron-left" size={24} color="#15211A" />
-          {!phone ? <Text className="text-sm font-semibold text-slate-900">{backLabel}</Text> : null}
+          <Feather name="chevron-left" size={24} color="#10261C" />
+          {!phone ? (
+            <Text className="text-sm font-semibold text-slate-900">{backLabel}</Text>
+          ) : null}
         </Pressable>
       ) : null}
       <View className="min-w-[110px] flex-1">
-        <Text numberOfLines={1} className={`${phone ? 'text-[22px]' : 'text-2xl'} font-black tracking-tight text-slate-900`}>
+        <Text
+          numberOfLines={1}
+          className={`${phone ? 'text-[24px]' : 'text-[28px]'} font-bold tracking-tight text-slate-900`}
+        >
           {title}
         </Text>
         {subtitle ? (
@@ -95,10 +97,10 @@ export function Button({
 }: PressableProps & { title: string; variant?: 'primary' | 'secondary' | 'danger' }) {
   const bgStyle =
     variant === 'primary'
-      ? 'bg-brand-700 active:bg-brand-800'
+      ? 'bg-brand-700 hover:bg-brand-800 active:bg-brand-800'
       : variant === 'danger'
-        ? 'bg-white border border-red-200 active:bg-red-50'
-        : 'bg-white border border-slate-300 active:bg-slate-100';
+        ? 'bg-white border border-red-200 hover:bg-red-50 active:bg-red-50'
+        : 'bg-white border border-slate-300 hover:bg-slate-100 active:bg-slate-100';
   const textStyle =
     variant === 'secondary'
       ? 'text-slate-900 font-bold'
@@ -116,7 +118,7 @@ export function Button({
       }`}
       {...props}
     >
-      <Text className={`text-[15px] ${textStyle}`}>{title}</Text>
+      <Text className={`text-base ${textStyle}`}>{title}</Text>
     </Pressable>
   );
 }
@@ -133,14 +135,14 @@ export function Field({
 
   return (
     <View className="mb-3">
-      {label ? <Text className="mb-1.5 text-[13px] font-bold text-slate-900">{label}</Text> : null}
+      {label ? <Text className="mb-1.5 text-sm font-semibold text-slate-900">{label}</Text> : null}
       <View className="relative">
         <TextInput
-          className={`min-h-12 rounded-2xl border-[1.5px] border-slate-300 bg-white px-3.5 text-[15px] text-slate-900 focus:border-brand-700 focus:bg-white ${
+          className={`min-h-12 rounded-2xl border border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-brand-700 focus:bg-white ${
             isParagraph ? 'pt-4 pb-3' : ''
           } ${rightAccessory ? 'pr-12' : ''} ${className ?? ''}`}
-          placeholderTextColor="#7A857D"
-          selectionColor="#1E5B3F"
+          placeholderTextColor="#65756B"
+          selectionColor="#123B2A"
           textAlignVertical={textAlignVertical ?? (isParagraph ? 'top' : undefined)}
           {...props}
         />
@@ -156,23 +158,40 @@ export function Field({
 }
 
 /** On/off switch in the app's green on every platform. */
-export function Toggle(props: Omit<SwitchProps, 'trackColor' | 'thumbColor'>) {
-  // react-native-web ignores thumbColor while the switch is on.
-  const webProps = Platform.OS === 'web' ? { activeThumbColor: '#1E5B3F' } : {};
+/** One switch for the whole app, so it looks the same on web, Android and iOS. */
+export function Toggle({
+  value = false,
+  disabled = false,
+  onValueChange,
+  accessibilityLabel,
+}: {
+  value?: boolean;
+  disabled?: boolean;
+  onValueChange?(value: boolean): void;
+  accessibilityLabel?: string;
+}) {
   return (
-    <Switch
-      {...props}
-      {...webProps}
-      trackColor={{ false: '#D5DDD4', true: '#A7D2BC' }}
-      thumbColor={props.value ? '#1E5B3F' : '#FFFFFF'}
-    />
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      disabled={disabled}
+      hitSlop={8}
+      onPress={() => onValueChange?.(!value)}
+      className={`h-7 w-12 shrink-0 justify-center rounded-full px-1 ${
+        value ? 'items-end bg-brand-700' : 'items-start bg-slate-300'
+      } ${disabled ? 'opacity-50' : ''}`}
+    >
+      <View className="h-5 w-5 rounded-full bg-white" />
+    </Pressable>
   );
 }
 
 export function LoadingState({ label = 'Loading…' }: { label?: string }) {
   return (
     <View className="flex-1 items-center justify-center gap-3 p-8">
-      <ActivityIndicator color="#1E5B3F" size="small" />
+      <ActivityIndicator color="#123B2A" size="small" />
       <Text className="text-xs font-medium text-slate-500">{label}</Text>
     </View>
   );
@@ -180,9 +199,9 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
 
 export function EmptyState({ title, message }: { title: string; message: string }) {
   return (
-    <View className="flex-1 items-center justify-center rounded-2xl border border-slate-200 bg-white p-6">
+    <View className="flex-1 items-center justify-center rounded-2xl bg-white p-6">
       <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-        <Feather name="inbox" size={22} color="#56625A" />
+        <Feather name="inbox" size={22} color="#53655B" />
       </View>
       <Text className="text-base font-bold text-slate-900">{title}</Text>
       <Text className="mt-1 max-w-xs text-center text-xs text-slate-500 leading-relaxed">
@@ -215,12 +234,14 @@ export function OfflineState({
 }) {
   return (
     <View className="flex-1 items-center justify-center p-6">
-      <View className="w-full max-w-sm items-center rounded-2xl border border-slate-200 bg-white p-6">
+      <View className="w-full max-w-sm items-center rounded-2xl bg-white p-6">
         <View className="mb-3 h-12 w-12 items-center justify-center rounded-2xl bg-slate-100">
-          <Feather name="wifi-off" size={22} color="#56625A" />
+          <Feather name="wifi-off" size={22} color="#53655B" />
         </View>
         <Text className="text-center text-base font-semibold text-slate-900">{title}</Text>
-        <Text className="mt-1 max-w-xs text-center text-sm leading-5 text-slate-500">{message}</Text>
+        <Text className="mt-1 max-w-xs text-center text-sm leading-5 text-slate-500">
+          {message}
+        </Text>
         {retry ? (
           <View className="mt-5 w-full">
             <Button title="Try again" variant="secondary" onPress={retry} />
@@ -246,9 +267,7 @@ export function ExpandableSection({
   const { width } = useWindowDimensions();
   const phone = width < 640;
   return (
-    <View
-      className={`${phone ? 'mb-2 rounded-xl' : 'mb-3 rounded-2xl'} overflow-hidden border border-slate-200 bg-white`}
-    >
+    <View className={`${phone ? 'mb-2' : 'mb-3'} overflow-hidden rounded-2xl bg-white`}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
@@ -261,7 +280,7 @@ export function ExpandableSection({
           <Text className="text-sm font-semibold text-slate-900">{title}</Text>
           {summary ? <Text className="mt-1 text-xs text-slate-600">{summary}</Text> : null}
         </View>
-        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#56625A" />
+        <Feather name={expanded ? 'chevron-up' : 'chevron-down'} size={18} color="#53655B" />
       </Pressable>
       <View
         style={{ display: expanded ? 'flex' : 'none' }}
@@ -275,7 +294,7 @@ export function ExpandableSection({
 
 export function ShiftTabs({ active }: { active: 'current' | 'history' }) {
   return (
-    <View className="flex-row gap-2 border-b border-slate-200 bg-white px-4 py-2">
+    <View className="flex-row gap-2 px-4 py-2">
       {(
         [
           { key: 'current', label: 'Current shift', href: '/registers' },
@@ -289,10 +308,10 @@ export function ShiftTabs({ active }: { active: 'current' | 'history' }) {
           onPress={() => {
             if (active !== tab.key) navigateOnce(tab.href);
           }}
-          className={`min-h-11 flex-1 items-center justify-center rounded-xl px-3 ${active === tab.key ? 'bg-brand-50' : 'hover:bg-slate-50'}`}
+          className={`min-h-11 flex-1 items-center justify-center rounded-xl px-3 ${active === tab.key ? 'bg-brand-700' : 'bg-slate-100 hover:bg-slate-200'}`}
         >
           <Text
-            className={`text-sm font-semibold ${active === tab.key ? 'text-brand-800' : 'text-slate-600'}`}
+            className={`text-sm font-semibold ${active === tab.key ? 'text-white' : 'text-slate-900'}`}
           >
             {tab.label}
           </Text>

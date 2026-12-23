@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Modal, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
+import Feather from '@/components/icon';
 import { useQuery } from '@tanstack/react-query';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { api } from '@/lib/api';
@@ -59,8 +60,8 @@ export function CustomerPicker({ visible, onClose }: { visible: boolean; onClose
             onChangeText={setSearch}
             accessibilityLabel="Search customers"
             placeholder="Search name or phone"
-            placeholderTextColor="#7A857D"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#65756B"
+            selectionColor="#123B2A"
             className="mb-3 min-h-12 rounded-xl border-[1.5px] border-slate-300 bg-white px-4 text-base text-slate-900 focus:border-brand-700"
           />
           <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>

@@ -1,7 +1,8 @@
-import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { type Href, usePathname } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
-import { useEffect, type ComponentProps } from 'react';
+import Feather, { type IconName } from '@/components/icon';
+import { useEffect } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isPathActive, useVisibleNavigation } from './app-sidebar';
 import { navigateOnce } from '@/lib/navigation';
@@ -10,7 +11,7 @@ const destinations: Array<{
   href: Href;
   label: string;
   shortLabel: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
 }> = [
   { href: '/(tabs)/pos', label: 'New sale', shortLabel: 'Sale', icon: 'shopping-cart' },
   { href: '/(tabs)/sales', label: 'Sales & orders', shortLabel: 'Orders', icon: 'shopping-bag' },
@@ -61,11 +62,9 @@ export function QuickAccess({
             accessibilityLabel={item.label}
             onPress={() => navigateOnce(item.href)}
             style={{ flexBasis: width < 600 ? '48%' : 164, flexGrow: 0 }}
-            className="min-h-11 flex-row items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 hover:border-slate-300 hover:bg-slate-50 active:bg-brand-50"
+            className="min-h-11 flex-row items-center gap-2 rounded-2xl bg-white px-3 py-2.5 hover:bg-brand-50 active:bg-brand-50"
           >
-            <View className="h-7 w-7 items-center justify-center rounded-lg bg-slate-100">
-              <Feather name={item.icon} size={15} color="#56625A" />
-            </View>
+            <Feather name={item.icon} size={20} color="#123B2A" />
             <Text className="flex-1 text-sm font-medium text-slate-800">{item.label}</Text>
           </Pressable>
         ))}
@@ -77,7 +76,7 @@ export function QuickAccess({
 const bottomTabs: Array<{
   href: Href;
   label: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   /** Sidebar route that grants access, when it differs from the tab's own route. */
   gate?: string;
 }> = [
@@ -105,7 +104,10 @@ export function QuickActionBar() {
       ),
     ),
   );
-  const items = [...bottomTabs.filter((item) => allowed.has(item.gate ?? String(item.href))), moreTab];
+  const items = [
+    ...bottomTabs.filter((item) => allowed.has(item.gate ?? String(item.href))),
+    moreTab,
+  ];
   const showBar = width < 768;
 
   useEffect(() => {
@@ -161,10 +163,15 @@ export function QuickActionBar() {
             className="min-h-14 items-center justify-center gap-1"
             style={{ flexBasis: 0, flexGrow: 1, minWidth: 0 }}
           >
-            <Feather name={item.icon} size={22} color={active ? '#1E5B3F' : '#56625A'} />
+            <Feather
+              name={item.icon}
+              filled={active}
+              size={24}
+              color={active ? '#123B2A' : '#53655B'}
+            />
             <Text
               numberOfLines={1}
-              className={`text-[11px] ${active ? 'font-bold text-brand-700' : 'font-semibold text-slate-500'}`}
+              className={`text-[12px] font-semibold ${active ? 'text-brand-700' : 'text-slate-500'}`}
             >
               {item.label}
             </Text>

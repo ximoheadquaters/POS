@@ -55,7 +55,8 @@ export class InvitationFlowError extends Error {
 }
 
 function callbackValues(url: URL): URLSearchParams {
-  const values = new URLSearchParams(url.search);
+  // The email template adds "?token_hash=" even when the link already has "?store=".
+  const values = new URLSearchParams(url.search.slice(1).replace(/\?/g, '&'));
   const hash = url.hash.startsWith('#') ? url.hash.slice(1) : url.hash;
   for (const [key, value] of new URLSearchParams(hash)) {
     if (!values.has(key)) values.set(key, value);
@@ -67,6 +68,14 @@ function looksExpired(value: string): boolean {
   return /expired|invalid.*(?:token|link|otp)|otp.*expired|same link twice|session.*missing|not authenticated|auth session missing/i.test(
     value,
   );
+}
+
+export function storeFromUrl(rawUrl: string): string | null {
+  try {
+    return callbackValues(new URL(rawUrl)).get('store');
+  } catch {
+    return null;
+  }
 }
 
 export function parseInvitationCallback(rawUrl: string): InvitationCallback {

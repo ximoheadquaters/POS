@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { TextInput } from 'react-native';
+import { TextInput } from '@/components/text';
 import type { CartProduct } from '@/store/cart';
 import { isDiscreteUnit, normalizeQuantity } from '@/store/cart';
 
@@ -10,6 +10,8 @@ interface QuantityInputProps {
   compact?: boolean;
   /** Looks like text between the minus and plus buttons, but can still be typed in. */
   plain?: boolean;
+  /** Light text for the dark sale panel. */
+  onDark?: boolean;
 }
 
 export function QuantityInput({
@@ -18,6 +20,7 @@ export function QuantityInput({
   onChange,
   compact = false,
   plain = false,
+  onDark = false,
 }: QuantityInputProps) {
   const [draft, setDraft] = useState(String(quantity));
 
@@ -56,7 +59,7 @@ export function QuantityInput({
       keyboardType="decimal-pad"
       returnKeyType="done"
       style={{ textAlignVertical: 'center', paddingVertical: 0 }}
-      className={`rounded-lg text-center font-bold text-slate-900 ${
+      className={`rounded-lg text-center font-bold ${onDark ? 'text-white' : 'text-slate-900'} ${
         plain
           ? `h-9 text-base ${draft.length > 3 ? 'w-14' : 'w-9'}`
           : `border border-slate-300 bg-white text-lg ${compact ? 'h-10 w-20' : 'h-12 w-24'}`

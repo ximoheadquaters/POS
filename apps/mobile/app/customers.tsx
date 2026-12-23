@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { FlatList, Text, TextInput, View } from 'react-native';
+import { FlatList, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { Button, EmptyState, Header, Screen } from '@/components/ui';
@@ -78,14 +79,14 @@ function CustomersContent() {
   return (
     <Screen>
       <Header title="Customers" showBack backLabel="More" fallbackHref="/(tabs)/more" />
-      <View className="gap-3 border-b border-slate-200 bg-white p-4">
-        <View className="h-14 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-4 focus-within:border-brand-600">
+      <View className="gap-3 p-4">
+        <View className="h-14 flex-row items-center rounded-2xl border-2 border-white bg-white px-4 focus-within:border-brand-600">
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search customers"
-            placeholderTextColor="#56625A"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#53655B"
+            selectionColor="#123B2A"
             style={{ ...customerInputStyle, height: 54 }}
             underlineColorAndroid="transparent"
             onSubmitEditing={(e: any) => {
@@ -101,8 +102,8 @@ function CustomersContent() {
               value={name}
               onChangeText={setName}
               placeholder="New Customer Name"
-              placeholderTextColor="#56625A"
-              selectionColor="#1E5B3F"
+              placeholderTextColor="#53655B"
+              selectionColor="#123B2A"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
               onSubmitEditing={(e: any) => {
@@ -122,25 +123,25 @@ function CustomersContent() {
               value={phone}
               onChangeText={setPhone}
               placeholder="Phone"
-              placeholderTextColor="#56625A"
-              selectionColor="#1E5B3F"
+              placeholderTextColor="#53655B"
+              selectionColor="#123B2A"
               keyboardType="phone-pad"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
-              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+              className="h-14 shrink-0 rounded-xl sm:flex-1 border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
             />
             <TextInput
               value={email}
               onChangeText={setEmail}
               placeholder="Email"
-              placeholderTextColor="#56625A"
-              selectionColor="#1E5B3F"
+              placeholderTextColor="#53655B"
+              selectionColor="#123B2A"
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="email-address"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
-              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+              className="h-14 shrink-0 rounded-xl sm:flex-1 border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
             />
           </View>
           <View className="gap-2 sm:flex-row">
@@ -148,22 +149,22 @@ function CustomersContent() {
               value={address}
               onChangeText={setAddress}
               placeholder="Address (for invoices)"
-              placeholderTextColor="#56625A"
-              selectionColor="#1E5B3F"
+              placeholderTextColor="#53655B"
+              selectionColor="#123B2A"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
-              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+              className="h-14 shrink-0 rounded-xl sm:flex-1 border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
             />
             <TextInput
               value={tin}
               onChangeText={setTin}
               placeholder="TIN (for invoices)"
-              placeholderTextColor="#56625A"
-              selectionColor="#1E5B3F"
+              placeholderTextColor="#53655B"
+              selectionColor="#123B2A"
               keyboardType="numbers-and-punctuation"
               style={customerInputStyle}
               underlineColorAndroid="transparent"
-              className="h-14 flex-1 rounded-xl border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
+              className="h-14 shrink-0 rounded-xl sm:flex-1 border border-slate-200 bg-white px-4 text-sm text-slate-900 focus:border-brand-600"
             />
           </View>
         </View>
@@ -177,7 +178,7 @@ function CustomersContent() {
         }
         renderItem={({ item }) => (
           <View className="rounded-2xl bg-white p-4">
-            <Text className="font-bold text-slate-900">{item.name}</Text>
+            <Text className="text-base font-bold text-slate-900">{item.name}</Text>
             <Text className="mt-1 text-sm text-slate-500">
               {item.phone || item.email || 'No contact details'}
             </Text>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
+import Feather from '@/components/icon';
 
 const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] as const;
 
@@ -80,7 +81,7 @@ function MonthGrid({
       <View className="mb-2 flex-row">
         {WEEKDAYS.map((day) => (
           <View key={day} className="flex-1 items-center py-1">
-            <Text className="text-[11px] font-medium text-slate-400">{day}</Text>
+            <Text className="text-[12px] font-medium text-slate-400">{day}</Text>
           </View>
         ))}
       </View>
@@ -95,13 +96,9 @@ function MonthGrid({
               const isStart = cell.day === rangeFrom;
               const isEnd = Boolean(rangeTo) && cell.day === rangeTo;
               const inMiddle =
-                Boolean(rangeFrom && rangeTo) &&
-                cell.day > rangeFrom &&
-                cell.day < rangeTo;
+                Boolean(rangeFrom && rangeTo) && cell.day > rangeFrom && cell.day < rangeTo;
               const inSelected =
-                Boolean(rangeFrom && rangeTo) &&
-                cell.day >= rangeFrom &&
-                cell.day <= rangeTo;
+                Boolean(rangeFrom && rangeTo) && cell.day >= rangeFrom && cell.day <= rangeTo;
               const isToday = cell.day === today;
               const isPendingStart = selectingEnd && isStart && rangeFrom === rangeTo;
 
@@ -205,19 +202,19 @@ export function DateRangeCalendar({
             !selectingEnd ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-slate-50'
           }`}
         >
-          <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+          <Text className="text-[12px] font-semibold tracking-normal text-slate-500">
             1 · Start
           </Text>
-          <Text className="mt-0.5 text-sm font-semibold text-slate-900">{formatDay(anchorFrom)}</Text>
+          <Text className="mt-0.5 text-sm font-semibold text-slate-900">
+            {formatDay(anchorFrom)}
+          </Text>
         </View>
         <View
           className={`min-h-14 flex-1 rounded-2xl border px-3 py-2 ${
             selectingEnd ? 'border-brand-500 bg-brand-50' : 'border-slate-200 bg-slate-50'
           }`}
         >
-          <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            2 · End
-          </Text>
+          <Text className="text-[12px] font-semibold tracking-normal text-slate-500">2 · End</Text>
           <Text className="mt-0.5 text-sm font-semibold text-slate-900">
             {selectingEnd && anchorFrom === anchorTo ? 'Tap end date' : formatDay(anchorTo)}
           </Text>

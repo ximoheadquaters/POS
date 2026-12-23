@@ -1,7 +1,8 @@
 import { navigateOnce } from '@/lib/navigation';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/text';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { Button, Header, Screen } from '@/components/ui';
 import { useSession } from '@/providers/session';
 import { AppSidebarProvider } from '@/components/app-sidebar';
@@ -26,7 +27,8 @@ function ReturnsContent() {
           </View>
           <Text className="mb-2 text-xl font-bold text-slate-900">Returns Module Disabled</Text>
           <Text className="mb-6 max-w-sm text-center text-sm text-slate-600">
-            Customer returns are disabled for your organization. You can still inspect receipts in sales history.
+            Customer returns are disabled for your organization. You can still inspect receipts in
+            sales history.
           </Text>
           <Button title="View Sales History" onPress={() => navigateOnce('/(tabs)/sales')} />
         </View>

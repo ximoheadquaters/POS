@@ -1,9 +1,10 @@
 import { navigateOnce } from '@/lib/navigation';
-import { useMemo, useState, type ComponentProps } from 'react';
-import { FlatList, Modal, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { Redirect, router } from 'expo-router';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { api } from '@/lib/api';
 import { liveDataQueryOptions } from '@/lib/live-data';
 import { getStockStatus } from '@/lib/product-list-badges';
@@ -16,7 +17,7 @@ function stockStatusPresentation(
   status: ReturnType<typeof getStockStatus>['status'],
   quantity: number,
 ): {
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   label: string;
   needsAlert: boolean;
 } {
@@ -55,7 +56,7 @@ const INVENTORY_FILTERS: Array<{
   id: InventoryFilter;
   title: string;
   description: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
 }> = [
   { id: 'all', title: 'All stock', description: 'Every tracked item', icon: 'grid' },
   {
@@ -82,7 +83,7 @@ const INVENTORY_SORTS: Array<{
   id: InventorySort;
   title: string;
   description: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
 }> = [
   { id: 'name', title: 'Name A–Z', description: 'Alphabetical by product', icon: 'type' },
   {
@@ -179,13 +180,8 @@ export default function InventoryScreen() {
   return (
     <Screen>
       <Header title="Stock" subtitle={branch?.name} />
-      <View
-        className={`border-b border-slate-100 bg-white ${phone ? 'gap-2 px-3 py-2' : 'gap-3 px-4 py-3'}`}
-      >
-        <ExpandableSection
-          title="Stock tools"
-          summary="Restock, adjust, transfer or repack stock"
-        >
+      <View className={`${phone ? 'gap-2 px-3 py-2' : 'gap-3 px-4 py-3'}`}>
+        <ExpandableSection title="Stock tools" summary="Restock, adjust, transfer or repack stock">
           <QuickAccess
             title=""
             minimum={1}
@@ -198,7 +194,7 @@ export default function InventoryScreen() {
             className="w-full flex-row items-center rounded-xl border border-brand-200 bg-brand-50 px-3 py-2.5 active:bg-brand-100"
           >
             <View className="h-9 w-9 items-center justify-center rounded-lg bg-white">
-              <Feather name="repeat" size={17} color="#1E5B3F" />
+              <Feather name="repeat" size={17} color="#123B2A" />
             </View>
             <View className="ml-3 flex-1">
               <Text className="text-sm font-semibold text-brand-950">Repack / Production</Text>
@@ -206,18 +202,18 @@ export default function InventoryScreen() {
                 Consume BOM · add packs to sellable stock
               </Text>
             </View>
-            <Feather name="chevron-right" size={18} color="#1E5B3F" />
+            <Feather name="chevron-right" size={18} color="#123B2A" />
           </Pressable>
         </ExpandableSection>
 
-        <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#56625A" />
+        <View className="min-h-11 flex-row items-center rounded-2xl border-2 border-white bg-white px-3">
+          <Feather name="search" size={17} color="#53655B" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search name or SKU"
-            placeholderTextColor="#56625A"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#53655B"
+            selectionColor="#123B2A"
             style={{ outline: 'none' } as object}
             className="ml-2 flex-1 min-h-11 bg-transparent text-sm text-slate-900"
           />
@@ -227,7 +223,7 @@ export default function InventoryScreen() {
               accessibilityLabel="Clear Search"
               onPress={() => setSearch('')}
             >
-              <Feather name="x" size={16} color="#56625A" />
+              <Feather name="x" size={16} color="#53655B" />
             </Pressable>
           ) : null}
         </View>
@@ -240,7 +236,7 @@ export default function InventoryScreen() {
             className="min-h-11 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 flex-1 flex-row items-center gap-2">
-              <Feather name={activeFilter.icon} size={15} color="#1E5B3F" />
+              <Feather name={activeFilter.icon} size={15} color="#123B2A" />
               <Text
                 numberOfLines={1}
                 className={`flex-1 ${phone ? 'text-[13px]' : 'text-sm'} font-semibold text-slate-900`}
@@ -248,7 +244,7 @@ export default function InventoryScreen() {
                 {activeFilter.title}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#56625A" />
+            <Feather name="chevron-down" size={16} color="#53655B" />
           </Pressable>
 
           <Pressable
@@ -258,7 +254,7 @@ export default function InventoryScreen() {
             className="min-h-11 flex-1 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
           >
             <View className="mr-2 flex-1 flex-row items-center gap-2">
-              <Feather name={activeSort.icon} size={15} color="#1E5B3F" />
+              <Feather name={activeSort.icon} size={15} color="#123B2A" />
               <Text
                 numberOfLines={1}
                 className={`flex-1 ${phone ? 'text-[13px]' : 'text-sm'} font-semibold text-slate-900`}
@@ -266,10 +262,9 @@ export default function InventoryScreen() {
                 {activeSort.title}
               </Text>
             </View>
-            <Feather name="chevron-down" size={16} color="#56625A" />
+            <Feather name="chevron-down" size={16} color="#53655B" />
           </Pressable>
         </View>
-
       </View>
 
       {query.isLoading ? (
@@ -333,7 +328,7 @@ export default function InventoryScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Adjust stock for ${item.name}`}
-                className={`rounded-2xl border border-slate-200 bg-white active:border-brand-300 active:bg-brand-50 ${
+                className={`rounded-2xl bg-white active:border-brand-300 active:bg-brand-50 ${
                   phone ? 'p-3' : 'p-4'
                 }`}
                 onPress={() =>
@@ -356,14 +351,23 @@ export default function InventoryScreen() {
                 }
               >
                 <View className="flex-row items-start">
-                  <View className={`mr-3 items-center justify-center rounded-xl bg-slate-100 ${phone ? 'h-10 w-10' : 'h-11 w-11'}`}>
-                    <Feather name="package" size={phone ? 18 : 20} color="#56625A" />
+                  <View
+                    className={`mr-3 items-center justify-center rounded-xl bg-slate-100 ${phone ? 'h-10 w-10' : 'h-11 w-11'}`}
+                  >
+                    <Feather name="package" size={phone ? 18 : 20} color="#53655B" />
                   </View>
                   <View className="min-w-0 flex-1 pr-2">
-                    <Text numberOfLines={1} className="font-semibold text-slate-900">{item.name}</Text>
-                    <Text numberOfLines={1} className={`${phone ? 'mt-0.5' : 'mt-1'} text-xs text-slate-500`}>{item.sku}</Text>
+                    <Text numberOfLines={1} className="font-semibold text-slate-900">
+                      {item.name}
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      className={`${phone ? 'mt-0.5' : 'mt-1'} text-xs text-slate-500`}
+                    >
+                      {item.sku}
+                    </Text>
                   </View>
-                  <Feather name="chevron-right" size={18} color="#7A857D" />
+                  <Feather name="chevron-right" size={18} color="#65756B" />
                 </View>
                 <View className="mt-3 flex-row items-center justify-between border-t border-slate-100 pt-2.5">
                   <View className="min-w-0 flex-1 pr-3">
@@ -375,19 +379,23 @@ export default function InventoryScreen() {
                           : 'Sellable product'}
                     </Text>
                     {breakdown ? (
-                      <Text numberOfLines={1} className="mt-0.5 text-xs font-medium text-brand-700">{breakdown}</Text>
+                      <Text numberOfLines={1} className="mt-0.5 text-xs font-medium text-brand-700">
+                        {breakdown}
+                      </Text>
                     ) : null}
                   </View>
                   <View className="flex-row items-center gap-1.5">
                     <View className="relative">
-                      <Feather name={status.icon} size={phone ? 15 : 16} color="#56625A" />
+                      <Feather name={status.icon} size={phone ? 15 : 16} color="#53655B" />
                       {status.needsAlert ? (
                         <View className="absolute -right-1.5 -top-1.5 h-3 w-3 items-center justify-center rounded-full bg-slate-600">
-                          <Text className="text-[9px] font-bold leading-none text-white">!</Text>
+                          <Text className="text-[12px] font-bold leading-none text-white">!</Text>
                         </View>
                       ) : null}
                     </View>
-                    <Text className={`${phone ? 'text-sm' : 'text-base'} font-semibold text-slate-700`}>
+                    <Text
+                      className={`${phone ? 'text-sm' : 'text-base'} font-semibold text-slate-700`}
+                    >
                       {status.label}
                     </Text>
                   </View>
@@ -419,7 +427,7 @@ export default function InventoryScreen() {
                 accessibilityLabel="Close"
                 onPress={() => setFilterOpen(false)}
               >
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -442,7 +450,7 @@ export default function InventoryScreen() {
                       <Feather
                         name={filter.icon}
                         size={17}
-                        color={selected ? '#1E5B3F' : '#56625A'}
+                        color={selected ? '#123B2A' : '#53655B'}
                       />
                       <View className="flex-1">
                         <Text
@@ -459,7 +467,7 @@ export default function InventoryScreen() {
                       >
                         {displayedInventoryCounts[filter.id]}
                       </Text>
-                      {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
+                      {selected ? <Feather name="check" size={16} color="#123B2A" /> : null}
                     </View>
                   </Pressable>
                 );
@@ -490,7 +498,7 @@ export default function InventoryScreen() {
                 accessibilityLabel="Close"
                 onPress={() => setSortOpen(false)}
               >
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -513,7 +521,7 @@ export default function InventoryScreen() {
                       <Feather
                         name={option.icon}
                         size={17}
-                        color={selected ? '#1E5B3F' : '#56625A'}
+                        color={selected ? '#123B2A' : '#53655B'}
                       />
                       <View className="flex-1">
                         <Text
@@ -524,7 +532,7 @@ export default function InventoryScreen() {
                         <Text className="mt-0.5 text-xs text-slate-500">{option.description}</Text>
                       </View>
                     </View>
-                    {selected ? <Feather name="check" size={16} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={16} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}

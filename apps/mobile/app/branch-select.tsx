@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { router } from 'expo-router';
 import { api } from '@/lib/api';
 import { useSession } from '@/providers/session';
@@ -57,7 +58,7 @@ export default function BranchSelectionScreen() {
       <Screen>
         <View className="flex-1 items-center justify-center gap-4 p-8">
           <View className="h-14 w-14 items-center justify-center rounded-2xl bg-brand-50">
-            <ActivityIndicator size="small" color="#1E5B3F" />
+            <ActivityIndicator size="small" color="#123B2A" />
           </View>
           <View className="items-center gap-1">
             <Text className="text-lg font-semibold text-slate-900">Signing you out…</Text>

@@ -1,6 +1,7 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -218,7 +219,7 @@ function EmployeeFormContent() {
                         selected ? 'border-brand-700 bg-brand-700' : 'border-slate-300'
                       }`}
                     />
-                    <Text className="font-bold text-slate-900">{option.label}</Text>
+                    <Text className="text-base font-bold text-slate-900">{option.label}</Text>
                   </View>
                   <Text className="ml-8 mt-1 text-sm leading-5 text-slate-500">
                     {option.description}
@@ -258,7 +259,7 @@ function EmployeeFormContent() {
                     {selected ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
                   </View>
                   <View className="flex-1">
-                    <Text className="font-bold text-slate-900">{branch.name}</Text>
+                    <Text className="text-base font-bold text-slate-900">{branch.name}</Text>
                     <Text className="mt-0.5 text-xs font-bold text-brand-600">{branch.code}</Text>
                   </View>
                 </Pressable>

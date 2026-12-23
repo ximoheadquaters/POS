@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import Constants from 'expo-constants';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/text';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, ErrorState, Header, LoadingState, Screen } from '@/components/ui';
@@ -50,11 +51,9 @@ interface Register {
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
     <View className="gap-1.5">
-      <Text className="mt-1 text-[13px] font-bold uppercase text-slate-500">{title}</Text>
+      <Text className="mt-1 text-[13px] font-bold text-slate-500">{title}</Text>
       {note ? <Text className="text-[13px] leading-5 text-slate-600">{note}</Text> : null}
-      <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white px-4">
-        {children}
-      </View>
+      <View className="overflow-hidden rounded-2xl bg-white px-4">{children}</View>
     </View>
   );
 }
@@ -65,13 +64,11 @@ function Chip(props: { label: string; selected: boolean; onPress: () => void }) 
       accessibilityRole="button"
       accessibilityState={{ selected: props.selected }}
       onPress={props.onPress}
-      className={`min-h-11 justify-center rounded-xl border px-3.5 ${
-        props.selected ? 'border-brand-700 bg-brand-50' : 'border-slate-300 bg-white'
+      className={`min-h-11 justify-center rounded-full px-5 ${
+        props.selected ? 'bg-slate-900' : 'bg-slate-200 hover:bg-slate-300'
       }`}
     >
-      <Text
-        className={`text-sm font-semibold ${props.selected ? 'text-brand-700' : 'text-slate-900'}`}
-      >
+      <Text className={`text-sm font-semibold ${props.selected ? 'text-white' : 'text-slate-900'}`}>
         {props.label}
       </Text>
     </Pressable>
@@ -101,7 +98,7 @@ function DownloadRow(props: {
           <Text className="mt-0.5 text-[13px] text-slate-500">{props.detail}</Text>
         ) : null}
       </View>
-      <Feather name="download" size={18} color="#1E5B3F" />
+      <Feather name="download" size={18} color="#123B2A" />
     </Pressable>
   );
 }
@@ -234,31 +231,35 @@ function ReadingsContent() {
       save: () =>
         saveBook(`${kind}-report`, (books, header) => reversalsCsv(kind, books.reversals, header)),
     })),
-    {
-      label: 'Activity log (whole branch)',
-      disabled: days > 31,
-      save: () =>
-        download.mutate({
-          name: `activity-log-${fileRange}`,
-          format: 'csv',
-          build: async () => {
-            const [books, entries] = await Promise.all([
-              api<Books>(`/readings/books?${scope}`),
-              api<ActivityEntry[]>(
-                `/readings/activity?branchId=${branch!.id}&from=${range.from}&to=${range.to}`,
-              ),
-            ]);
-            return activityCsv(entries, {
-              details: books.invoiceDetails,
-              software: `Ximo POS ${Constants.expoConfig?.version ?? ''}`.trim(),
-              terminal: `All registers of ${branch!.name}`,
-              generatedAt: formatDate(new Date().toISOString()),
-              user: currentUser?.displayName ?? '',
-              period: `${range.from} to ${range.to}`,
-            });
+    ...(can('audit:read')
+      ? [
+          {
+            label: 'Activity log (whole branch)',
+            disabled: days > 31,
+            save: () =>
+              download.mutate({
+                name: `activity-log-${fileRange}`,
+                format: 'csv',
+                build: async () => {
+                  const [books, entries] = await Promise.all([
+                    api<Books>(`/readings/books?${scope}`),
+                    api<ActivityEntry[]>(
+                      `/readings/activity?branchId=${branch!.id}&from=${range.from}&to=${range.to}`,
+                    ),
+                  ]);
+                  return activityCsv(entries, {
+                    details: books.invoiceDetails,
+                    software: `Ximo POS ${Constants.expoConfig?.version ?? ''}`.trim(),
+                    terminal: `All registers of ${branch!.name}`,
+                    generatedAt: formatDate(new Date().toISOString()),
+                    user: currentUser?.displayName ?? '',
+                    period: `${range.from} to ${range.to}`,
+                  });
+                },
+              }),
           },
-        }),
-    },
+        ]
+      : []),
     {
       label: 'E-journal for the whole period',
       disabled: days > 31,

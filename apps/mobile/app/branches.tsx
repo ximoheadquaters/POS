@@ -1,10 +1,11 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Modal, Pressable, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -19,6 +20,7 @@ import {
   Header,
   LoadingState,
   Screen,
+  Toggle,
 } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useSession } from '@/providers/session';
@@ -252,10 +254,10 @@ function BranchesContent() {
               ['Active', String(activeCount), 'check-circle' as const],
               ['Staff assignments', String(staffAssignments), 'users' as const],
             ].map(([label, value, icon]) => (
-              <View key={label} className="min-h-24 flex-1 rounded-2xl border border-slate-200 bg-white p-4">
+              <View key={label} className="min-h-24 flex-1 rounded-2xl bg-white p-4">
                 <View className="flex-row items-center gap-2">
                   <View className="h-9 w-9 items-center justify-center rounded-xl bg-brand-50">
-                    <Feather name={icon as keyof typeof Feather.glyphMap} size={16} color="#1E5B3F" />
+                    <Feather name={icon as IconName} size={16} color="#123B2A" />
                   </View>
                   <Text className="flex-1 text-xs text-slate-500">{label}</Text>
                 </View>
@@ -264,15 +266,15 @@ function BranchesContent() {
             ))}
           </View>
 
-          <View className="rounded-2xl border border-slate-200 bg-white p-3">
+          <View className="rounded-2xl bg-white p-3">
             <View className={`gap-3 ${stackFilters ? '' : 'flex-row items-center'}`}>
               <View className="min-h-12 flex-1 flex-row items-center rounded-xl bg-slate-100 px-4">
-                <Feather name="search" size={16} color="#56625A" />
+                <Feather name="search" size={16} color="#53655B" />
                 <TextInput
                   value={search}
                   onChangeText={setSearch}
                   placeholder="Search branch name, code or address"
-                  placeholderTextColor="#56625A"
+                  placeholderTextColor="#53655B"
                   className="ml-2 flex-1 text-sm text-slate-900 outline-none"
                 />
               </View>
@@ -285,7 +287,8 @@ function BranchesContent() {
                       status === value ? 'bg-brand-700' : 'bg-slate-100'
                     }`}
                   >
-                    <Text numberOfLines={1}
+                    <Text
+                      numberOfLines={1}
                       className={`text-xs font-medium capitalize ${
                         status === value ? 'text-white' : 'text-slate-600'
                       }`}
@@ -299,15 +302,15 @@ function BranchesContent() {
           </View>
 
           {query.isLoading ? (
-            <View className="min-h-72 rounded-3xl border border-slate-200 bg-white">
+            <View className="min-h-72 rounded-3xl bg-white">
               <LoadingState label="Loading branches…" />
             </View>
           ) : query.isError ? (
-            <View className="min-h-72 rounded-3xl border border-slate-200 bg-white">
+            <View className="min-h-72 rounded-3xl bg-white">
               <ErrorState message={query.error.message} retry={() => void query.refetch()} />
             </View>
           ) : filtered.length === 0 ? (
-            <View className="min-h-72 rounded-3xl border border-slate-200 bg-white">
+            <View className="min-h-72 rounded-3xl bg-white">
               <EmptyState
                 title={branches.length ? 'No matching branches' : 'No branches yet'}
                 message={
@@ -331,7 +334,7 @@ function BranchesContent() {
                     <View className={`gap-4 ${compact ? '' : 'flex-row items-start'}`}>
                       <View className="flex-1 flex-row items-start">
                         <View className="mr-4 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-                          <Feather name="map-pin" size={20} color="#1E5B3F" />
+                          <Feather name="map-pin" size={20} color="#123B2A" />
                         </View>
                         <View className="flex-1">
                           <View className="flex-row flex-wrap items-center gap-2">
@@ -344,7 +347,7 @@ function BranchesContent() {
                               }`}
                             >
                               <Text
-                                className={`text-[10px] font-medium uppercase ${
+                                className={`text-[12px] font-medium ${
                                   branch.isActive ? 'text-brand-700' : 'text-slate-500'
                                 }`}
                               >
@@ -353,13 +356,13 @@ function BranchesContent() {
                             </View>
                             {selected ? (
                               <View className="rounded-full bg-blue-50 px-2 py-1">
-                                <Text className="text-[10px] font-medium uppercase text-blue-700">
+                                <Text className="text-[12px] font-medium text-blue-700">
                                   Current
                                 </Text>
                               </View>
                             ) : null}
                           </View>
-                          <Text className="mt-1 text-xs font-medium uppercase tracking-wider text-slate-500">
+                          <Text className="mt-1 text-xs font-medium tracking-normal text-slate-500">
                             {branch.code}
                           </Text>
                           <Text className="mt-2 text-sm text-slate-600">
@@ -384,7 +387,7 @@ function BranchesContent() {
                               }}
                               className="min-h-10 flex-row items-center justify-center rounded-xl border border-brand-200 bg-brand-50 px-3 active:bg-brand-100"
                             >
-                              <Feather name="plus-circle" size={14} color="#1E5B3F" />
+                              <Feather name="plus-circle" size={14} color="#123B2A" />
                               <Text className="ml-1.5 text-xs font-semibold text-brand-800">
                                 + Counter
                               </Text>
@@ -396,15 +399,15 @@ function BranchesContent() {
                                 onPress={() => openEdit(branch)}
                                 className="min-h-10 flex-row items-center justify-center rounded-xl border border-slate-200 px-3 active:bg-slate-50"
                               >
-                                <Feather name="edit-2" size={14} color="#1E5B3F" />
-                                <Text className="ml-1.5 text-xs font-medium text-brand-700">Edit</Text>
+                                <Feather name="edit-2" size={14} color="#123B2A" />
+                                <Text className="ml-1.5 text-xs font-medium text-brand-700">
+                                  Edit
+                                </Text>
                               </Pressable>
-                              <Switch
+                              <Toggle
                                 value={branch.isActive}
                                 disabled={toggle.isPending}
                                 onValueChange={() => confirmToggle(branch)}
-                                trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                                thumbColor={branch.isActive ? '#1E5B3F' : '#FFFFFF'}
                               />
                             </>
                           ) : null}
@@ -422,14 +425,12 @@ function BranchesContent() {
                           key={label}
                           className="min-h-10 flex-row items-center rounded-xl bg-slate-50 px-3"
                         >
-                          <Feather
-                            name={icon as keyof typeof Feather.glyphMap}
-                            size={13}
-                            color="#56625A"
-                          />
+                          <Feather name={icon as IconName} size={13} color="#53655B" />
                           <Text className="ml-2 text-xs text-slate-600">
                             {label}:{' '}
-                            <Text className="font-semibold text-slate-900">{String(value)}</Text>
+                            <Text className="text-base font-semibold text-slate-900">
+                              {String(value)}
+                            </Text>
                           </Text>
                         </View>
                       ))}
@@ -443,9 +444,9 @@ function BranchesContent() {
           {canViewUsers ? (
             <Pressable
               onPress={() => navigateOnce('/users')}
-              className="min-h-14 flex-row items-center justify-center rounded-2xl border border-slate-200 bg-white px-4"
+              className="min-h-14 flex-row items-center justify-center rounded-2xl bg-white px-4"
             >
-              <Feather name="users" size={16} color="#1E5B3F" />
+              <Feather name="users" size={16} color="#123B2A" />
               <Text className="ml-2 text-sm font-medium text-brand-700">
                 Manage staff branch assignments
               </Text>
@@ -464,7 +465,7 @@ function BranchesContent() {
           <View className="w-full max-w-xl overflow-hidden rounded-3xl bg-white">
             <View className="flex-row items-center border-b border-slate-100 p-5">
               <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-brand-50">
-                <Feather name={editing ? 'edit-2' : 'plus'} size={18} color="#1E5B3F" />
+                <Feather name={editing ? 'edit-2' : 'plus'} size={18} color="#123B2A" />
               </View>
               <View className="flex-1">
                 <Text className="text-lg font-semibold text-slate-950">
@@ -475,7 +476,7 @@ function BranchesContent() {
                 </Text>
               </View>
               <Pressable onPress={() => setFormVisible(false)} className="p-2">
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <ScrollView contentContainerClassName="gap-4 p-5 pb-6">
@@ -548,12 +549,7 @@ function BranchesContent() {
                         Active branches can be selected for sales and inventory operations.
                       </Text>
                     </View>
-                    <Switch
-                      value={field.value}
-                      onValueChange={field.onChange}
-                      trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-                      thumbColor={field.value ? '#1E5B3F' : '#FFFFFF'}
-                    />
+                    <Toggle value={field.value} onValueChange={field.onChange} />
                   </View>
                 )}
               />

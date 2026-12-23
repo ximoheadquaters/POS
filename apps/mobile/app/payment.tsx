@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import {
   birthDateSchema,
   minorToMoney,
@@ -286,6 +287,9 @@ export default function PaymentScreen() {
   }, [items.length, method, statutoryReady, tendered, total]);
 
   const checkout = useMutation({
+    // Browsers report a lost connection, and by default the sale would then wait forever instead
+    // of being saved on this device.
+    networkMode: 'always',
     mutationFn: async () => {
       if (!branch || !currentUser) throw new Error('An active branch and account are required');
       const payments =
@@ -390,6 +394,9 @@ export default function PaymentScreen() {
       };
 
       if (!isOnline) {
+        if (!currentUser.modules.includes('offline')) {
+          throw new Error('No internet. Reconnect to charge this sale.');
+        }
         if (!shift || shift.branchId !== branch.id) {
           throw new Error('An open shift saved on this device is required for offline sales.');
         }
@@ -456,7 +463,8 @@ export default function PaymentScreen() {
         // The server answered, so the sale was refused and nothing was saved.
         if (error instanceof ApiError) throw error;
         // The connection dropped, and the sale may or may not have arrived. Sending it again
-        // later with the same key and number records it once.
+        // later with the same key and number records it once. This also runs when offline selling
+        // is turned off, because losing or repeating a paid sale is worse.
         if (activeRegister.issuesInvoices && !issued) throw error;
         return saveOffline(
           { id: verifiedShift.registerId, shiftId: verifiedShift.id },
@@ -556,6 +564,8 @@ export default function PaymentScreen() {
       ? `-${formatMoney(discount)}`
       : 'None';
   const customerLabel = customerId ? (customerName ?? 'Customer linked') : 'Walk-in';
+  // A linked customer stays visible after the feature is turned off, so it can still be removed.
+  const showCustomer = Boolean(customerId) || (currentUser?.modules.includes('customers') ?? false);
   const undoAvailable =
     isOnline &&
     Boolean(currentUser?.modules.includes('returns')) &&
@@ -716,8 +726,8 @@ export default function PaymentScreen() {
                   accessibilityLabel="Cash received amount"
                   keyboardType="decimal-pad"
                   placeholder="0.00"
-                  placeholderTextColor="#7A857D"
-                  selectionColor="#1E5B3F"
+                  placeholderTextColor="#65756B"
+                  selectionColor="#123B2A"
                   className="h-14 rounded-xl border-[1.5px] border-slate-300 bg-white px-4 text-xl font-bold text-slate-900 focus:border-brand-700"
                 />
               ) : null}
@@ -744,7 +754,7 @@ export default function PaymentScreen() {
               </View>
             </View>
           ) : (
-            <View className="rounded-2xl border border-slate-200 bg-white p-4">
+            <View className="rounded-2xl bg-white p-4">
               <Text className="mb-2 text-[13px] font-bold text-slate-500">
                 Reference number (optional)
               </Text>
@@ -754,8 +764,8 @@ export default function PaymentScreen() {
                 accessibilityLabel="Reference number"
                 maxLength={120}
                 placeholder="e.g. 1029 3847 5566"
-                placeholderTextColor="#7A857D"
-                selectionColor="#1E5B3F"
+                placeholderTextColor="#65756B"
+                selectionColor="#123B2A"
                 className="h-12 rounded-xl border-[1.5px] border-slate-300 bg-white px-3.5 text-base text-slate-900 focus:border-brand-700"
               />
               <Text className="mt-2 text-xs text-slate-500">
@@ -764,18 +774,22 @@ export default function PaymentScreen() {
             </View>
           )}
 
-          <View className="rounded-2xl border border-slate-200 bg-white">
+          <View className="rounded-2xl bg-white">
             {[
               {
                 label: 'Discount',
                 value: discountLabel,
                 open: () => setDiscountVisible(true),
               },
-              {
-                label: 'Customer',
-                value: customerLabel,
-                open: () => setCustomerPickerVisible(true),
-              },
+              ...(showCustomer
+                ? [
+                    {
+                      label: 'Customer',
+                      value: customerLabel,
+                      open: () => setCustomerPickerVisible(true),
+                    },
+                  ]
+                : []),
             ].map((row, index) => (
               <Pressable
                 key={row.label}
@@ -791,7 +805,7 @@ export default function PaymentScreen() {
                   <Text numberOfLines={1} className="shrink text-[15px] text-slate-500">
                     {row.value}
                   </Text>
-                  <Feather name="chevron-right" size={16} color="#56625A" />
+                  <Feather name="chevron-right" size={16} color="#53655B" />
                 </View>
               </Pressable>
             ))}
@@ -949,7 +963,7 @@ export default function PaymentScreen() {
                                 count <= 0 ? 'opacity-40' : ''
                               }`}
                             >
-                              <Feather name="minus" size={16} color="#15211A" />
+                              <Feather name="minus" size={16} color="#10261C" />
                             </Pressable>
                             <Text className="min-w-16 text-center text-[15px] font-semibold text-slate-900">
                               {count} of {item.quantity}
@@ -966,7 +980,7 @@ export default function PaymentScreen() {
                                 count >= item.quantity ? 'opacity-40' : ''
                               }`}
                             >
-                              <Feather name="plus" size={16} color="#15211A" />
+                              <Feather name="plus" size={16} color="#10261C" />
                             </Pressable>
                           </View>
                         );

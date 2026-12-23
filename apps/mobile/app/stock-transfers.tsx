@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { FlatList, Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { api } from '@/lib/api';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { Button, EmptyState, Field, Header, LoadingState, Screen } from '@/components/ui';
@@ -88,7 +89,10 @@ function StockTransfersContent() {
   const productsQuery = useQuery({
     queryKey: ['products-lookup', branch.id, trimmedProductSearch],
     enabled: modalVisible && hasModule && canManageTransfers,
-    queryFn: () => api<ProductItem[]>(`/stock-transfers/products?branchId=${branch.id}&search=${encodeURIComponent(trimmedProductSearch)}`),
+    queryFn: () =>
+      api<ProductItem[]>(
+        `/stock-transfers/products?branchId=${branch.id}&search=${encodeURIComponent(trimmedProductSearch)}`,
+      ),
   });
 
   const createMutation = useMutation({
@@ -204,28 +208,33 @@ function StockTransfersContent() {
       <Header
         title="Stock Transfers"
         subtitle={`Active Branch: ${branch?.name ?? 'Main'}`}
-        action={canManageTransfers ?
-          <Button
-            title="+ New Transfer"
-            onPress={() => {
-              if (otherBranches.length === 0) {
-                appAlert('Multi-branch required', 'You need at least 2 active branches to transfer stock.');
-                return;
-              }
-              setToBranchId(otherBranches[0]?.id ?? '');
-              setModalVisible(true);
-            }}
-          />
-        : undefined}
+        action={
+          canManageTransfers ? (
+            <Button
+              title="+ New Transfer"
+              onPress={() => {
+                if (otherBranches.length === 0) {
+                  appAlert(
+                    'Multi-branch required',
+                    'You need at least 2 active branches to transfer stock.',
+                  );
+                  return;
+                }
+                setToBranchId(otherBranches[0]?.id ?? '');
+                setModalVisible(true);
+              }}
+            />
+          ) : undefined
+        }
       />
 
-      <View className="gap-3 border-b border-slate-200 bg-white p-4">
+      <View className="gap-3 p-4">
         <TextInput
           value={search}
           onChangeText={setSearch}
           placeholder="Search transfer # or branch name"
-          placeholderTextColor="#56625A"
-          className="min-h-12 rounded-xl bg-slate-100 px-4 text-sm"
+          placeholderTextColor="#53655B"
+          className="min-h-12 rounded-2xl bg-white px-4 text-base"
         />
 
         <View className="flex-row gap-2">
@@ -267,16 +276,12 @@ function StockTransfersContent() {
           const isInTransit = item.status === 'in_transit';
           const isCompleted = item.status === 'completed';
           return (
-            <View className="rounded-2xl border border-slate-100 bg-white p-4">
+            <View className="rounded-2xl bg-white p-4">
               <View className="flex-row items-center justify-between">
                 <Text className="text-base font-bold text-slate-900">{item.transferNumber}</Text>
                 <View
                   className={`rounded-full px-2.5 py-1 ${
-                    isInTransit
-                      ? 'bg-amber-100'
-                      : isCompleted
-                        ? 'bg-emerald-100'
-                        : 'bg-red-100'
+                    isInTransit ? 'bg-amber-100' : isCompleted ? 'bg-emerald-100' : 'bg-red-100'
                   }`}
                 >
                   <Text
@@ -295,7 +300,7 @@ function StockTransfersContent() {
 
               <View className="mt-2 flex-row items-center gap-2">
                 <Text className="text-sm font-semibold text-slate-800">{item.fromBranchName}</Text>
-                <Feather name="arrow-right" size={14} color="#56625A" />
+                <Feather name="arrow-right" size={14} color="#53655B" />
                 <Text className="text-sm font-semibold text-brand-700">{item.toBranchName}</Text>
               </View>
 
@@ -307,52 +312,53 @@ function StockTransfersContent() {
                 <Text className="mt-2 text-xs text-slate-600">Note: {item.notes}</Text>
               ) : null}
 
-              {isInTransit && ((canReceiveTransfers && item.toBranchId === branch.id) ||
+              {isInTransit &&
+              ((canReceiveTransfers && item.toBranchId === branch.id) ||
                 (canManageTransfers && item.fromBranchId === branch.id)) ? (
                 <View className="mt-4 flex-row gap-2 border-t border-slate-100 pt-3">
                   {canReceiveTransfers && item.toBranchId === branch.id ? (
-                  <Pressable
-                    disabled={receiveMutation.isPending}
-                    onPress={() =>
-                      appAlert(
-                        'Receive transfer?',
-                        `Receive stock items from ${item.fromBranchName} into ${item.toBranchName}?`,
-                        [
-                          { text: 'Cancel', style: 'cancel' },
-                          {
-                            text: 'Receive',
-                            onPress: () => receiveMutation.mutate(item.id),
-                          },
-                        ],
-                      )
-                    }
-                    className="min-h-10 flex-1 items-center justify-center rounded-xl bg-brand-700 active:bg-brand-800"
-                  >
-                    <Text className="text-xs font-bold text-white">Receive Transfer</Text>
-                  </Pressable>
+                    <Pressable
+                      disabled={receiveMutation.isPending}
+                      onPress={() =>
+                        appAlert(
+                          'Receive transfer?',
+                          `Receive stock items from ${item.fromBranchName} into ${item.toBranchName}?`,
+                          [
+                            { text: 'Cancel', style: 'cancel' },
+                            {
+                              text: 'Receive',
+                              onPress: () => receiveMutation.mutate(item.id),
+                            },
+                          ],
+                        )
+                      }
+                      className="min-h-10 flex-1 items-center justify-center rounded-xl bg-brand-700 active:bg-brand-800"
+                    >
+                      <Text className="text-xs font-bold text-white">Receive Transfer</Text>
+                    </Pressable>
                   ) : null}
 
                   {canManageTransfers && item.fromBranchId === branch.id ? (
-                  <Pressable
-                    disabled={cancelMutation.isPending}
-                    onPress={() =>
-                      appAlert(
-                        'Cancel transfer?',
-                        'Stock items will be restored to the sender branch.',
-                        [
-                          { text: 'Back', style: 'cancel' },
-                          {
-                            text: 'Cancel Transfer',
-                            style: 'destructive',
-                            onPress: () => cancelMutation.mutate(item.id),
-                          },
-                        ],
-                      )
-                    }
-                    className="min-h-10 items-center justify-center rounded-xl bg-slate-100 px-4 active:bg-slate-200"
-                  >
-                    <Text className="text-xs font-bold text-red-600">Cancel</Text>
-                  </Pressable>
+                    <Pressable
+                      disabled={cancelMutation.isPending}
+                      onPress={() =>
+                        appAlert(
+                          'Cancel transfer?',
+                          'Stock items will be restored to the sender branch.',
+                          [
+                            { text: 'Back', style: 'cancel' },
+                            {
+                              text: 'Cancel Transfer',
+                              style: 'destructive',
+                              onPress: () => cancelMutation.mutate(item.id),
+                            },
+                          ],
+                        )
+                      }
+                      className="min-h-10 items-center justify-center rounded-xl bg-slate-100 px-4 active:bg-slate-200"
+                    >
+                      <Text className="text-xs font-bold text-red-600">Cancel</Text>
+                    </Pressable>
                   ) : null}
                 </View>
               ) : null}
@@ -368,7 +374,7 @@ function StockTransfersContent() {
             <View className="flex-row items-center justify-between border-b border-slate-100 pb-3">
               <Text className="text-lg font-bold text-slate-900">New Stock Transfer</Text>
               <Pressable onPress={() => setModalVisible(false)} className="p-2">
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
 
@@ -379,7 +385,9 @@ function StockTransfersContent() {
               </View>
 
               <View>
-                <Text className="mb-1 text-xs font-semibold text-slate-700">To (Destination Branch)</Text>
+                <Text className="mb-1 text-xs font-semibold text-slate-700">
+                  To (Destination Branch)
+                </Text>
                 <View className="flex-row flex-wrap gap-2">
                   {otherBranches.map((b) => (
                     <Pressable
@@ -404,7 +412,9 @@ function StockTransfersContent() {
               </View>
 
               <View>
-                <Text className="mb-1 text-xs font-semibold text-slate-700">Add Products To Transfer</Text>
+                <Text className="mb-1 text-xs font-semibold text-slate-700">
+                  Add Products To Transfer
+                </Text>
                 <TextInput
                   value={productSearch}
                   onChangeText={setProductSearch}
@@ -431,7 +441,7 @@ function StockTransfersContent() {
               </View>
 
               <View className="gap-2">
-                <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <Text className="text-xs font-semibold tracking-normal text-slate-400">
                   Selected Transfer Items ({selectedItems.length})
                 </Text>
                 {selectedItems.map((item) => (
@@ -441,7 +451,7 @@ function StockTransfersContent() {
                   >
                     <View className="flex-row items-center justify-between">
                       <View className="flex-1 pr-2">
-                        <Text className="font-bold text-slate-900">{item.name}</Text>
+                        <Text className="text-base font-bold text-slate-900">{item.name}</Text>
                         <Text className="mt-0.5 text-xs text-slate-500">
                           Quantity in {item.pool === 'sealed' ? item.containerUnit : item.baseUnit}
                         </Text>

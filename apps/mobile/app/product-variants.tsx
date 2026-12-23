@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { type POSBarcodeItem } from '@ximo/shared';
 import { AppSidebarProvider } from '@/components/app-sidebar';
-import { Button, ErrorState, Header, LoadingState, Screen } from '@/components/ui';
+import { Button, ErrorState, Header, LoadingState, Screen, Toggle } from '@/components/ui';
 import { useBarcodeScanner } from '@/hooks/use-barcode-scanner';
 import { ApiError, api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -37,14 +29,12 @@ function FormField({
 }) {
   return (
     <View className={className}>
-      <Text className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <Text className="mb-1.5 text-[12px] font-semibold tracking-normal text-slate-500">
         {label}
       </Text>
       <View
         className={`min-h-12 justify-center rounded-xl border px-3 ${
-          focused
-            ? 'border-brand-600 bg-white ring-2 ring-brand-200'
-            : 'border-slate-200 bg-white'
+          focused ? 'border-brand-600 bg-white ring-2 ring-brand-200' : 'border-slate-200 bg-white'
         }`}
       >
         {children}
@@ -116,11 +106,11 @@ function ProductChooserModal({
       );
       const matchVariantBarcode = Boolean(
         p.sellingUnits &&
-          p.sellingUnits.some(
-            (su) =>
-              (su.barcodes && su.barcodes.some((b) => b.toLowerCase().includes(q))) ||
-              (su.sku && su.sku.toLowerCase().includes(q)),
-          ),
+        p.sellingUnits.some(
+          (su) =>
+            (su.barcodes && su.barcodes.some((b) => b.toLowerCase().includes(q))) ||
+            (su.sku && su.sku.toLowerCase().includes(q)),
+        ),
       );
       return matchName || matchUnit || matchSku || matchBaseBarcode || matchVariantBarcode;
     });
@@ -157,7 +147,7 @@ function ProductChooserModal({
                 : 'border-slate-300 bg-slate-50'
             }`}
           >
-            <Feather name="search" size={16} color={isSearchFocused ? '#15803D' : '#56625A'} />
+            <Feather name="search" size={16} color={isSearchFocused ? '#15803D' : '#53655B'} />
             <TextInput
               value={search}
               onChangeText={setSearch}
@@ -170,7 +160,7 @@ function ProductChooserModal({
             />
             {search ? (
               <Pressable onPress={() => setSearch('')}>
-                <Feather name="x" size={16} color="#56625A" />
+                <Feather name="x" size={16} color="#53655B" />
               </Pressable>
             ) : null}
           </View>
@@ -178,7 +168,9 @@ function ProductChooserModal({
           <ScrollView className="max-h-[360px] gap-1" keyboardShouldPersistTaps="handled">
             {filtered.length === 0 ? (
               <View className="items-center py-8">
-                <Text className="text-sm text-slate-400">No Products Found Matching "{search}"</Text>
+                <Text className="text-sm text-slate-400">
+                  No Products Found Matching "{search}"
+                </Text>
               </View>
             ) : (
               filtered.map((prod) => {
@@ -200,12 +192,12 @@ function ProductChooserModal({
                     }`}
                   >
                     <View className="flex-1 pr-2">
-                      <Text className="font-semibold text-slate-900">{prod.name}</Text>
+                      <Text className="text-base font-semibold text-slate-900">{prod.name}</Text>
                       <Text className="mt-0.5 text-xs text-slate-500">
                         {prod.sku ? `SKU: ${prod.sku} · ` : ''}Base unit: {prod.unit}
                       </Text>
                       {uniqueBarcodes.length > 0 ? (
-                        <Text className="mt-1 text-[11px] text-brand-700">
+                        <Text className="mt-1 text-[12px] text-brand-700">
                           Barcodes: {uniqueBarcodes.join(', ')}
                         </Text>
                       ) : null}
@@ -375,13 +367,16 @@ function ProductVariantsContent() {
       let numFactor = Number(unitsPerBase);
       if ((uNorm === 'g' || uNorm === 'gram') && (bNorm === 'kg' || bNorm === 'kilogram')) {
         if (numFactor >= 1) numFactor = numFactor / 1000;
-      } else if ((uNorm === 'ml' || uNorm === 'milliliter') && (bNorm === 'l' || bNorm === 'liter')) {
+      } else if (
+        (uNorm === 'ml' || uNorm === 'milliliter') &&
+        (bNorm === 'l' || bNorm === 'liter')
+      ) {
         if (numFactor >= 1) numFactor = numFactor / 1000;
       }
 
       if (bNorm === uNorm && numFactor !== 1) {
         throw new Error(
-          `You selected "${unit}" (same as the base unit) with a factor of ${numFactor}. To define a ${numFactor}-pack or box, please click a container unit pill (like "Box" or "Pack") above instead of "${unit}".`
+          `You selected "${unit}" (same as the base unit) with a factor of ${numFactor}. To define a ${numFactor}-pack or box, please click a container unit pill (like "Box" or "Pack") above instead of "${unit}".`,
         );
       }
 
@@ -460,18 +455,12 @@ function ProductVariantsContent() {
   const conversionLabel = (item: Variant) => {
     const unitCode = item.unit.toLowerCase();
     const base = (activeBaseUnit || '').toLowerCase();
-    if (
-      (unitCode === 'g' || unitCode === 'gram') &&
-      (base === 'kg' || base === 'kilogram')
-    ) {
+    if ((unitCode === 'g' || unitCode === 'gram') && (base === 'kg' || base === 'kilogram')) {
       return `${item.unitsPerBase < 1 ? item.unitsPerBase * 1000 : item.unitsPerBase} g = ${
         item.unitsPerBase < 1 ? item.unitsPerBase : item.unitsPerBase / 1000
       } kg`;
     }
-    if (
-      (unitCode === 'ml' || unitCode === 'milliliter') &&
-      (base === 'l' || base === 'liter')
-    ) {
+    if ((unitCode === 'ml' || unitCode === 'milliliter') && (base === 'l' || base === 'liter')) {
       return `${item.unitsPerBase < 1 ? item.unitsPerBase * 1000 : item.unitsPerBase} ml = ${
         item.unitsPerBase < 1 ? item.unitsPerBase : item.unitsPerBase / 1000
       } l`;
@@ -492,7 +481,7 @@ function ProductVariantsContent() {
   };
 
   const formCard = (
-    <View className="gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+    <View className="gap-4 rounded-2xl bg-white p-4 sm:p-5">
       <View
         className={`gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-4 ${
           isTablet ? 'flex-row items-center justify-between' : ''
@@ -506,8 +495,8 @@ function ProductVariantsContent() {
             <View className="flex-row flex-wrap items-center gap-2">
               <Text className="text-xs font-semibold text-brand-800">Target Product</Text>
               <View className="flex-row items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5">
-                <View className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-                <Text className="text-[10px] font-medium text-emerald-800">Scanner Ready</Text>
+                <View className="h-1.5 w-1.5 rounded-full bg-brand-700" />
+                <Text className="text-[12px] font-medium text-emerald-800">Scanner Ready</Text>
               </View>
             </View>
             <Text className="text-base font-bold text-slate-900" numberOfLines={2}>
@@ -546,7 +535,7 @@ function ProductVariantsContent() {
             onFocus={() => setFocusedField('name')}
             onBlur={() => setFocusedField(null)}
             placeholder="e.g. PACK of 25g"
-            placeholderTextColor="#7A857D"
+            placeholderTextColor="#65756B"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -559,7 +548,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             autoCapitalize="characters"
             placeholder="SKU"
-            placeholderTextColor="#7A857D"
+            placeholderTextColor="#65756B"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -567,7 +556,7 @@ function ProductVariantsContent() {
       </View>
 
       <View>
-        <Text className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <Text className="mb-1.5 text-[12px] font-semibold tracking-normal text-slate-500">
           Unit
         </Text>
         <View className="flex-row flex-wrap gap-2">
@@ -600,8 +589,7 @@ function ProductVariantsContent() {
         </View>
       </View>
 
-      {unit.toLowerCase() === (activeBaseUnit || '').toLowerCase() &&
-      Number(unitsPerBase) !== 1 ? (
+      {unit.toLowerCase() === (activeBaseUnit || '').toLowerCase() && Number(unitsPerBase) !== 1 ? (
         <View className="flex-row items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
           <Feather name="alert-triangle" size={16} color="#B45309" />
           <Text className="flex-1 text-xs font-semibold leading-snug text-amber-900">
@@ -624,7 +612,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder={`e.g. 12`}
-            placeholderTextColor="#7A857D"
+            placeholderTextColor="#65756B"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -637,7 +625,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor="#7A857D"
+            placeholderTextColor="#65756B"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -650,7 +638,7 @@ function ProductVariantsContent() {
             onBlur={() => setFocusedField(null)}
             keyboardType="decimal-pad"
             placeholder="0.00"
-            placeholderTextColor="#7A857D"
+            placeholderTextColor="#65756B"
             className="w-full py-2.5 text-sm text-slate-900"
             style={{ outline: 'none' } as object}
           />
@@ -664,7 +652,7 @@ function ProductVariantsContent() {
           onFocus={() => setFocusedField('barcode')}
           onBlur={() => setFocusedField(null)}
           placeholder="Scan or type barcode"
-          placeholderTextColor="#7A857D"
+          placeholderTextColor="#65756B"
           className="w-full py-2.5 text-sm text-slate-900"
           style={{ outline: 'none' } as object}
         />
@@ -683,12 +671,7 @@ function ProductVariantsContent() {
             Uses sealed stock. Base unit and BOM recipes use opened stock only.
           </Text>
         </View>
-        <Switch
-          value={isPortioningContainer}
-          onValueChange={setIsPortioningContainer}
-          trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-          thumbColor={isPortioningContainer ? '#1E5B3F' : '#FFFFFF'}
-        />
+        <Toggle value={isPortioningContainer} onValueChange={setIsPortioningContainer} />
       </View>
 
       <View className={`gap-2 ${isTablet ? 'flex-row' : ''}`}>
@@ -742,12 +725,12 @@ function ProductVariantsContent() {
             <Text className="text-base font-semibold text-slate-900">{item.name}</Text>
             {item.isPortioningContainer ? (
               <View className="rounded-full bg-amber-50 px-2.5 py-0.5">
-                <Text className="text-[10px] font-semibold text-amber-800">Sealed</Text>
+                <Text className="text-[12px] font-semibold text-amber-800">Sealed</Text>
               </View>
             ) : null}
             {!item.isActive ? (
               <View className="rounded-full bg-slate-100 px-2.5 py-0.5">
-                <Text className="text-[10px] font-semibold text-slate-500">Inactive</Text>
+                <Text className="text-[12px] font-semibold text-slate-500">Inactive</Text>
               </View>
             ) : null}
           </View>
@@ -771,42 +754,39 @@ function ProductVariantsContent() {
           <Text className="text-xs font-medium text-slate-500">
             {item.isActive ? 'Active' : 'Off'}
           </Text>
-          <Switch
+          <Toggle
             value={item.isActive}
             disabled={toggle.isPending}
             onValueChange={() => toggle.mutate(item)}
-            trackColor={{ false: '#D7D2CC', true: '#A7D2BC' }}
-            thumbColor={item.isActive ? '#1E5B3F' : '#FFFFFF'}
           />
         </View>
       </View>
     </Pressable>
   );
 
-  const variantsList =
-    variants.isLoading ? (
-      <LoadingState label="Loading Variants…" />
-    ) : variants.isError ? (
-      <ErrorState message={variants.error.message} retry={() => void variants.refetch()} />
-    ) : (
-      <FlatList
-        data={variants.data ?? []}
-        keyExtractor={(item) => item.id}
-        className="flex-1"
-        contentContainerClassName="pb-8"
-        ListHeaderComponent={listHeader}
-        ListEmptyComponent={
-          <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10">
-            <Feather name="layers" size={28} color="#7A857D" />
-            <Text className="mt-3 text-sm font-medium text-slate-700">No Variants Yet</Text>
-            <Text className="mt-1 max-w-sm text-center text-xs text-slate-500">
-              Add a box, pack, or other sellable unit for {activeProductName}.
-            </Text>
-          </View>
-        }
-        renderItem={renderVariant}
-      />
-    );
+  const variantsList = variants.isLoading ? (
+    <LoadingState label="Loading Variants…" />
+  ) : variants.isError ? (
+    <ErrorState message={variants.error.message} retry={() => void variants.refetch()} />
+  ) : (
+    <FlatList
+      data={variants.data ?? []}
+      keyExtractor={(item) => item.id}
+      className="flex-1"
+      contentContainerClassName="pb-8"
+      ListHeaderComponent={listHeader}
+      ListEmptyComponent={
+        <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10">
+          <Feather name="layers" size={28} color="#65756B" />
+          <Text className="mt-3 text-sm font-medium text-slate-700">No Variants Yet</Text>
+          <Text className="mt-1 max-w-sm text-center text-xs text-slate-500">
+            Add a box, pack, or other sellable unit for {activeProductName}.
+          </Text>
+        </View>
+      }
+      renderItem={renderVariant}
+    />
+  );
 
   return (
     <Screen>
@@ -839,7 +819,7 @@ function ProductVariantsContent() {
           >
             {formCard}
           </ScrollView>
-          <View className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-[#F4F6F3] p-4">
+          <View className="min-w-0 flex-1 rounded-2xl border border-slate-200 bg-[#EEF1EC] p-4">
             {variantsList}
           </View>
         </View>
@@ -860,13 +840,10 @@ function ProductVariantsContent() {
             variants.isLoading ? (
               <LoadingState label="Loading Variants…" />
             ) : variants.isError ? (
-              <ErrorState
-                message={variants.error.message}
-                retry={() => void variants.refetch()}
-              />
+              <ErrorState message={variants.error.message} retry={() => void variants.refetch()} />
             ) : (
               <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-10">
-                <Feather name="layers" size={28} color="#7A857D" />
+                <Feather name="layers" size={28} color="#65756B" />
                 <Text className="mt-3 text-sm font-medium text-slate-700">No Variants Yet</Text>
                 <Text className="mt-1 max-w-sm text-center text-xs text-slate-500">
                   Add a box, pack, or other sellable unit for {activeProductName}.

@@ -7,7 +7,10 @@ const { Pool } = pg;
 export class PostgresDatabase implements Database {
   private readonly pool: pg.Pool;
 
-  constructor(config: Pick<AppConfig, 'DATABASE_URL' | 'DATABASE_SSL' | 'DATABASE_POOL_MAX'>) {
+  constructor(
+    config: Pick<AppConfig, 'DATABASE_URL' | 'DATABASE_SSL' | 'DATABASE_POOL_MAX'> &
+      Partial<Pick<AppConfig, 'DATABASE_SSL_CA'>>,
+  ) {
     this.pool = new Pool({
       connectionString: config.DATABASE_URL,
       // Supabase's session pool has a small project-wide connection budget.
@@ -18,7 +21,12 @@ export class PostgresDatabase implements Database {
       min: 0,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 10_000,
-      ssl: config.DATABASE_SSL === 'true' ? { rejectUnauthorized: false } : false,
+      ssl:
+        config.DATABASE_SSL !== 'true'
+          ? false
+          : config.DATABASE_SSL_CA
+            ? { ca: config.DATABASE_SSL_CA.replaceAll('\\n', '\n'), rejectUnauthorized: true }
+            : { rejectUnauthorized: false },
     });
   }
 

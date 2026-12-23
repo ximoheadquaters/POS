@@ -1,17 +1,10 @@
 import { navigateOnce } from '@/lib/navigation';
-import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import {
-  Modal,
-  Platform,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { useQuery } from '@tanstack/react-query';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { ReportErrorBoundary } from '@/components/report-error-boundary';
@@ -26,8 +19,23 @@ import { useIosAlert } from '@/providers/ios-alert';
 import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
 
-type ReportSection = 'overview' | 'sales' | 'products' | 'inventory' | 'purchasing' | 'profit' | 'cash';
-type ReportPeriod = 'today' | 'yesterday' | '7d' | '30d' | 'this_month' | 'last_month' | 'all' | 'custom';
+type ReportSection =
+  | 'overview'
+  | 'sales'
+  | 'products'
+  | 'inventory'
+  | 'purchasing'
+  | 'profit'
+  | 'cash';
+type ReportPeriod =
+  | 'today'
+  | 'yesterday'
+  | '7d'
+  | '30d'
+  | 'this_month'
+  | 'last_month'
+  | 'all'
+  | 'custom';
 
 interface DetailItem {
   id: string;
@@ -87,7 +95,7 @@ interface MetricDrilldownConfig {
   metricKey: string;
   title: string;
   subtitle: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   tone?: 'brand' | 'amber' | 'red' | 'blue';
   summaryLabel: string;
   summaryValue: string;
@@ -197,7 +205,7 @@ const SECTIONS: Array<{
   label: string;
   shortLabel: string;
   description: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
 }> = [
   {
     key: 'overview',
@@ -252,28 +260,28 @@ const SECTIONS: Array<{
 
 /** Distinct chart hues — readable on white, not a single green wash. */
 const CHART_COLORS = [
-  '#1E5B3F',
-  '#0F766E',
-  '#2563EB',
+  '#123B2A',
+  '#8FB339',
+  '#3E8E6B',
   '#D97706',
   '#BE123C',
-  '#7C3AED',
-  '#0891B2',
-  '#65A30D',
+  '#53655B',
+  '#A7D2BC',
+  '#8A6A2F',
 ];
 
 const BRAND_COLORS = CHART_COLORS;
 
 type MetricTone = 'brand' | 'blue' | 'amber' | 'sky' | 'purple' | 'slate' | 'rose' | 'red';
 
-/** Pastel card fills + icon accents — same language as the Dashboard home. */
+/** Card fills + icon accents — white by default, red only for warnings. */
 const METRIC_TONES: Record<MetricTone, { bg: string; accent: string }> = {
-  brand: { bg: 'bg-[#E8F5EE]', accent: '#1E5B3F' },
-  blue: { bg: 'bg-[#EAF4FB]', accent: '#1D6B8A' },
-  amber: { bg: 'bg-[#F4F0E6]', accent: '#8A6A2F' },
-  sky: { bg: 'bg-[#E8F3F7]', accent: '#1D6B8A' },
-  purple: { bg: 'bg-[#EEF2FF]', accent: '#3F5B9A' },
-  slate: { bg: 'bg-[#F1F5F4]', accent: '#56625A' },
+  brand: { bg: 'bg-[#FFFFFF]', accent: '#123B2A' },
+  blue: { bg: 'bg-[#FFFFFF]', accent: '#1B7048' },
+  amber: { bg: 'bg-[#FFFFFF]', accent: '#8A6A2F' },
+  sky: { bg: 'bg-[#FFFFFF]', accent: '#1B7048' },
+  purple: { bg: 'bg-[#FFFFFF]', accent: '#53655B' },
+  slate: { bg: 'bg-[#FFFFFF]', accent: '#53655B' },
   rose: { bg: 'bg-[#FCEEEE]', accent: '#A13D3D' },
   red: { bg: 'bg-[#FCEEEE]', accent: '#A13D3D' },
 };
@@ -285,7 +293,7 @@ function useChartReady(_dependencyKey: string | number) {
 }
 
 const softCardShadow = {
-  shadowColor: '#15211A',
+  shadowColor: '#10261C',
   shadowOpacity: 0.04,
   shadowRadius: 12,
   shadowOffset: { width: 0, height: 4 },
@@ -310,7 +318,7 @@ function SoftCard({
     : { alignSelf: 'flex-start' as const };
   const body = (
     <View
-      className={`w-full rounded-2xl border border-slate-100 bg-white ${className}`}
+      className={`w-full rounded-2xl bg-white ${className}`}
       style={[softCardShadow, fillStyle, style]}
     >
       {children}
@@ -331,15 +339,22 @@ function SoftCard({
 
 function NativeTrendChart({
   points,
-  color = '#1E5B3F',
+  color = '#123B2A',
 }: {
   points: Array<{ label: string; value: number }>;
   color?: string;
 }) {
-  const sampled = points.length <= 14
-    ? points
-    : Array.from({ length: 14 }, (_, index) => points[Math.round(index * (points.length - 1) / 13)]!);
-  const maximum = Math.max(...sampled.map((point) => Number.isFinite(point.value) ? Math.abs(point.value) : 0), 1);
+  const sampled =
+    points.length <= 14
+      ? points
+      : Array.from(
+          { length: 14 },
+          (_, index) => points[Math.round((index * (points.length - 1)) / 13)]!,
+        );
+  const maximum = Math.max(
+    ...sampled.map((point) => (Number.isFinite(point.value) ? Math.abs(point.value) : 0)),
+    1,
+  );
   return (
     <View className="w-full rounded-xl bg-slate-50 px-3 py-4">
       <View className="h-36 flex-row items-end gap-1.5">
@@ -347,14 +362,20 @@ function NativeTrendChart({
           <View key={`${point.label}-${index}`} className="flex-1 items-center justify-end">
             <View
               className="w-full rounded-t-md"
-              style={{ height: Math.max(3, (Number.isFinite(point.value) ? Math.abs(point.value) : 0) / maximum * 128), backgroundColor: point.value < 0 ? '#DC6B64' : color }}
+              style={{
+                height: Math.max(
+                  3,
+                  ((Number.isFinite(point.value) ? Math.abs(point.value) : 0) / maximum) * 128,
+                ),
+                backgroundColor: point.value < 0 ? '#DC6B64' : color,
+              }}
             />
           </View>
         ))}
       </View>
       <View className="mt-2 flex-row justify-between">
-        <Text className="text-[10px] text-slate-500">{sampled[0]?.label ?? ''}</Text>
-        <Text className="text-[10px] text-slate-500">{sampled.at(-1)?.label ?? ''}</Text>
+        <Text className="text-[12px] text-slate-500">{sampled[0]?.label ?? ''}</Text>
+        <Text className="text-[12px] text-slate-500">{sampled.at(-1)?.label ?? ''}</Text>
       </View>
     </View>
   );
@@ -401,43 +422,43 @@ function DonutChart({
         {Platform.OS !== 'web' ? (
           <View className="h-44 w-44 items-center justify-center rounded-full border-[20px] border-brand-100 bg-white" />
         ) : (
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="transparent"
-            stroke="#EEF2F0"
-            strokeWidth={strokeWidth}
-          />
-          {segments.map((seg, i) => {
-            const arc = (seg.percentage / 100) * circumference;
-            const offset = -((cumulativePercent / 100) * circumference);
-            cumulativePercent += seg.percentage;
-            return (
-              <circle
-                key={`${seg.label}-${i}`}
-                cx={size / 2}
-                cy={size / 2}
-                r={radius}
-                fill="transparent"
-                stroke={seg.color}
-                strokeWidth={strokeWidth}
-                strokeDasharray={`${ready ? arc : 0} ${circumference}`}
-                strokeDashoffset={offset}
-                strokeLinecap={segments.length > 1 ? 'butt' : 'round'}
-                style={{
-                  transform: 'rotate(-90deg)',
-                  transformOrigin: '50% 50%',
-                }}
-              />
-            );
-          })}
-        </svg>
+          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+            <circle
+              cx={size / 2}
+              cy={size / 2}
+              r={radius}
+              fill="transparent"
+              stroke="#EEF2F0"
+              strokeWidth={strokeWidth}
+            />
+            {segments.map((seg, i) => {
+              const arc = (seg.percentage / 100) * circumference;
+              const offset = -((cumulativePercent / 100) * circumference);
+              cumulativePercent += seg.percentage;
+              return (
+                <circle
+                  key={`${seg.label}-${i}`}
+                  cx={size / 2}
+                  cy={size / 2}
+                  r={radius}
+                  fill="transparent"
+                  stroke={seg.color}
+                  strokeWidth={strokeWidth}
+                  strokeDasharray={`${ready ? arc : 0} ${circumference}`}
+                  strokeDashoffset={offset}
+                  strokeLinecap={segments.length > 1 ? 'butt' : 'round'}
+                  style={{
+                    transform: 'rotate(-90deg)',
+                    transformOrigin: '50% 50%',
+                  }}
+                />
+              );
+            })}
+          </svg>
         )}
         <View className="absolute items-center justify-center">
           <Text className="text-3xl font-semibold text-slate-900">{total}</Text>
-          <Text className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+          <Text className="text-[12px] font-semibold capitalize tracking-normal text-slate-400">
             {totalLabel}
           </Text>
         </View>
@@ -449,12 +470,15 @@ function DonutChart({
             <View className="gap-1.5 px-1 py-0.5">
               <View className="flex-row items-center justify-between gap-3">
                 <View className="min-w-0 flex-1 flex-row items-center gap-2">
-                  <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: seg.color }} />
+                  <View
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ backgroundColor: seg.color }}
+                  />
                   <View className="min-w-0 flex-1">
                     <Text numberOfLines={1} className="text-sm font-medium text-slate-700">
                       {seg.label}
                     </Text>
-                    <Text numberOfLines={1} className="mt-0.5 text-[11px] text-slate-400">
+                    <Text numberOfLines={1} className="mt-0.5 text-[12px] text-slate-400">
                       {seg.note ?? `${seg.count} sold`}
                     </Text>
                   </View>
@@ -495,7 +519,7 @@ function RadialGauge({
   percentage,
   label,
   valueNote,
-  color = '#1E5B3F',
+  color = '#123B2A',
 }: {
   percentage: number;
   label: string;
@@ -511,38 +535,46 @@ function RadialGauge({
 
   return (
     <View className="min-w-[120px] flex-1 items-center justify-center px-1 py-1">
-      <View className="relative items-center justify-center" style={{ width: size, height: size / 2 + 12 }}>
+      <View
+        className="relative items-center justify-center"
+        style={{ width: size, height: size / 2 + 12 }}
+      >
         {Platform.OS !== 'web' ? (
           <View className="w-28 gap-2">
             <View className="h-3 overflow-hidden rounded-full bg-slate-100">
-              <View className="h-3 rounded-full" style={{ width: `${clamped}%`, backgroundColor: color }} />
+              <View
+                className="h-3 rounded-full"
+                style={{ width: `${clamped}%`, backgroundColor: color }}
+              />
             </View>
           </View>
         ) : (
-        <svg width={size} height={size / 2 + 12} viewBox={`0 0 ${size} ${size / 2 + 12}`}>
-          <path
-            d={`M ${strokeWidth / 2} ${size / 2} A ${radius} ${radius} 0 0 1 ${size - strokeWidth / 2} ${size / 2}`}
-            fill="none"
-            stroke="#EEF2F0"
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-          />
-          <path
-            d={`M ${strokeWidth / 2} ${size / 2} A ${radius} ${radius} 0 0 1 ${size - strokeWidth / 2} ${size / 2}`}
-            fill="none"
-            stroke={color}
-            strokeWidth={strokeWidth}
-            strokeDasharray={`${ready ? (clamped / 100) * circumference : 0} ${circumference}`}
-            strokeLinecap="round"
-          />
-        </svg>
+          <svg width={size} height={size / 2 + 12} viewBox={`0 0 ${size} ${size / 2 + 12}`}>
+            <path
+              d={`M ${strokeWidth / 2} ${size / 2} A ${radius} ${radius} 0 0 1 ${size - strokeWidth / 2} ${size / 2}`}
+              fill="none"
+              stroke="#EEF2F0"
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+            />
+            <path
+              d={`M ${strokeWidth / 2} ${size / 2} A ${radius} ${radius} 0 0 1 ${size - strokeWidth / 2} ${size / 2}`}
+              fill="none"
+              stroke={color}
+              strokeWidth={strokeWidth}
+              strokeDasharray={`${ready ? (clamped / 100) * circumference : 0} ${circumference}`}
+              strokeLinecap="round"
+            />
+          </svg>
         )}
         <View className="absolute bottom-0 items-center">
           <Text className="text-xl font-semibold text-slate-900">{clamped}%</Text>
         </View>
       </View>
       <Text className="mt-2 text-center text-xs font-medium text-slate-700">{label}</Text>
-      {valueNote ? <Text className="mt-0.5 text-center text-[11px] text-slate-500">{valueNote}</Text> : null}
+      {valueNote ? (
+        <Text className="mt-0.5 text-center text-[12px] text-slate-500">{valueNote}</Text>
+      ) : null}
     </View>
   );
 }
@@ -559,7 +591,7 @@ function MetricCard({
   label: string;
   value: string;
   note?: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   tone?: MetricTone;
   trend?: 'up' | 'down';
   onPress?: () => void;
@@ -585,7 +617,7 @@ function MetricCard({
             <Feather
               name={trend === 'up' ? 'arrow-up-right' : 'arrow-down-right'}
               size={14}
-              color={trend === 'up' ? '#1E5B3F' : '#E11D48'}
+              color={trend === 'up' ? '#123B2A' : '#E11D48'}
             />
           ) : null}
           <View className="h-8 w-8 items-center justify-center rounded-xl bg-white/70">
@@ -597,7 +629,7 @@ function MetricCard({
         {value}
       </Text>
       {note ? (
-        <Text className="mt-1.5 text-[11px] leading-4 text-slate-500" numberOfLines={2}>
+        <Text className="mt-1.5 text-[12px] leading-4 text-slate-500" numberOfLines={2}>
           {note}
         </Text>
       ) : null}
@@ -674,7 +706,7 @@ function ReportCard({
   subtitle?: string;
   children: ReactNode;
   action?: ReactNode;
-  icon?: ComponentProps<typeof Feather>['name'];
+  icon?: IconName;
   onPress?: () => void;
   collapsible?: boolean;
   defaultCollapsed?: boolean;
@@ -694,17 +726,17 @@ function ReportCard({
       </View>
       {collapsible ? (
         <View className="h-8 w-8 items-center justify-center rounded-full bg-slate-50">
-          <Feather name={collapsed ? 'chevron-down' : 'chevron-up'} size={15} color="#56625A" />
+          <Feather name={collapsed ? 'chevron-down' : 'chevron-up'} size={15} color="#53655B" />
         </View>
       ) : (
-        action ??
+        (action ??
         (onPress ? (
           <View className="h-8 w-8 items-center justify-center rounded-full bg-slate-50">
-            <Feather name="chevron-right" size={15} color="#56625A" />
+            <Feather name="chevron-right" size={15} color="#53655B" />
           </View>
         ) : icon ? (
-          <Feather name={icon} size={15} color="#7A857D" />
-        ) : null)
+          <Feather name={icon} size={15} color="#65756B" />
+        ) : null))
       )}
     </View>
   );
@@ -722,7 +754,11 @@ function ReportCard({
         header
       )}
       {showBody ? (
-        fill ? <View className="min-h-0 flex-1 justify-center">{children}</View> : children
+        fill ? (
+          <View className="min-h-0 flex-1 justify-center">{children}</View>
+        ) : (
+          children
+        )
       ) : null}
     </SoftCard>
   );
@@ -742,7 +778,7 @@ function ReportEmptyState({
   return (
     <View className="items-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 px-5 py-10">
       <View className="h-12 w-12 items-center justify-center rounded-full bg-white">
-        <Feather name="inbox" size={22} color="#7A857D" />
+        <Feather name="inbox" size={22} color="#65756B" />
       </View>
       <Text className="mt-4 text-center text-base font-semibold text-slate-800">{title}</Text>
       <Text className="mt-2 max-w-md text-center text-sm leading-5 text-slate-500">{message}</Text>
@@ -771,12 +807,7 @@ function BarRows({
   const maximum = Math.max(...rows.map((row) => Math.abs(row.value)), 1);
   const ready = useChartReady(rows.map((row) => `${row.key}:${row.value}`).join('|'));
   if (!rows.length) {
-    return (
-      <ReportEmptyState
-        title="Nothing To Show Yet"
-        message={emptyLabel}
-      />
-    );
+    return <ReportEmptyState title="Nothing To Show Yet" message={emptyLabel} />;
   }
   return (
     <View className="gap-3.5">
@@ -794,11 +825,15 @@ function BarRows({
                 <Text numberOfLines={1} className="text-sm font-medium text-slate-800">
                   {row.label}
                 </Text>
-                {row.note ? <Text className="mt-0.5 text-xs text-slate-400">{row.note}</Text> : null}
+                {row.note ? (
+                  <Text className="mt-0.5 text-xs text-slate-400">{row.note}</Text>
+                ) : null}
               </View>
               <Text className="text-sm font-semibold text-slate-900">{row.display}</Text>
             </View>
-            <View className={`h-1.5 overflow-hidden rounded-full bg-slate-100 ${ranked ? 'ml-10' : ''}`}>
+            <View
+              className={`h-1.5 overflow-hidden rounded-full bg-slate-100 ${ranked ? 'ml-10' : ''}`}
+            >
               <View
                 className={`h-1.5 rounded-full ${row.value < 0 ? 'bg-rose-500' : 'bg-brand-600'}`}
                 style={{
@@ -914,12 +949,20 @@ function ChartHoverOverlay({
         y1={topPad}
         x2={point.x}
         y2={topPad + plotHeight}
-        stroke="#7A857D"
+        stroke="#65756B"
         strokeWidth="1"
         strokeDasharray="3 3"
       />
-      <circle cx={point.x} cy={point.y} r={4.5} fill="#1E5B3F" stroke="#FFFFFF" strokeWidth="2" />
-      <rect x={boxX} y={boxY} width={boxWidth} height={boxHeight} rx={7} fill="#15211A" opacity={0.94} />
+      <circle cx={point.x} cy={point.y} r={4.5} fill="#123B2A" stroke="#FFFFFF" strokeWidth="2" />
+      <rect
+        x={boxX}
+        y={boxY}
+        width={boxWidth}
+        height={boxHeight}
+        rx={7}
+        fill="#10261C"
+        opacity={0.94}
+      />
       {lines.map((line, index) => (
         <text
           key={index}
@@ -978,7 +1021,9 @@ function SalesLineChart({
   const linePath = useMemo(() => {
     if (!curvePoints.length) return '';
     return curvePoints
-      .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+      .map(
+        (point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`,
+      )
       .join(' ');
   }, [curvePoints]);
 
@@ -1002,9 +1047,17 @@ function SalesLineChart({
   if (Platform.OS !== 'web') {
     return (
       <View className="w-full gap-2">
-        <Text className="text-right text-xs text-slate-500">Peak {formatMoney(maxSales.toFixed(2))}</Text>
-        <NativeTrendChart points={series.map((item) => ({ label: item.date, value: Number(item.sales) }))} />
-        {lastActive ? <Text className="text-right text-xs text-slate-600">Latest sale: {formatMoney(lastActive.sales)}</Text> : null}
+        <Text className="text-right text-xs text-slate-500">
+          Peak {formatMoney(maxSales.toFixed(2))}
+        </Text>
+        <NativeTrendChart
+          points={series.map((item) => ({ label: item.date, value: Number(item.sales) }))}
+        />
+        {lastActive ? (
+          <Text className="text-right text-xs text-slate-600">
+            Latest sale: {formatMoney(lastActive.sales)}
+          </Text>
+        ) : null}
       </View>
     );
   }
@@ -1013,7 +1066,8 @@ function SalesLineChart({
     <View className="w-full">
       <View className="mb-1 flex-row items-center justify-end">
         <Text className="text-xs text-slate-500">
-          Peak <Text className="font-semibold text-slate-800">{formatMoney(maxSales.toFixed(2))}</Text>
+          Peak{' '}
+          <Text className="font-semibold text-slate-800">{formatMoney(maxSales.toFixed(2))}</Text>
         </Text>
       </View>
 
@@ -1038,8 +1092,8 @@ function SalesLineChart({
         >
           <defs>
             <linearGradient id="salesAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1E5B3F" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="#1E5B3F" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#123B2A" stopOpacity="0.22" />
+              <stop offset="100%" stopColor="#123B2A" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           {yTicks.map((tick, index) => {
@@ -1054,22 +1108,18 @@ function SalesLineChart({
                   stroke="#E8EDE9"
                   strokeWidth="1"
                 />
-                <text x={leftPad - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#7A857D">
+                <text x={leftPad - 8} y={y + 3} textAnchor="end" fontSize="10" fill="#65756B">
                   {formatAxisMoney(tick)}
                 </text>
               </g>
             );
           })}
 
-          <path
-            d={areaPath}
-            fill="url(#salesAreaFill)"
-            opacity={1}
-          />
+          <path d={areaPath} fill="url(#salesAreaFill)" opacity={1} />
           <path
             d={linePath}
             fill="none"
-            stroke="#1E5B3F"
+            stroke="#123B2A"
             strokeWidth="2.75"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1084,7 +1134,7 @@ function SalesLineChart({
                     cx={point.x}
                     cy={point.y}
                     r={4}
-                    fill="#1E5B3F"
+                    fill="#123B2A"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
@@ -1106,7 +1156,7 @@ function SalesLineChart({
                 y={chartHeight - 8}
                 textAnchor="middle"
                 fontSize="10"
-                fill="#7A857D"
+                fill="#65756B"
               >
                 {new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, {
                   month: 'short',
@@ -1166,7 +1216,12 @@ function ProductBarChart({
   const ready = useChartReady(rows.map((row) => `${row.key}:${row.value}`).join('|'));
   const [hovered, setHovered] = useState<number | null>(null);
   const [measuredWidth, setMeasuredWidth] = useState(0);
-  const gradientId = `productBarFill-${rows.map((row) => row.key).join('-').slice(0, 48) || 'chart'}`;
+  const gradientId = `productBarFill-${
+    rows
+      .map((row) => row.key)
+      .join('-')
+      .slice(0, 48) || 'chart'
+  }`;
   const maximum = Math.max(...rows.map((row) => Math.abs(row.value)), 1);
   const chartHeight = height ?? 260;
   const chartWidth = Math.max(measuredWidth, 320);
@@ -1189,11 +1244,18 @@ function ProductBarChart({
         {rows.map((row) => (
           <View key={row.key} className="gap-1.5">
             <View className="flex-row items-center justify-between gap-2">
-              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-slate-700">{row.label}</Text>
+              <Text numberOfLines={1} className="min-w-0 flex-1 text-xs text-slate-700">
+                {row.label}
+              </Text>
               <Text className="text-xs font-semibold text-slate-900">{row.display}</Text>
             </View>
             <View className="h-2 overflow-hidden rounded-full bg-slate-200">
-              <View className="h-2 rounded-full bg-brand-700" style={{ width: `${Math.max(0, Math.min(100, Math.abs(row.value) / maximum * 100))}%` }} />
+              <View
+                className="h-2 rounded-full bg-brand-700"
+                style={{
+                  width: `${Math.max(0, Math.min(100, (Math.abs(row.value) / maximum) * 100))}%`,
+                }}
+              />
             </View>
           </View>
         ))}
@@ -1216,8 +1278,8 @@ function ProductBarChart({
       >
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2D7D54" />
-            <stop offset="100%" stopColor="#1E5B3F" />
+            <stop offset="0%" stopColor="#1B7048" />
+            <stop offset="100%" stopColor="#123B2A" />
           </linearGradient>
         </defs>
         {[0.25, 0.5, 0.75, 1].map((ratio) => {
@@ -1240,8 +1302,7 @@ function ProductBarChart({
           const barHeight = ready ? Math.max(8, fullHeight) : 8;
           const x = leftPad + index * slot + (slot - barWidth) / 2;
           const y = topPad + plotHeight - barHeight;
-          const shortLabel =
-            row.label.length > 10 ? `${row.label.slice(0, 9)}…` : row.label;
+          const shortLabel = row.label.length > 10 ? `${row.label.slice(0, 9)}…` : row.label;
           const dimmed = hovered !== null && hovered !== index;
           const valueLabel =
             row.display?.trim() ||
@@ -1288,7 +1349,7 @@ function ProductBarChart({
                 y={chartHeight - 28}
                 textAnchor="middle"
                 fontSize="10"
-                fill="#56625A"
+                fill="#53655B"
                 opacity={dimmed ? 0.5 : 1}
               >
                 {shortLabel}
@@ -1298,7 +1359,7 @@ function ProductBarChart({
                 y={chartHeight - 12}
                 textAnchor="middle"
                 fontSize="9"
-                fill="#7A857D"
+                fill="#65756B"
                 opacity={dimmed ? 0.5 : 1}
               >
                 #{index + 1}
@@ -1331,7 +1392,7 @@ function ProductBarChart({
                     width={boxWidth}
                     height={boxHeight}
                     rx={7}
-                    fill="#15211A"
+                    fill="#10261C"
                     opacity={0.94}
                   />
                   {lines.map((line, lineIndex) => (
@@ -1341,7 +1402,13 @@ function ProductBarChart({
                       y={boxY + 17 + lineIndex * 13}
                       fontSize="10"
                       fontWeight={lineIndex === 0 || lineIndex === lines.length - 1 ? '600' : '400'}
-                      fill={lineIndex === lines.length - 1 ? '#86EFAC' : lineIndex === 0 ? '#FFFFFF' : '#CBD5E1'}
+                      fill={
+                        lineIndex === lines.length - 1
+                          ? '#86EFAC'
+                          : lineIndex === 0
+                            ? '#FFFFFF'
+                            : '#CBD5E1'
+                      }
                     >
                       {line}
                     </text>
@@ -1417,8 +1484,7 @@ function ProfitTrendChart({
           series.length > 1
             ? leftPad + (index / (series.length - 1)) * plotWidth
             : leftPad + plotWidth / 2;
-        const y =
-          topPad + plotHeight - ((Number(item.profit) - minProfit) / span) * plotHeight;
+        const y = topPad + plotHeight - ((Number(item.profit) - minProfit) / span) * plotHeight;
         return { x, y };
       }),
     [leftPad, minProfit, plotHeight, plotWidth, series, span, topPad],
@@ -1432,7 +1498,9 @@ function ProfitTrendChart({
   const linePath = useMemo(() => {
     if (!curvePoints.length) return '';
     return curvePoints
-      .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+      .map(
+        (point, index) => `${index === 0 ? 'M' : 'L'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`,
+      )
       .join(' ');
   }, [curvePoints]);
 
@@ -1452,7 +1520,9 @@ function ProfitTrendChart({
   }, [series]);
 
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => minProfit + span * ratio);
-  const lastActive = series.filter((item) => Number(item.profit) !== 0 || Number(item.netSales) > 0).at(-1);
+  const lastActive = series
+    .filter((item) => Number(item.profit) !== 0 || Number(item.netSales) > 0)
+    .at(-1);
 
   if (!series.length) {
     return (
@@ -1466,8 +1536,14 @@ function ProfitTrendChart({
     return (
       <View className="w-full gap-2">
         <Text className="text-xs text-slate-500">Daily Gross Profit — Selected Period</Text>
-        <NativeTrendChart points={series.map((item) => ({ label: item.date, value: Number(item.profit) }))} />
-        {lastActive ? <Text className="text-right text-xs text-slate-600">Latest profit: {formatMoney(lastActive.profit)}</Text> : null}
+        <NativeTrendChart
+          points={series.map((item) => ({ label: item.date, value: Number(item.profit) }))}
+        />
+        {lastActive ? (
+          <Text className="text-right text-xs text-slate-600">
+            Latest profit: {formatMoney(lastActive.profit)}
+          </Text>
+        ) : null}
       </View>
     );
   }
@@ -1477,7 +1553,8 @@ function ProfitTrendChart({
       <View className="mb-1 flex-row items-center justify-between">
         <Text className="text-xs text-slate-500">Daily Gross Profit — Selected Period</Text>
         <Text className="text-xs text-slate-500">
-          Peak <Text className="font-semibold text-slate-800">{formatMoney(maxProfit.toFixed(2))}</Text>
+          Peak{' '}
+          <Text className="font-semibold text-slate-800">{formatMoney(maxProfit.toFixed(2))}</Text>
         </Text>
       </View>
 
@@ -1502,8 +1579,8 @@ function ProfitTrendChart({
         >
           <defs>
             <linearGradient id="profitAreaFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1E5B3F" stopOpacity="0.24" />
-              <stop offset="100%" stopColor="#1E5B3F" stopOpacity="0.02" />
+              <stop offset="0%" stopColor="#123B2A" stopOpacity="0.24" />
+              <stop offset="100%" stopColor="#123B2A" stopOpacity="0.02" />
             </linearGradient>
           </defs>
           {yTicks.map((tick, index) => {
@@ -1518,7 +1595,7 @@ function ProfitTrendChart({
                   stroke="#E8EDE9"
                   strokeWidth="1"
                 />
-                <text x={leftPad - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#7A857D">
+                <text x={leftPad - 6} y={y + 3} textAnchor="end" fontSize="9" fill="#65756B">
                   {formatAxisMoney(tick)}
                 </text>
               </g>
@@ -1535,15 +1612,11 @@ function ProfitTrendChart({
               strokeDasharray="4 4"
             />
           ) : null}
-          <path
-            d={areaPath}
-            fill="url(#profitAreaFill)"
-            opacity={1}
-          />
+          <path d={areaPath} fill="url(#profitAreaFill)" opacity={1} />
           <path
             d={linePath}
             fill="none"
-            stroke="#1E5B3F"
+            stroke="#123B2A"
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -1558,7 +1631,7 @@ function ProfitTrendChart({
                     cx={point.x}
                     cy={point.y}
                     r={4}
-                    fill="#1E5B3F"
+                    fill="#123B2A"
                     stroke="#FFFFFF"
                     strokeWidth="2"
                   />
@@ -1589,7 +1662,7 @@ function ProfitTrendChart({
         {labelIndexes.map((index) => {
           const item = series[index];
           return (
-            <Text key={`${item?.date}-${index}`} className="text-[10px] text-slate-400">
+            <Text key={`${item?.date}-${index}`} className="text-[12px] text-slate-400">
               {item
                 ? new Date(`${item.date}T12:00:00`).toLocaleDateString(undefined, {
                     month: 'short',
@@ -1630,7 +1703,7 @@ function RankedMoneyRows({
     label: string;
     note: string;
     value: string;
-    icon?: ComponentProps<typeof Feather>['name'];
+    icon?: IconName;
   }>;
   emptyLabel: string;
   onRowPress?: (row: { key: string; label: string; note: string; value: string }) => void;
@@ -1649,7 +1722,7 @@ function RankedMoneyRows({
               <View className="mb-2 flex-row items-center">
                 <View className="mr-3 h-8 w-8 items-center justify-center rounded-full bg-brand-50">
                   {item.icon ? (
-                    <Feather name={item.icon} size={14} color="#56625A" />
+                    <Feather name={item.icon} size={14} color="#53655B" />
                   ) : (
                     <Text className="text-xs font-medium text-brand-700">{index + 1}</Text>
                   )}
@@ -1667,7 +1740,7 @@ function RankedMoneyRows({
                   <Text className="text-sm font-semibold text-slate-950">
                     {formatMoney(item.value)}
                   </Text>
-                  {onRowPress ? <Feather name="chevron-right" size={16} color="#1E5B3F" /> : null}
+                  {onRowPress ? <Feather name="chevron-right" size={16} color="#123B2A" /> : null}
                 </View>
               </View>
               <View className="ml-11 h-1.5 overflow-hidden rounded-full bg-slate-100">
@@ -1834,7 +1907,8 @@ function mapPurchaseOrderItem(po: {
   total: string;
   branchName?: string;
 }): DetailItem {
-  const status = po.status === 'cancelled' ? 'CANCELED' : po.status.replaceAll('_', ' ').toUpperCase();
+  const status =
+    po.status === 'cancelled' ? 'CANCELED' : po.status.replaceAll('_', ' ').toUpperCase();
   return {
     id: po.id,
     title: po.supplierName,
@@ -1876,7 +1950,8 @@ function mapSalesReceiptItem(sr: {
     value: formatMoney(sr.total),
     subValue: `Tax: ${formatMoney(sr.tax || '0')} · Discount: ${formatMoney(sr.discount || '0')}`,
     statusTag: sr.status.replaceAll('_', ' ').toUpperCase(),
-    statusTone: sr.status === 'completed' ? 'green' : sr.status === 'partially_refunded' ? 'amber' : 'red',
+    statusTone:
+      sr.status === 'completed' ? 'green' : sr.status === 'partially_refunded' ? 'amber' : 'red',
     atomKind: 'transaction',
     sortDate: sr.completedAt,
   };
@@ -1891,7 +1966,9 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
       const params = new URLSearchParams();
       if (branch?.id) params.set('branchId', branch.id);
       const query = params.toString();
-      return api<SaleTransactionDetail>(`/reports/transactions/${saleId}${query ? `?${query}` : ''}`);
+      return api<SaleTransactionDetail>(
+        `/reports/transactions/${saleId}${query ? `?${query}` : ''}`,
+      );
     },
   });
 
@@ -1906,9 +1983,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
   if (detailQuery.isError) {
     return (
       <View className="rounded-xl border border-red-100 bg-red-50 px-3 py-3">
-        <Text className="text-xs font-semibold text-red-700">
-          Could Not Load Atomic Values
-        </Text>
+        <Text className="text-xs font-semibold text-red-700">Could Not Load Atomic Values</Text>
         <Text className="mt-1 text-xs text-red-600">{detailQuery.error.message}</Text>
       </View>
     );
@@ -1934,9 +2009,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
       </View>
 
       <View className="gap-2">
-        <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-          Items
-        </Text>
+        <Text className="text-[12px] font-semibold tracking-normal text-slate-400">Items</Text>
         {detail.items.map((line) => (
           <View key={line.id} className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
             <View className="flex-row items-start justify-between gap-3">
@@ -1944,7 +2017,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
                 <Text className="text-xs font-semibold text-slate-900" numberOfLines={2}>
                   {line.productName}
                 </Text>
-                <Text className="mt-0.5 text-[11px] text-slate-500">
+                <Text className="mt-0.5 text-[12px] text-slate-500">
                   {line.sku || 'No SKU'} · {line.quantity} {line.sellingUnit}
                   {line.baseUnit && line.baseUnit !== line.sellingUnit
                     ? ` · ${line.baseQuantity} ${line.baseUnit}`
@@ -1953,7 +2026,7 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
               </View>
               <Text className="text-xs font-bold text-brand-800">{line.lineTotal}</Text>
             </View>
-            <Text className="mt-1 text-[11px] leading-4 text-slate-500">
+            <Text className="mt-1 text-[12px] leading-4 text-slate-500">
               Unit Price: {line.unitPrice} · Tax: {line.taxTotal} · Discount: {line.discountTotal}
               {line.unitCost ? ` · Unit Cost: ${line.unitCost}` : ''}
               {line.lineProfit ? ` · Profit: ${line.lineProfit}` : ''}
@@ -1964,11 +2037,12 @@ function TransactionAtomicDetails({ saleId }: { saleId: string }) {
 
       {detail.payments.length ? (
         <View className="gap-2">
-          <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-            Payments
-          </Text>
+          <Text className="text-[12px] font-semibold tracking-normal text-slate-400">Payments</Text>
           {detail.payments.map((payment, index) => (
-            <View key={`${payment.method}-${index}`} className="flex-row justify-between rounded-xl bg-brand-50 px-3 py-2">
+            <View
+              key={`${payment.method}-${index}`}
+              className="flex-row justify-between rounded-xl bg-brand-50 px-3 py-2"
+            >
               <Text className="text-xs font-medium text-brand-900">
                 {payment.method.replaceAll('_', ' ').toUpperCase()}
                 {payment.reference ? ` · ${payment.reference}` : ''}
@@ -2040,7 +2114,9 @@ function buildSalesByCategoryDrilldown(
     icon: 'tag',
     summaryLabel: 'Category sales',
     summaryValue: formatMoney(
-      String(report.sales.topCategories.reduce((sum, cat) => sum + Number(cat.sales), 0).toFixed(2)),
+      String(
+        report.sales.topCategories.reduce((sum, cat) => sum + Number(cat.sales), 0).toFixed(2),
+      ),
     ),
     categoriesSummary: report.sales.topCategories.map((cat) => ({
       name: cat.name,
@@ -2076,7 +2152,11 @@ function isHealthyTone(item: DetailItem): boolean {
 }
 
 function isWarningTone(item: DetailItem): boolean {
-  return item.statusTone === 'amber' || item.statusTag === 'Low Stock' || item.statusTag === 'Partially Paid';
+  return (
+    item.statusTone === 'amber' ||
+    item.statusTag === 'Low Stock' ||
+    item.statusTag === 'Partially Paid'
+  );
 }
 
 function isCriticalTone(item: DetailItem): boolean {
@@ -2149,7 +2229,7 @@ function buildScopedDonutSegments(
         label: `Others (${valued.length - top.length})`,
         count: restVal,
         percentage: Math.max(1, Math.round((restVal / totalVal) * 100)),
-        color: '#7A857D',
+        color: '#65756B',
         note: 'Remaining share',
       });
     }
@@ -2165,7 +2245,7 @@ function buildScopedDonutSegments(
       label: 'Healthy / Complete',
       count: healthyCount,
       percentage: Math.round((healthyCount / totalCount) * 100) || 100,
-      color: '#1E5B3F',
+      color: '#123B2A',
     },
     ...(warningCount > 0
       ? [
@@ -2214,11 +2294,11 @@ function MetricDrilldownView({
   const [exportingDetail, setExportingDetail] = useState(false);
 
   useEffect(() => {
-    const initial =
-      config.initialGroupTitle
-        ? config.items.find((item) => item.title === config.initialGroupTitle && item.children?.length) ??
-          null
-        : null;
+    const initial = config.initialGroupTitle
+      ? (config.items.find(
+          (item) => item.title === config.initialGroupTitle && item.children?.length,
+        ) ?? null)
+      : null;
     setGroupStack(initial ? [initial] : []);
     setSearch('');
     setStatusFilter('all');
@@ -2231,7 +2311,7 @@ function MetricDrilldownView({
     () =>
       config.items.some((item) => item.children?.length)
         ? config.items
-        : buildStatusGroups(config.items) ?? config.items,
+        : (buildStatusGroups(config.items) ?? config.items),
     [config.items],
   );
   const activeGroup = groupStack[groupStack.length - 1] ?? null;
@@ -2264,10 +2344,7 @@ function MetricDrilldownView({
   const chartRecordCount = hasGroupChildren ? sourceItems.length : leafPool.length;
 
   const statusLeafPool = useMemo(
-    () =>
-      leafPool.filter(
-        (item) => item.statusTag && !SYNTHETIC_STATUS_TAGS.has(item.statusTag),
-      ),
+    () => leafPool.filter((item) => item.statusTag && !SYNTHETIC_STATUS_TAGS.has(item.statusTag)),
     [leafPool],
   );
 
@@ -2301,9 +2378,24 @@ function MetricDrilldownView({
   const statusMix = useMemo(() => {
     const total = totalCount || 1;
     return [
-      { label: 'Healthy', count: healthyCount, pct: (healthyCount / total) * 100, color: '#1E5B3F' },
-      { label: 'Attention', count: warningCount, pct: (warningCount / total) * 100, color: '#D97706' },
-      { label: 'Critical', count: criticalCount, pct: (criticalCount / total) * 100, color: '#BE123C' },
+      {
+        label: 'Healthy',
+        count: healthyCount,
+        pct: (healthyCount / total) * 100,
+        color: '#123B2A',
+      },
+      {
+        label: 'Attention',
+        count: warningCount,
+        pct: (warningCount / total) * 100,
+        color: '#D97706',
+      },
+      {
+        label: 'Critical',
+        count: criticalCount,
+        pct: (criticalCount / total) * 100,
+        color: '#BE123C',
+      },
     ].filter((entry) => entry.count > 0);
   }, [totalCount, healthyCount, warningCount, criticalCount]);
 
@@ -2384,7 +2476,7 @@ function MetricDrilldownView({
 
   return (
     <View className="w-full gap-5">
-      <View className="flex-row items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3">
+      <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-white p-3">
         <Pressable
           onPress={() => {
             if (groupStack.length) {
@@ -2396,13 +2488,19 @@ function MetricDrilldownView({
           className="min-w-0 shrink flex-row items-center rounded-xl bg-slate-100 px-3.5 py-2 active:bg-slate-200"
         >
           <Feather name="arrow-left" size={16} color="#1E293B" />
-          <Text className="ml-2 min-w-0 shrink text-sm font-semibold text-slate-800" numberOfLines={1}>
+          <Text
+            className="ml-2 min-w-0 shrink text-sm font-semibold text-slate-800"
+            numberOfLines={1}
+          >
             {groupStack.length ? (phone ? 'Back' : `Back to ${parentTitle}`) : 'Back to Reports'}
           </Text>
         </Pressable>
         <View className="min-w-0 shrink flex-row items-center gap-2">
           {activeGroup ? (
-            <Text className="min-w-0 shrink text-right text-xs font-medium text-brand-800" numberOfLines={1}>
+            <Text
+              className="min-w-0 shrink text-right text-xs font-medium text-brand-800"
+              numberOfLines={1}
+            >
               Level {groupStack.length} · {sourceItems.length} Records
             </Text>
           ) : null}
@@ -2432,7 +2530,7 @@ function MetricDrilldownView({
             </Pressable>
             {groupStack.map((group, index) => (
               <View key={`${group.id}-${index}`} className="flex-row items-center gap-1.5">
-                <Feather name="chevron-right" size={12} color="#7A857D" />
+                <Feather name="chevron-right" size={12} color="#65756B" />
                 <Pressable
                   onPress={() => jumpToStackIndex(index)}
                   className={`rounded-full px-3 py-1.5 ${
@@ -2468,7 +2566,7 @@ function MetricDrilldownView({
                   ? `${activeGroup.note || 'Narrowed to this group — charts and list update here.'}`
                   : config.subtitle}
               </Text>
-              <Text className="mt-1 text-[11px] font-medium text-brand-800">
+              <Text className="mt-1 text-[12px] font-medium text-brand-800">
                 {rangeLabel} · {branchName}
               </Text>
             </View>
@@ -2481,7 +2579,7 @@ function MetricDrilldownView({
             }
           >
             <Text
-              className="min-w-0 shrink text-[11px] font-medium uppercase tracking-wide text-slate-400"
+              className="min-w-0 shrink text-[12px] font-medium capitalize tracking-normal text-slate-400"
               numberOfLines={1}
             >
               {activeGroup ? activeGroup.title : config.summaryLabel}
@@ -2572,19 +2670,19 @@ function MetricDrilldownView({
         ) : null}
       </View>
 
-      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-4">
         <View className="min-h-11 min-w-[240px] flex-1 flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3">
-          <Feather name="search" size={16} color="#56625A" />
+          <Feather name="search" size={16} color="#53655B" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder={`Search ${sourceItems.length} records by name, invoice, PO, SKU…`}
-            placeholderTextColor="#56625A"
+            placeholderTextColor="#53655B"
             className="ml-2 flex-1 text-sm text-slate-900"
           />
           {search ? (
             <Pressable onPress={() => setSearch('')}>
-              <Feather name="x-circle" size={16} color="#56625A" />
+              <Feather name="x-circle" size={16} color="#53655B" />
             </Pressable>
           ) : null}
         </View>
@@ -2594,7 +2692,9 @@ function MetricDrilldownView({
             onPress={() => setStatusFilter('all')}
             className={`rounded-full px-3 py-2 ${statusFilter === 'all' ? 'bg-brand-700' : 'bg-slate-50'}`}
           >
-            <Text className={`text-xs font-semibold ${statusFilter === 'all' ? 'text-white' : 'text-slate-700'}`}>
+            <Text
+              className={`text-xs font-semibold ${statusFilter === 'all' ? 'text-white' : 'text-slate-700'}`}
+            >
               All ({sourceItems.length})
             </Text>
           </Pressable>
@@ -2604,7 +2704,9 @@ function MetricDrilldownView({
               onPress={() => setStatusFilter(tag)}
               className={`rounded-full px-3 py-2 ${statusFilter === tag ? 'bg-brand-700' : 'bg-slate-50'}`}
             >
-              <Text className={`text-xs font-semibold ${statusFilter === tag ? 'text-white' : 'text-slate-700'}`}>
+              <Text
+                className={`text-xs font-semibold ${statusFilter === tag ? 'text-white' : 'text-slate-700'}`}
+              >
                 {tag} ({count})
               </Text>
             </Pressable>
@@ -2665,7 +2767,7 @@ function MetricDrilldownView({
                               }`}
                             >
                               <Text
-                                className={`text-[10px] font-bold ${
+                                className={`text-[12px] font-bold ${
                                   item.statusTone === 'green'
                                     ? 'text-emerald-800'
                                     : item.statusTone === 'amber'
@@ -2681,16 +2783,18 @@ function MetricDrilldownView({
                           ) : null}
                           {item.atomKind === 'transaction' && !hasChildren ? (
                             <View className="rounded-md bg-brand-100 px-2 py-0.5">
-                              <Text className="text-[10px] font-bold text-brand-800">
+                              <Text className="text-[12px] font-bold text-brand-800">
                                 Atomic Values
                               </Text>
                             </View>
                           ) : null}
                           {hasChildren ? (
                             <View className="rounded-md bg-white px-2 py-0.5">
-                              <Text className="text-[10px] font-bold text-brand-800">
+                              <Text className="text-[12px] font-bold text-brand-800">
                                 {item.children!.length}{' '}
-                                {item.children!.some((child) => child.unit || /unit/i.test(child.title))
+                                {item.children!.some(
+                                  (child) => child.unit || /unit/i.test(child.title),
+                                )
                                   ? item.children!.length === 1
                                     ? 'selling unit'
                                     : 'selling units'
@@ -2708,14 +2812,10 @@ function MetricDrilldownView({
                       <Text className="text-sm font-semibold text-slate-900">{item.value}</Text>
                       <Feather
                         name={
-                          hasChildren
-                            ? 'chevron-right'
-                            : expanded
-                              ? 'chevron-up'
-                              : 'chevron-down'
+                          hasChildren ? 'chevron-right' : expanded ? 'chevron-up' : 'chevron-down'
                         }
                         size={16}
-                        color={hasChildren || expanded ? '#1E5B3F' : '#7A857D'}
+                        color={hasChildren || expanded ? '#123B2A' : '#65756B'}
                       />
                     </View>
                   </View>
@@ -2731,7 +2831,7 @@ function MetricDrilldownView({
                     </Text>
                   ) : null}
                   {item.subValue ? (
-                    <Text className="mt-1 text-right text-[11px] font-medium text-brand-800">
+                    <Text className="mt-1 text-right text-[12px] font-medium text-brand-800">
                       {item.subValue}
                     </Text>
                   ) : null}
@@ -2739,25 +2839,29 @@ function MetricDrilldownView({
               );
 
               const details: Array<[string, string]> = expanded
-                ? ([
+                ? [
                     ['Reference', item.sku],
                     ['Category / Branch', item.category],
                     [
                       'Quantity',
-                      item.quantity != null ? `${item.quantity}${item.unit ? ` ${item.unit}` : ''}` : undefined,
+                      item.quantity != null
+                        ? `${item.quantity}${item.unit ? ` ${item.unit}` : ''}`
+                        : undefined,
                     ],
                     ['Status', item.statusTag],
                     ['Details', item.note],
                     ['Amount', item.value],
                     ['Breakdown', item.subValue],
-                  ].filter((entry): entry is [string, string] => Boolean(entry[1])))
+                  ].filter((entry): entry is [string, string] => Boolean(entry[1]))
                 : [];
 
               return (
                 <View key={rowKey}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityState={{ expanded: !hasChildren && !item.actionHref ? expanded : undefined }}
+                    accessibilityState={{
+                      expanded: !hasChildren && !item.actionHref ? expanded : undefined,
+                    }}
                     onPress={() => openItem(item, rowKey)}
                     className="active:opacity-90"
                   >
@@ -2767,14 +2871,19 @@ function MetricDrilldownView({
                     <View className="rounded-b-2xl border border-t-0 border-brand-200 bg-brand-50/30 px-4 py-3">
                       <View className="gap-2">
                         {details.map(([label, value]) => (
-                          <View key={label} className="flex-row flex-wrap items-baseline gap-x-4 gap-y-0.5">
+                          <View
+                            key={label}
+                            className="flex-row flex-wrap items-baseline gap-x-4 gap-y-0.5"
+                          >
                             <Text
-                              className="text-[11px] font-medium uppercase tracking-wide text-slate-400"
+                              className="text-[12px] font-medium tracking-normal text-slate-400"
                               style={{ width: 128 }}
                             >
                               {label}
                             </Text>
-                            <Text className="min-w-0 flex-1 text-xs leading-4 text-slate-700">{value}</Text>
+                            <Text className="min-w-0 flex-1 text-xs leading-4 text-slate-700">
+                              {value}
+                            </Text>
                           </View>
                         ))}
                         {item.atomKind === 'transaction' ? (
@@ -2971,7 +3080,9 @@ function OverviewReport({
         report.cash.shiftLogs && report.cash.shiftLogs.length > 0
           ? report.cash.shiftLogs.map((shift) => ({
               id: shift.id,
-              title: shift.cashierName ? `Cashier: ${shift.cashierName}` : `Shift #${shift.id.slice(0, 8)}`,
+              title: shift.cashierName
+                ? `Cashier: ${shift.cashierName}`
+                : `Shift #${shift.id.slice(0, 8)}`,
               sku: `Register Shift #${shift.id.slice(0, 8)}`,
               category: shift.branchName ?? 'Main Branch',
               note: `Opened: ${shift.openedAt || 'N/A'} · Closed: ${shift.closedAt || 'Active Open Shift'}`,
@@ -3031,7 +3142,10 @@ function OverviewReport({
 
   const paymentTotal =
     report.sales.paymentMethods.reduce((sum, method) => sum + Number(method.total), 0) || 1;
-  const marginPct = Math.max(0, Math.min(100, Math.round(Number(report.kpis.grossMarginPercent || 0))));
+  const marginPct = Math.max(
+    0,
+    Math.min(100, Math.round(Number(report.kpis.grossMarginPercent || 0))),
+  );
   const successPct = Math.max(
     0,
     Math.min(100, Math.round(100 - Number(report.kpis.refundRatePercent || 0))),
@@ -3042,72 +3156,72 @@ function OverviewReport({
   return (
     <View className="gap-4">
       <View className="w-full flex-row flex-wrap gap-3">
+        <MetricCard
+          label="Net Sales"
+          value={formatMoney(report.kpis.netSales)}
+          note={`${report.kpis.transactions} txns`}
+          icon="activity"
+          tone="brand"
+          trend="up"
+          onPress={openNetSales}
+        />
+        {canViewProfit ? (
           <MetricCard
-            label="Net Sales"
-            value={formatMoney(report.kpis.netSales)}
-            note={`${report.kpis.transactions} txns`}
-            icon="activity"
-            tone="brand"
+            label="Gross Profit"
+            value={formatMoney(report.kpis.grossProfit)}
+            note={`${Number(report.kpis.grossMarginPercent).toFixed(1)}% margin`}
+            icon="trending-up"
+            tone="blue"
             trend="up"
-            onPress={openNetSales}
+            onPress={openGrossProfit}
           />
-          {canViewProfit ? (
-            <MetricCard
-              label="Gross Profit"
-              value={formatMoney(report.kpis.grossProfit)}
-              note={`${Number(report.kpis.grossMarginPercent).toFixed(1)}% margin`}
-              icon="trending-up"
-              tone="blue"
-              trend="up"
-              onPress={openGrossProfit}
-            />
-          ) : null}
-          {canViewCost ? (
-            <MetricCard
-              label="COGS"
-              value={formatMoney(report.kpis.netCost)}
-              icon="truck"
-              tone="amber"
-              onPress={openCogs}
-            />
-          ) : null}
+        ) : null}
+        {canViewCost ? (
           <MetricCard
-            label="Transactions"
-            value={String(report.kpis.transactions)}
-            note={`${formatMoney(report.kpis.averageTransaction)} avg`}
-            icon="shopping-cart"
-            tone="sky"
-            onPress={openTransactions}
+            label="COGS"
+            value={formatMoney(report.kpis.netCost)}
+            icon="truck"
+            tone="amber"
+            onPress={openCogs}
           />
-          {canViewCost ? (
-            <MetricCard
-              label="Inventory"
-              value={formatMoney(report.inventory.inventoryValue)}
-              note={
-                report.inventory.outOfStockCount
-                  ? `${report.inventory.outOfStockCount} out of stock`
-                  : undefined
-              }
-              icon="package"
-              tone="purple"
-              onPress={openInventory}
-            />
-          ) : null}
+        ) : null}
+        <MetricCard
+          label="Transactions"
+          value={String(report.kpis.transactions)}
+          note={`${formatMoney(report.kpis.averageTransaction)} avg`}
+          icon="shopping-cart"
+          tone="sky"
+          onPress={openTransactions}
+        />
+        {canViewCost ? (
           <MetricCard
-            label="Payables"
-            value={formatMoney(report.purchasing.outstandingPayables)}
-            icon="credit-card"
-            tone="slate"
-            onPress={openPayables}
+            label="Inventory"
+            value={formatMoney(report.inventory.inventoryValue)}
+            note={
+              report.inventory.outOfStockCount
+                ? `${report.inventory.outOfStockCount} out of stock`
+                : undefined
+            }
+            icon="package"
+            tone="purple"
+            onPress={openInventory}
           />
-          <MetricCard
-            label="Cash Variance"
-            value={formatMoney(report.cash.variance)}
-            icon="briefcase"
-            tone={cashNegative ? 'rose' : 'brand'}
-            trend={cashNegative ? 'down' : 'up'}
-            onPress={openCashVariance}
-          />
+        ) : null}
+        <MetricCard
+          label="Payables"
+          value={formatMoney(report.purchasing.outstandingPayables)}
+          icon="credit-card"
+          tone="slate"
+          onPress={openPayables}
+        />
+        <MetricCard
+          label="Cash Variance"
+          value={formatMoney(report.cash.variance)}
+          icon="briefcase"
+          tone={cashNegative ? 'rose' : 'brand'}
+          trend={cashNegative ? 'down' : 'up'}
+          onPress={openCashVariance}
+        />
       </View>
 
       <View
@@ -3173,29 +3287,29 @@ function OverviewReport({
                 <View className="h-2.5 overflow-hidden rounded-full bg-slate-100">
                   <View
                     className="h-2.5 rounded-full"
-                    style={{ width: `${Math.max(successPct, 2)}%`, backgroundColor: '#5B4BDB' }}
+                    style={{ width: `${Math.max(successPct, 2)}%`, backgroundColor: '#53655B' }}
                   />
                 </View>
               </View>
               <View className="flex-row flex-wrap gap-2">
-                <View className="min-w-[96px] flex-1 rounded-xl bg-[#E8F5EE] px-3 py-2.5">
-                  <Text className="text-[10px] font-medium uppercase tracking-wide text-brand-800">
+                <View className="min-w-[96px] flex-1 rounded-xl bg-slate-50 px-3 py-2.5">
+                  <Text className="text-[12px] font-medium tracking-normal text-brand-800">
                     Avg Ticket
                   </Text>
                   <Text className="mt-1 text-[15px] font-semibold text-slate-900">
                     {formatMoney(report.kpis.averageTransaction)}
                   </Text>
                 </View>
-                <View className="min-w-[96px] flex-1 rounded-xl bg-[#F4F0E6] px-3 py-2.5">
-                  <Text className="text-[10px] font-medium uppercase tracking-wide text-amber-900">
+                <View className="min-w-[96px] flex-1 rounded-xl bg-slate-50 px-3 py-2.5">
+                  <Text className="text-[12px] font-medium tracking-normal text-amber-900">
                     Refund Rate
                   </Text>
                   <Text className="mt-1 text-[15px] font-semibold text-slate-900">
                     {Number(report.kpis.refundRatePercent || 0).toFixed(1)}%
                   </Text>
                 </View>
-                <View className="min-w-[96px] flex-1 rounded-xl bg-[#EAF4FB] px-3 py-2.5">
-                  <Text className="text-[10px] font-medium uppercase tracking-wide text-sky-900">
+                <View className="min-w-[96px] flex-1 rounded-xl bg-slate-50 px-3 py-2.5">
+                  <Text className="text-[12px] font-medium tracking-normal text-slate-900">
                     Items Sold
                   </Text>
                   <Text className="mt-1 text-[15px] font-semibold text-slate-900">
@@ -3205,7 +3319,7 @@ function OverviewReport({
               </View>
 
               <View className="gap-1.5 border-t border-slate-100 pt-2.5">
-                <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
                   Payment Mix
                 </Text>
                 {report.sales.paymentMethods.length ? (
@@ -3237,7 +3351,7 @@ function OverviewReport({
 
               <View className="gap-1.5 border-t border-slate-100 pt-2.5">
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
                     Stock Alerts
                   </Text>
                   <Text className="text-xs font-medium text-slate-500">
@@ -3255,12 +3369,12 @@ function OverviewReport({
                           <Text className="text-sm font-medium text-slate-900" numberOfLines={1}>
                             {item.name}
                           </Text>
-                          <Text className="text-[11px] text-slate-500" numberOfLines={1}>
+                          <Text className="text-[12px] text-slate-500" numberOfLines={1}>
                             {item.branchName}
                           </Text>
                         </View>
                         <View className="rounded-full bg-white px-2.5 py-1">
-                          <Text className="text-[11px] font-semibold text-rose-700">
+                          <Text className="text-[12px] font-semibold text-rose-700">
                             {item.quantity} {item.unit}
                           </Text>
                         </View>
@@ -3276,7 +3390,7 @@ function OverviewReport({
                     </Text>
                   </View>
                 ) : (
-                  <View className="rounded-xl bg-[#E8F5EE] px-3 py-2.5">
+                  <View className="rounded-xl bg-slate-50 px-3 py-2.5">
                     <Text className="text-xs leading-4 text-brand-900">
                       Stock levels look healthy for this period.
                     </Text>
@@ -3315,7 +3429,7 @@ function OverviewReport({
                 className="flex-row items-center"
               >
                 <Text className="text-xs font-medium text-brand-700">Details</Text>
-                <Feather name="chevron-right" size={14} color="#1E5B3F" />
+                <Feather name="chevron-right" size={14} color="#123B2A" />
               </Pressable>
             </View>
             {wheelSegments.length ? (
@@ -3349,7 +3463,9 @@ function OverviewReport({
             <View className="mb-3 flex-row items-center justify-between">
               <View>
                 <Text className="text-sm font-semibold text-slate-800">Top Products</Text>
-                <Text className="mt-0.5 text-xs text-slate-500">Best sellers for the selected period</Text>
+                <Text className="mt-0.5 text-xs text-slate-500">
+                  Best sellers for the selected period
+                </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -3357,30 +3473,33 @@ function OverviewReport({
                 className="flex-row items-center"
               >
                 <Text className="text-xs font-medium text-brand-700">View All</Text>
-                <Feather name="chevron-right" size={14} color="#1E5B3F" />
+                <Feather name="chevron-right" size={14} color="#123B2A" />
               </Pressable>
             </View>
             {topProductBars.length ? (
-              <View className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <View className="overflow-hidden rounded-2xl bg-white">
                 <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                  <Text style={{ width: 28 }} className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                  <Text
+                    style={{ width: 28 }}
+                    className="text-[12px] font-semibold tracking-normal text-slate-400"
+                  >
                     #
                   </Text>
                   <Text
                     style={{ flex: 1, minWidth: 0 }}
-                    className="text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                    className="text-[12px] font-semibold tracking-normal text-slate-400"
                   >
                     Product
                   </Text>
                   <Text
                     style={{ width: 96, flexShrink: 0, textAlign: 'right' }}
-                    className="text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                    className="text-[12px] font-semibold tracking-normal text-slate-400"
                   >
                     Sold
                   </Text>
                   <Text
                     style={{ width: 104, flexShrink: 0, textAlign: 'right' }}
-                    className="text-[11px] font-semibold uppercase tracking-wide text-slate-400"
+                    className="text-[12px] font-semibold tracking-normal text-slate-400"
                   >
                     Sales
                   </Text>
@@ -3607,7 +3726,11 @@ function SalesReport({
 
       <View className="w-full flex-row flex-wrap gap-4">
         <ResponsivePanel>
-          <ReportCard title="Best-Selling Products" subtitle="Top products by gross sales" icon="star">
+          <ReportCard
+            title="Best-Selling Products"
+            subtitle="Top products by gross sales"
+            icon="star"
+          >
             <ProductBarChart
               emptyLabel="No products sold for this period."
               rows={report.sales.topProducts.slice(0, 8).map((item) => ({
@@ -3621,7 +3744,11 @@ function SalesReport({
           </ReportCard>
         </ResponsivePanel>
         <ResponsivePanel>
-          <ReportCard title="Payment Methods" subtitle="Payments less customer refunds" icon="credit-card">
+          <ReportCard
+            title="Payment Methods"
+            subtitle="Payments less customer refunds"
+            icon="credit-card"
+          >
             <RankedMoneyRows
               emptyLabel="No payments for this period."
               rows={report.sales.paymentMethods.map((item) => ({
@@ -3709,7 +3836,7 @@ const PRODUCT_CARD_META: Record<
   string,
   {
     explanation: string;
-    icon: ComponentProps<typeof Feather>['name'];
+    icon: IconName;
     tone: MetricTone;
     drillTitle: string;
     sortKey: 'revenue' | 'sellingQty' | 'baseQty' | 'cost' | 'profit';
@@ -3743,8 +3870,7 @@ const PRODUCT_CARD_META: Record<
     drillTitle: 'Base units by product',
     sortKey: 'baseQty',
     valueOf: (row) => `${row.baseQuantity ?? 0} ${row.baseUnit ?? 'base'}`.trim(),
-    noteOf: (row) =>
-      `${row.quantity ?? 0} ${row.unit ?? 'sold'} as selling units · ${row.value}`,
+    noteOf: (row) => `${row.quantity ?? 0} ${row.unit ?? 'sold'} as selling units · ${row.value}`,
   },
   product_revenue: {
     explanation: 'Gross product line totals before customer refunds.',
@@ -3782,8 +3908,7 @@ const PRODUCT_CARD_META: Record<
     drillTitle: 'Gross profit by product',
     sortKey: 'profit',
     valueOf: (row) => row.grossProfit ?? '—',
-    noteOf: (row) =>
-      `Revenue ${row.value}${row.netCost ? ` · Cost ${row.netCost}` : ''}`,
+    noteOf: (row) => `Revenue ${row.value}${row.netCost ? ` · Cost ${row.netCost}` : ''}`,
   },
 };
 
@@ -3813,8 +3938,14 @@ function collapseRowsToDistinctProducts(rows: ProductPerformanceRow[]): ProductP
     const revenue = variants.reduce((sum, row) => sum + parseDisplayValue(row.value), 0);
     const sellingQty = variants.reduce((sum, row) => sum + Number(row.quantity ?? 0), 0);
     const baseQty = variants.reduce((sum, row) => sum + Number(row.baseQuantity ?? 0), 0);
-    const cost = variants.reduce((sum, row) => sum + parseDisplayValue(row.netCost ?? undefined), 0);
-    const profit = variants.reduce((sum, row) => sum + parseDisplayValue(row.grossProfit ?? undefined), 0);
+    const cost = variants.reduce(
+      (sum, row) => sum + parseDisplayValue(row.netCost ?? undefined),
+      0,
+    );
+    const profit = variants.reduce(
+      (sum, row) => sum + parseDisplayValue(row.grossProfit ?? undefined),
+      0,
+    );
     const primary = [...variants].sort(
       (a, b) => parseDisplayValue(b.value) - parseDisplayValue(a.value),
     )[0]!;
@@ -3822,8 +3953,7 @@ function collapseRowsToDistinctProducts(rows: ProductPerformanceRow[]): ProductP
     const unitSummary = variants
       .map((row) => `${row.quantity ?? 0} ${row.unit ?? 'sold'}`)
       .join(' + ');
-    const avg =
-      sellingQty > 0 ? formatMoney(String(revenue / sellingQty)) : formatMoney('0');
+    const avg = sellingQty > 0 ? formatMoney(String(revenue / sellingQty)) : formatMoney('0');
     if (variants.length === 1) {
       return {
         ...primary,
@@ -3840,7 +3970,9 @@ function collapseRowsToDistinctProducts(rows: ProductPerformanceRow[]): ProductP
       value: formatMoney(String(revenue)),
       netCost: primary.netCost != null || cost > 0 ? formatMoney(String(cost)) : primary.netCost,
       grossProfit:
-        primary.grossProfit != null || profit !== 0 ? formatMoney(String(profit)) : primary.grossProfit,
+        primary.grossProfit != null || profit !== 0
+          ? formatMoney(String(profit))
+          : primary.grossProfit,
       subValue: `${unitSummary} (${baseQty} ${primary.baseUnit ?? 'base'}) • Avg Price: ${avg}`,
       note: `${variants.length} selling units`,
     };
@@ -4073,7 +4205,7 @@ function ProductPerformanceReport({
                   </View>
                   <View className="flex-row items-center gap-2">
                     <Text className="text-sm font-semibold text-slate-950">{row.value}</Text>
-                    <Feather name="chevron-right" size={16} color="#7A857D" />
+                    <Feather name="chevron-right" size={16} color="#65756B" />
                   </View>
                 </View>
               </Pressable>
@@ -4107,12 +4239,12 @@ function SelectDropdown({
         onPress={() => setIsOpen((prev) => !prev)}
         className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 transition-colors hover:bg-slate-100"
       >
-        <Feather name={icon as any} size={14} color="#56625A" />
+        <Feather name={icon as any} size={14} color="#53655B" />
         <Text className="text-xs font-semibold text-slate-700">
           {label ? `${label}: ` : ''}
           {selectedOption?.label}
         </Text>
-        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={14} color="#56625A" />
+        <Feather name={isOpen ? 'chevron-up' : 'chevron-down'} size={14} color="#53655B" />
       </Pressable>
 
       {isOpen ? (
@@ -4140,7 +4272,7 @@ function SelectDropdown({
                 >
                   {opt.label}
                 </Text>
-                {opt.value === value ? <Feather name="check" size={14} color="#047857" /> : null}
+                {opt.value === value ? <Feather name="check" size={14} color="#1B7048" /> : null}
               </Pressable>
             ))}
           </View>
@@ -4175,12 +4307,8 @@ function InventoryReport({
   const isFoodService =
     (currentUser?.organization?.businessProfile ??
       (currentUser as { businessProfile?: string } | null)?.businessProfile) === 'food_service';
-  const conversionTabLabel = isFoodService
-    ? 'Recipe production'
-    : 'Conversion / repacking';
-  const productionMovementLabel = isFoodService
-    ? 'Recipe production'
-    : 'Repacking (Production)';
+  const conversionTabLabel = isFoodService ? 'Recipe production' : 'Conversion / repacking';
+  const productionMovementLabel = isFoodService ? 'Recipe production' : 'Repacking (Production)';
   const conversionEmptyMessage = isFoodService
     ? 'No recipe production batches are configured yet.'
     : 'No conversion or repacking recipes configured yet.';
@@ -4189,7 +4317,9 @@ function InventoryReport({
   // Stock table state
   const [stockSearch, setStockSearch] = useState('');
   const [stockCategoryFilter, setStockCategoryFilter] = useState<string>('all');
-  const [stockRoleFilter, setStockRoleFilter] = useState<'all' | 'sellable' | 'ingredient' | 'both'>('all');
+  const [stockRoleFilter, setStockRoleFilter] = useState<
+    'all' | 'sellable' | 'ingredient' | 'both'
+  >('all');
   const [stockLowOnly, setStockLowOnly] = useState(false);
   const [stockSortKey, setStockSortKey] = useState<string>('name');
   const [stockSortDir, setStockSortDir] = useState<'asc' | 'desc'>('asc');
@@ -4221,7 +4351,8 @@ function InventoryReport({
         lowStockLevel: p.lowStockThreshold ?? 5,
         cost: Number(p.averageCost || p.cost || 0),
         value: (p.availableQuantity ?? 0) * Number(p.averageCost || p.cost || 0),
-        portioningEnabled: p.preparationBehavior === 'preproduced' || p.inventoryRole === 'ingredient',
+        portioningEnabled:
+          p.preparationBehavior === 'preproduced' || p.inventoryRole === 'ingredient',
         containerName: p.containerName ?? null,
         containerUnit: p.containerUnit ?? null,
         unitsPerBase: p.unitsPerBase ?? null,
@@ -4229,8 +4360,8 @@ function InventoryReport({
           (p.availableQuantity ?? 0) <= 0
             ? 'out_of_stock'
             : (p.availableQuantity ?? 0) <= (p.lowStockThreshold ?? 5)
-            ? 'low_stock'
-            : 'in_stock',
+              ? 'low_stock'
+              : 'in_stock',
       });
     }
     for (const item of inventoryItems) {
@@ -4248,8 +4379,8 @@ function InventoryReport({
           existing.quantity <= 0
             ? 'out_of_stock'
             : existing.quantity <= existing.lowStockLevel
-            ? 'low_stock'
-            : 'in_stock';
+              ? 'low_stock'
+              : 'in_stock';
       }
     }
     return Array.from(map.values());
@@ -4292,16 +4423,30 @@ function InventoryReport({
         if (valA > valB) return stockSortDir === 'asc' ? 1 : -1;
         return 0;
       });
-  }, [combinedStockItems, stockCategoryFilter, stockRoleFilter, stockLowOnly, stockSearch, stockSortKey, stockSortDir]);
+  }, [
+    combinedStockItems,
+    stockCategoryFilter,
+    stockRoleFilter,
+    stockLowOnly,
+    stockSearch,
+    stockSortKey,
+    stockSortDir,
+  ]);
 
   // Movement logs data — handles arrays, { data: [...] }, or report.inventory.movements
   const movementLogs = useMemo(() => {
     let raw: any[] = [];
     if (Array.isArray(inventoryMovements) && inventoryMovements.length > 0) {
       raw = inventoryMovements;
-    } else if (Array.isArray((inventoryMovements as any)?.data) && (inventoryMovements as any).data.length > 0) {
+    } else if (
+      Array.isArray((inventoryMovements as any)?.data) &&
+      (inventoryMovements as any).data.length > 0
+    ) {
       raw = (inventoryMovements as any).data;
-    } else if (Array.isArray(report?.inventory?.movements) && report.inventory.movements.length > 0) {
+    } else if (
+      Array.isArray(report?.inventory?.movements) &&
+      report.inventory.movements.length > 0
+    ) {
       raw = report.inventory.movements;
     }
     return raw.map((m: any, idx: number) => ({
@@ -4337,14 +4482,14 @@ function InventoryReport({
           movementSortKey === 'date'
             ? 'createdAt'
             : movementSortKey === 'name'
-            ? 'productName'
-            : movementSortKey === 'delta'
-            ? 'quantityDelta'
-            : movementSortKey === 'after'
-            ? 'quantityAfter'
-            : movementSortKey === 'by'
-            ? 'createdBy'
-            : movementSortKey;
+              ? 'productName'
+              : movementSortKey === 'delta'
+                ? 'quantityDelta'
+                : movementSortKey === 'after'
+                  ? 'quantityAfter'
+                  : movementSortKey === 'by'
+                    ? 'createdBy'
+                    : movementSortKey;
         let valA: any = (a as Record<string, any>)[key];
         let valB: any = (b as Record<string, any>)[key];
         if (typeof valA === 'string') valA = valA.toLowerCase();
@@ -4375,7 +4520,10 @@ function InventoryReport({
             ing.unitsPerBase && ing.containerUnit
               ? `1 ${ing.containerUnit} = ${ing.unitsPerBase} ${ing.baseUnit}`
               : `1 ${p.unit} = ${ing.quantityRequired} ${ing.baseUnit}`,
-          status: (ing.availableQuantity ?? 0) >= ing.quantityRequired ? 'Ready to Repack' : 'Low Source Stock',
+          status:
+            (ing.availableQuantity ?? 0) >= ing.quantityRequired
+              ? 'Ready to Repack'
+              : 'Low Source Stock',
         });
       }
     }
@@ -4424,16 +4572,16 @@ function InventoryReport({
           conversionSortKey === 'source'
             ? 'sourceName'
             : conversionSortKey === 'target'
-            ? 'targetName'
-            : conversionSortKey === 'ratio'
-            ? 'ratioDisplay'
-            : conversionSortKey === 'sourceStock'
-            ? 'sourceStock'
-            : conversionSortKey === 'targetStock'
-            ? 'targetStock'
-            : conversionSortKey === 'status'
-            ? 'status'
-            : conversionSortKey;
+              ? 'targetName'
+              : conversionSortKey === 'ratio'
+                ? 'ratioDisplay'
+                : conversionSortKey === 'sourceStock'
+                  ? 'sourceStock'
+                  : conversionSortKey === 'targetStock'
+                    ? 'targetStock'
+                    : conversionSortKey === 'status'
+                      ? 'status'
+                      : conversionSortKey;
         let valA: any = a[key];
         let valB: any = b[key];
         if (typeof valA === 'string') valA = valA.toLowerCase();
@@ -4442,7 +4590,13 @@ function InventoryReport({
         if (valA > valB) return conversionSortDir === 'asc' ? 1 : -1;
         return 0;
       });
-  }, [conversionRows, conversionStatusFilter, conversionSearch, conversionSortKey, conversionSortDir]);
+  }, [
+    conversionRows,
+    conversionStatusFilter,
+    conversionSearch,
+    conversionSortKey,
+    conversionSortDir,
+  ]);
 
   if (exportRef) {
     exportRef.current = () => ({
@@ -4490,7 +4644,7 @@ function InventoryReport({
   return (
     <View className="w-full gap-5">
       {/* Sub-Tab Navigation Bar */}
-      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs">
+      <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl bg-white p-3 shadow-xs">
         <View className={`${phone ? 'w-full' : ''} flex-row flex-wrap items-center gap-2`}>
           <Pressable
             onPress={() => setSubTab('stock')}
@@ -4499,7 +4653,9 @@ function InventoryReport({
             }`}
           >
             <Feather name="package" size={16} color={subTab === 'stock' ? '#FFFFFF' : '#3F4A43'} />
-            <Text className={`text-xs font-semibold ${subTab === 'stock' ? 'text-white' : 'text-slate-700'}`}>
+            <Text
+              className={`text-xs font-semibold ${subTab === 'stock' ? 'text-white' : 'text-slate-700'}`}
+            >
               Current Stock ({filteredStockItems.length})
             </Text>
           </Pressable>
@@ -4510,8 +4666,14 @@ function InventoryReport({
               subTab === 'movements' ? 'bg-brand-700 shadow-xs' : 'bg-slate-50 hover:bg-slate-100'
             }`}
           >
-            <Feather name="activity" size={16} color={subTab === 'movements' ? '#FFFFFF' : '#3F4A43'} />
-            <Text className={`text-xs font-semibold ${subTab === 'movements' ? 'text-white' : 'text-slate-700'}`}>
+            <Feather
+              name="activity"
+              size={16}
+              color={subTab === 'movements' ? '#FFFFFF' : '#3F4A43'}
+            />
+            <Text
+              className={`text-xs font-semibold ${subTab === 'movements' ? 'text-white' : 'text-slate-700'}`}
+            >
               Stock Movement ({filteredMovements.length})
             </Text>
           </Pressable>
@@ -4522,8 +4684,14 @@ function InventoryReport({
               subTab === 'conversions' ? 'bg-brand-700 shadow-xs' : 'bg-slate-50 hover:bg-slate-100'
             }`}
           >
-            <Feather name="repeat" size={16} color={subTab === 'conversions' ? '#FFFFFF' : '#3F4A43'} />
-            <Text className={`text-xs font-semibold ${subTab === 'conversions' ? 'text-white' : 'text-slate-700'}`}>
+            <Feather
+              name="repeat"
+              size={16}
+              color={subTab === 'conversions' ? '#FFFFFF' : '#3F4A43'}
+            />
+            <Text
+              className={`text-xs font-semibold ${subTab === 'conversions' ? 'text-white' : 'text-slate-700'}`}
+            >
               {conversionTabLabel} ({filteredConversions.length})
             </Text>
           </Pressable>
@@ -4534,26 +4702,28 @@ function InventoryReport({
           className="flex-row items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-3 py-2"
         >
           <Text className="text-xs font-semibold text-brand-700">Manage Inventory</Text>
-          <Feather name="external-link" size={14} color="#1E5B3F" />
+          <Feather name="external-link" size={14} color="#123B2A" />
         </Pressable>
       </View>
 
       {/* Sub-Tab 1: Current Stock */}
       {subTab === 'stock' ? (
-        <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <View className="relative z-40 rounded-2xl bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
-            <View className={`${phone ? 'w-full' : 'flex-1 min-w-[240px]'} flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2`}>
-              <Feather name="search" size={16} color="#7A857D" />
+            <View
+              className={`${phone ? 'w-full' : 'flex-1 min-w-[240px]'} flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2`}
+            >
+              <Feather name="search" size={16} color="#65756B" />
               <TextInput
                 value={stockSearch}
                 onChangeText={setStockSearch}
                 placeholder="Search product, SKU, category..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#7A857D"
+                placeholderTextColor="#65756B"
               />
               {stockSearch ? (
                 <Pressable onPress={() => setStockSearch('')}>
-                  <Feather name="x-circle" size={14} color="#7A857D" />
+                  <Feather name="x-circle" size={14} color="#65756B" />
                 </Pressable>
               ) : null}
             </View>
@@ -4589,8 +4759,14 @@ function InventoryReport({
                   stockLowOnly ? 'border-amber-300 bg-amber-50' : 'border-slate-200 bg-slate-50'
                 }`}
               >
-                <Feather name="alert-triangle" size={14} color={stockLowOnly ? '#B45309' : '#56625A'} />
-                <Text className={`text-xs font-medium ${stockLowOnly ? 'text-amber-900 font-semibold' : 'text-slate-700'}`}>
+                <Feather
+                  name="alert-triangle"
+                  size={14}
+                  color={stockLowOnly ? '#B45309' : '#53655B'}
+                />
+                <Text
+                  className={`text-xs font-medium ${stockLowOnly ? 'text-amber-900 font-semibold' : 'text-slate-700'}`}
+                >
                   Low Stock Only
                 </Text>
               </Pressable>
@@ -4600,68 +4776,149 @@ function InventoryReport({
           <ScrollView horizontal showsHorizontalScrollIndicator={true} className="w-full">
             <View className="min-w-[900px] w-full">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Pressable onPress={() => handleStockSort('name')} className="w-56 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Product Name</Text>
+                <Pressable
+                  onPress={() => handleStockSort('name')}
+                  className="w-56 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Product Name
+                  </Text>
                   {stockSortKey === 'name' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : (
-                    <Feather name="chevron-down" size={12} color="#7A857D" />
+                    <Feather name="chevron-down" size={12} color="#65756B" />
                   )}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('sku')} className="w-32 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">SKU</Text>
+                <Pressable
+                  onPress={() => handleStockSort('sku')}
+                  className="w-32 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    SKU
+                  </Text>
                   {stockSortKey === 'sku' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('category')} className="w-36 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Category</Text>
+                <Pressable
+                  onPress={() => handleStockSort('category')}
+                  className="w-36 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Category
+                  </Text>
                   {stockSortKey === 'category' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('role')} className="w-28 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Role</Text>
+                <Pressable
+                  onPress={() => handleStockSort('role')}
+                  className="w-28 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Role
+                  </Text>
                   {stockSortKey === 'role' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('unit')} className="w-44 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Unit / Conversion</Text>
+                <Pressable
+                  onPress={() => handleStockSort('unit')}
+                  className="w-44 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Unit / Conversion
+                  </Text>
                   {stockSortKey === 'unit' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('quantity')} className="w-36 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Stock Qty</Text>
+                <Pressable
+                  onPress={() => handleStockSort('quantity')}
+                  className="w-36 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Stock Qty
+                  </Text>
                   {stockSortKey === 'quantity' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('cost')} className="w-32 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Avg Cost</Text>
+                <Pressable
+                  onPress={() => handleStockSort('cost')}
+                  className="w-32 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Avg Cost
+                  </Text>
                   {stockSortKey === 'cost' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('value')} className="w-36 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Valuation</Text>
+                <Pressable
+                  onPress={() => handleStockSort('value')}
+                  className="w-36 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Valuation
+                  </Text>
                   {stockSortKey === 'value' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleStockSort('status')} className="w-28 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Status</Text>
+                <Pressable
+                  onPress={() => handleStockSort('status')}
+                  className="w-28 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Status
+                  </Text>
                   {stockSortKey === 'status' ? (
-                    <Feather name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={stockSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
               </View>
@@ -4679,7 +4936,7 @@ function InventoryReport({
                         {item.name}
                       </Text>
                       {item.containerName ? (
-                        <Text className="mt-0.5 text-[10px] text-slate-500">
+                        <Text className="mt-0.5 text-[12px] text-slate-500">
                           Container: {item.containerName}
                         </Text>
                       ) : null}
@@ -4699,17 +4956,17 @@ function InventoryReport({
                           item.role === 'ingredient'
                             ? 'bg-amber-100'
                             : item.role === 'both'
-                            ? 'bg-purple-100'
-                            : 'bg-blue-100'
+                              ? 'bg-purple-100'
+                              : 'bg-blue-100'
                         }`}
                       >
                         <Text
-                          className={`text-[10px] font-semibold capitalize ${
+                          className={`text-[12px] font-semibold capitalize ${
                             item.role === 'ingredient'
                               ? 'text-amber-800'
                               : item.role === 'both'
-                              ? 'text-purple-800'
-                              : 'text-blue-800'
+                                ? 'text-purple-800'
+                                : 'text-blue-800'
                           }`}
                         >
                           {item.role === 'ingredient' ? 'Raw Mat.' : item.role}
@@ -4732,8 +4989,8 @@ function InventoryReport({
                           item.quantity <= 0
                             ? 'text-red-700'
                             : item.quantity <= item.lowStockLevel
-                            ? 'text-amber-700'
-                            : 'text-slate-900'
+                              ? 'text-amber-700'
+                              : 'text-slate-900'
                         }`}
                       >
                         {item.quantity.toLocaleString()} {item.unit}
@@ -4758,24 +5015,24 @@ function InventoryReport({
                           item.status === 'out_of_stock'
                             ? 'bg-red-100'
                             : item.status === 'low_stock'
-                            ? 'bg-amber-100'
-                            : 'bg-emerald-100'
+                              ? 'bg-amber-100'
+                              : 'bg-emerald-100'
                         }`}
                       >
                         <Text
-                          className={`text-[10px] font-bold ${
+                          className={`text-[12px] font-bold ${
                             item.status === 'out_of_stock'
                               ? 'text-red-800'
                               : item.status === 'low_stock'
-                              ? 'text-amber-800'
-                              : 'text-emerald-800'
+                                ? 'text-amber-800'
+                                : 'text-emerald-800'
                           }`}
                         >
                           {item.status === 'out_of_stock'
                             ? 'Out of Stock'
                             : item.status === 'low_stock'
-                            ? 'Low Stock'
-                            : 'In Stock'}
+                              ? 'Low Stock'
+                              : 'In Stock'}
                         </Text>
                       </View>
                     </View>
@@ -4783,7 +5040,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="package" size={24} color="#7A857D" />
+                  <Feather name="package" size={24} color="#65756B" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     No stock records match the selected filters.
                   </Text>
@@ -4796,16 +5053,16 @@ function InventoryReport({
 
       {/* Sub-Tab 2: Stock Movement */}
       {subTab === 'movements' ? (
-        <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <View className="relative z-40 rounded-2xl bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <View className="flex-1 min-w-[240px] flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <Feather name="search" size={16} color="#7A857D" />
+              <Feather name="search" size={16} color="#65756B" />
               <TextInput
                 value={movementSearch}
                 onChangeText={setMovementSearch}
                 placeholder="Search product, SKU, reason, or performed by..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#7A857D"
+                placeholderTextColor="#65756B"
               />
             </View>
 
@@ -4830,47 +5087,102 @@ function InventoryReport({
           <ScrollView horizontal showsHorizontalScrollIndicator={true} className="w-full">
             <View className="min-w-[850px] w-full">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Pressable onPress={() => handleMovementSort('date')} className="w-44 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Date & Time</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('date')}
+                  className="w-44 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Date & Time
+                  </Text>
                   {movementSortKey === 'date' ? (
-                    <Feather name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('name')} className="w-56 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Product Name</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('name')}
+                  className="w-56 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Product Name
+                  </Text>
                   {movementSortKey === 'name' ? (
-                    <Feather name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('type')} className="w-36 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Movement Type</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('type')}
+                  className="w-36 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Movement Type
+                  </Text>
                   {movementSortKey === 'type' ? (
-                    <Feather name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('delta')} className="w-32 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Qty Change</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('delta')}
+                  className="w-32 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Qty Change
+                  </Text>
                   {movementSortKey === 'delta' ? (
-                    <Feather name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('after')} className="w-32 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Qty After</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('after')}
+                  className="w-32 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Qty After
+                  </Text>
                   {movementSortKey === 'after' ? (
-                    <Feather name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={movementSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('reason')} className="w-48 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Reason / Ref</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('reason')}
+                  className="w-48 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Reason / Ref
+                  </Text>
                 </Pressable>
 
-                <Pressable onPress={() => handleMovementSort('by')} className="w-36 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Performed By</Text>
+                <Pressable
+                  onPress={() => handleMovementSort('by')}
+                  className="w-36 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Performed By
+                  </Text>
                 </Pressable>
               </View>
 
@@ -4884,7 +5196,12 @@ function InventoryReport({
                   >
                     <View className="w-44 pr-2">
                       <Text className="text-xs font-medium text-slate-800">
-                        {m.createdAt ? new Date(m.createdAt).toLocaleString('en-US', { dateStyle: 'short', timeStyle: 'short' }) : 'Recent'}
+                        {m.createdAt
+                          ? new Date(m.createdAt).toLocaleString('en-US', {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })
+                          : 'Recent'}
                       </Text>
                     </View>
 
@@ -4892,7 +5209,7 @@ function InventoryReport({
                       <Text className="text-xs font-semibold text-slate-900" numberOfLines={1}>
                         {m.productName}
                       </Text>
-                      {m.sku ? <Text className="text-[10px] text-slate-500">{m.sku}</Text> : null}
+                      {m.sku ? <Text className="text-[12px] text-slate-500">{m.sku}</Text> : null}
                     </View>
 
                     <View className="w-36 pr-2">
@@ -4901,26 +5218,26 @@ function InventoryReport({
                           m.type === 'sale'
                             ? 'bg-blue-100'
                             : m.type === 'return'
-                            ? 'bg-emerald-100'
-                            : m.type === 'production'
-                            ? 'bg-purple-100'
-                            : 'bg-amber-100'
+                              ? 'bg-emerald-100'
+                              : m.type === 'production'
+                                ? 'bg-purple-100'
+                                : 'bg-amber-100'
                         }`}
                       >
                         <Text
-                          className={`text-[10px] font-semibold capitalize ${
+                          className={`text-[12px] font-semibold capitalize ${
                             m.type === 'sale'
                               ? 'text-blue-800'
                               : m.type === 'return'
-                              ? 'text-emerald-800'
-                              : m.type === 'production'
-                              ? 'text-purple-800'
-                              : 'text-amber-800'
+                                ? 'text-emerald-800'
+                                : m.type === 'production'
+                                  ? 'text-purple-800'
+                                  : 'text-amber-800'
                           }`}
                         >
                           {m.type === 'production'
                             ? productionMovementLabel
-                            : m.type?.replaceAll('_', ' ') ?? 'adjustment'}
+                            : (m.type?.replaceAll('_', ' ') ?? 'adjustment')}
                         </Text>
                       </View>
                     </View>
@@ -4931,8 +5248,8 @@ function InventoryReport({
                           (m.quantityDelta ?? 0) > 0
                             ? 'text-emerald-700'
                             : (m.quantityDelta ?? 0) < 0
-                            ? 'text-red-700'
-                            : 'text-slate-700'
+                              ? 'text-red-700'
+                              : 'text-slate-700'
                         }`}
                       >
                         {(m.quantityDelta ?? 0) > 0 ? `+${m.quantityDelta}` : m.quantityDelta}{' '}
@@ -4961,7 +5278,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="activity" size={24} color="#7A857D" />
+                  <Feather name="activity" size={24} color="#65756B" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     No movement logs available for this branch.
                   </Text>
@@ -4974,16 +5291,16 @@ function InventoryReport({
 
       {/* Sub-Tab 3: Conversions & Repacking */}
       {subTab === 'conversions' ? (
-        <View className="relative z-40 rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <View className="relative z-40 rounded-2xl bg-white shadow-xs">
           <View className="relative z-50 flex-row flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
             <View className="flex-1 min-w-[240px] flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <Feather name="search" size={16} color="#7A857D" />
+              <Feather name="search" size={16} color="#65756B" />
               <TextInput
                 value={conversionSearch}
                 onChangeText={setConversionSearch}
                 placeholder="Search raw material or repacked product..."
                 className="ml-2 flex-1 text-xs text-slate-900 outline-none"
-                placeholderTextColor="#7A857D"
+                placeholderTextColor="#65756B"
               />
             </View>
 
@@ -5006,45 +5323,99 @@ function InventoryReport({
           <ScrollView horizontal showsHorizontalScrollIndicator={true} className="w-full">
             <View className="min-w-[850px] w-full">
               <View className="flex-row items-center border-b border-slate-100 bg-slate-50 px-4 py-2.5">
-                <Pressable onPress={() => handleConversionSort('source')} className="w-56 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Bulk Source Raw Material</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('source')}
+                  className="w-56 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Bulk Source Raw Material
+                  </Text>
                   {conversionSortKey === 'source' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleConversionSort('target')} className="w-56 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Repacked Target Product</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('target')}
+                  className="w-56 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Repacked Target Product
+                  </Text>
                   {conversionSortKey === 'target' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleConversionSort('ratio')} className="w-48 flex-row items-center gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Conversion Ratio</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('ratio')}
+                  className="w-48 flex-row items-center gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Conversion Ratio
+                  </Text>
                   {conversionSortKey === 'ratio' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleConversionSort('sourceStock')} className="w-36 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Source Stock</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('sourceStock')}
+                  className="w-36 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Source Stock
+                  </Text>
                   {conversionSortKey === 'sourceStock' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleConversionSort('targetStock')} className="w-36 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Repacked Stock</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('targetStock')}
+                  className="w-36 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Repacked Stock
+                  </Text>
                   {conversionSortKey === 'targetStock' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
 
-                <Pressable onPress={() => handleConversionSort('status')} className="w-36 flex-row items-center justify-end gap-1.5">
-                  <Text className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Repack Status</Text>
+                <Pressable
+                  onPress={() => handleConversionSort('status')}
+                  className="w-36 flex-row items-center justify-end gap-1.5"
+                >
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Repack Status
+                  </Text>
                   {conversionSortKey === 'status' ? (
-                    <Feather name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'} size={14} color="#047857" />
+                    <Feather
+                      name={conversionSortDir === 'asc' ? 'chevron-up' : 'chevron-down'}
+                      size={14}
+                      color="#1B7048"
+                    />
                   ) : null}
                 </Pressable>
               </View>
@@ -5059,16 +5430,20 @@ function InventoryReport({
                   >
                     <View className="w-56 pr-2">
                       <Text className="text-xs font-semibold text-slate-900">{c.sourceName}</Text>
-                      <Text className="text-[10px] text-slate-500">Unit: {c.sourceUnit}</Text>
+                      <Text className="text-[12px] text-slate-500">Unit: {c.sourceUnit}</Text>
                     </View>
 
                     <View className="w-56 pr-2">
                       <Text className="text-xs font-semibold text-emerald-800">{c.targetName}</Text>
-                      <Text className="text-[10px] text-slate-500">Target Unit: {c.targetUnit}</Text>
+                      <Text className="text-[12px] text-slate-500">
+                        Target Unit: {c.targetUnit}
+                      </Text>
                     </View>
 
                     <View className="w-48 pr-2">
-                      <Text className="font-mono text-xs font-medium text-slate-800">{c.ratioDisplay}</Text>
+                      <Text className="font-mono text-xs font-medium text-slate-800">
+                        {c.ratioDisplay}
+                      </Text>
                     </View>
 
                     <View className="w-36 items-end pr-2">
@@ -5092,7 +5467,7 @@ function InventoryReport({
                         }`}
                       >
                         <Text
-                          className={`text-[10px] font-bold ${
+                          className={`text-[12px] font-bold ${
                             c.status.includes('Ready') || c.status.includes('Active')
                               ? 'text-emerald-800'
                               : 'text-amber-800'
@@ -5106,7 +5481,7 @@ function InventoryReport({
                 ))
               ) : (
                 <View className="items-center justify-center p-8">
-                  <Feather name="repeat" size={24} color="#7A857D" />
+                  <Feather name="repeat" size={24} color="#65756B" />
                   <Text className="mt-2 text-xs font-medium text-slate-500">
                     {conversionEmptyMessage}
                   </Text>
@@ -5143,7 +5518,8 @@ function PurchasingReport({
               summaryLabel: 'Total PO Value Ordered',
               summaryValue: formatMoney(report.purchasing.orderedValue),
               items:
-                report.purchasing.purchaseOrdersList && report.purchasing.purchaseOrdersList.length > 0
+                report.purchasing.purchaseOrdersList &&
+                report.purchasing.purchaseOrdersList.length > 0
                   ? report.purchasing.purchaseOrdersList.map(mapPurchaseOrderItem)
                   : report.purchasing.topSuppliers.map((s) => ({
                       id: s.id,
@@ -5173,7 +5549,9 @@ function PurchasingReport({
                   .filter((po) => po.status === os.status)
                   .map(mapPurchaseOrderItem);
                 const status =
-                  os.status === 'cancelled' ? 'CANCELED' : os.status.replaceAll('_', ' ').toUpperCase();
+                  os.status === 'cancelled'
+                    ? 'CANCELED'
+                    : os.status.replaceAll('_', ' ').toUpperCase();
                 return {
                   id: os.status,
                   title: status,
@@ -5210,7 +5588,8 @@ function PurchasingReport({
               summaryLabel: 'Pending Open Orders',
               summaryValue: `${report.purchasing.openOrders} open orders`,
               items:
-                report.purchasing.purchaseOrdersList && report.purchasing.purchaseOrdersList.length > 0
+                report.purchasing.purchaseOrdersList &&
+                report.purchasing.purchaseOrdersList.length > 0
                   ? report.purchasing.purchaseOrdersList
                       .filter((po) => po.status === 'ordered' || po.status === 'partially_received')
                       .map(mapPurchaseOrderItem)
@@ -5235,32 +5614,34 @@ function PurchasingReport({
             onOpenDetail({
               metricKey: 'outstanding_payables',
               title: 'Supplier Payables Breakdown',
-              subtitle: 'Current unpaid purchase order invoices and supplier accounts payable balance.',
+              subtitle:
+                'Current unpaid purchase order invoices and supplier accounts payable balance.',
               icon: 'credit-card',
               tone: 'red',
               summaryLabel: 'Outstanding Payables',
               summaryValue: formatMoney(report.purchasing.outstandingPayables),
-              items: report.purchasing.payablesInvoices && report.purchasing.payablesInvoices.length > 0
-                ? report.purchasing.payablesInvoices.map((inv) => ({
-                    id: inv.id,
-                    title: inv.supplierName,
-                    sku: `Invoice #${inv.invoiceNumber}${inv.poNumber ? ` (PO ${inv.poNumber})` : ''}`,
-                    category: inv.branchName ?? 'Main Branch',
-                    note: `Issued: ${inv.invoiceDate || 'N/A'} · Due Date: ${inv.dueDate || 'Immediate'}${inv.notes ? ` · Note: ${inv.notes}` : ''}`,
-                    value: formatMoney(inv.balance),
-                    subValue: `Total Invoice: ${formatMoney(inv.total)} (Paid: ${formatMoney(inv.paidAmount)})`,
-                    statusTag: Number(inv.paidAmount) > 0 ? 'Partially Paid' : 'Unpaid Balance',
-                    statusTone: Number(inv.paidAmount) > 0 ? 'amber' : 'red',
-                    sortDate: inv.invoiceDate || inv.dueDate,
-                  }))
-                : report.purchasing.topSuppliers.map((s) => ({
-                    id: s.id,
-                    title: s.name,
-                    note: `${s.orders} purchase orders placed`,
-                    value: formatMoney(s.value),
-                    statusTag: 'Supplier Account',
-                    statusTone: 'red',
-                  })),
+              items:
+                report.purchasing.payablesInvoices && report.purchasing.payablesInvoices.length > 0
+                  ? report.purchasing.payablesInvoices.map((inv) => ({
+                      id: inv.id,
+                      title: inv.supplierName,
+                      sku: `Invoice #${inv.invoiceNumber}${inv.poNumber ? ` (PO ${inv.poNumber})` : ''}`,
+                      category: inv.branchName ?? 'Main Branch',
+                      note: `Issued: ${inv.invoiceDate || 'N/A'} · Due Date: ${inv.dueDate || 'Immediate'}${inv.notes ? ` · Note: ${inv.notes}` : ''}`,
+                      value: formatMoney(inv.balance),
+                      subValue: `Total Invoice: ${formatMoney(inv.total)} (Paid: ${formatMoney(inv.paidAmount)})`,
+                      statusTag: Number(inv.paidAmount) > 0 ? 'Partially Paid' : 'Unpaid Balance',
+                      statusTone: Number(inv.paidAmount) > 0 ? 'amber' : 'red',
+                      sortDate: inv.invoiceDate || inv.dueDate,
+                    }))
+                  : report.purchasing.topSuppliers.map((s) => ({
+                      id: s.id,
+                      title: s.name,
+                      note: `${s.orders} purchase orders placed`,
+                      value: formatMoney(s.value),
+                      statusTag: 'Supplier Account',
+                      statusTone: 'red',
+                    })),
             })
           }
         />
@@ -5531,21 +5912,28 @@ function CashReport({
               icon: 'dollar-sign',
               summaryLabel: 'Total Cash Collected',
               summaryValue: formatMoney(report.cash.cashSales),
-              items: report.cash.shiftLogs && report.cash.shiftLogs.length > 0
-                ? report.cash.shiftLogs.map((shift) => ({
-                    id: shift.id,
-                    title: shift.cashierName ? `Cashier: ${shift.cashierName}` : `Shift #${shift.id.slice(0, 8)}`,
-                    sku: `Shift #${shift.id.slice(0, 8)}`,
-                    category: shift.branchName ?? 'Main Branch',
-                    note: `Opened: ${shift.openedAt || 'N/A'}`,
-                    value: formatMoney(shift.cashSales || '0'),
-                    statusTag: 'Cash Register',
-                    statusTone: 'green',
-                    sortDate: shift.openedAt || shift.closedAt,
-                  }))
-                : [
-                    { id: 'c-1', title: 'Cash Register Sales', value: formatMoney(report.cash.cashSales) },
-                  ],
+              items:
+                report.cash.shiftLogs && report.cash.shiftLogs.length > 0
+                  ? report.cash.shiftLogs.map((shift) => ({
+                      id: shift.id,
+                      title: shift.cashierName
+                        ? `Cashier: ${shift.cashierName}`
+                        : `Shift #${shift.id.slice(0, 8)}`,
+                      sku: `Shift #${shift.id.slice(0, 8)}`,
+                      category: shift.branchName ?? 'Main Branch',
+                      note: `Opened: ${shift.openedAt || 'N/A'}`,
+                      value: formatMoney(shift.cashSales || '0'),
+                      statusTag: 'Cash Register',
+                      statusTone: 'green',
+                      sortDate: shift.openedAt || shift.closedAt,
+                    }))
+                  : [
+                      {
+                        id: 'c-1',
+                        title: 'Cash Register Sales',
+                        value: formatMoney(report.cash.cashSales),
+                      },
+                    ],
             })
           }
         />
@@ -5564,7 +5952,11 @@ function CashReport({
               summaryLabel: 'Total Cash Refunds Paid',
               summaryValue: formatMoney(report.cash.cashRefunds),
               items: [
-                { id: 'c-ref-1', title: 'Cash Refunds Paid', value: formatMoney(report.cash.cashRefunds) },
+                {
+                  id: 'c-ref-1',
+                  title: 'Cash Refunds Paid',
+                  value: formatMoney(report.cash.cashRefunds),
+                },
               ],
             })
           }
@@ -5582,7 +5974,11 @@ function CashReport({
               summaryLabel: 'Total Cash In',
               summaryValue: formatMoney(report.cash.cashIn),
               items: [
-                { id: 'cin-1', title: 'Shift Cash Additions', value: formatMoney(report.cash.cashIn) },
+                {
+                  id: 'cin-1',
+                  title: 'Shift Cash Additions',
+                  value: formatMoney(report.cash.cashIn),
+                },
               ],
             })
           }
@@ -5602,7 +5998,11 @@ function CashReport({
               summaryLabel: 'Total Cash Out',
               summaryValue: formatMoney(report.cash.cashOut),
               items: [
-                { id: 'cout-1', title: 'Shift Cash Removals', value: formatMoney(report.cash.cashOut) },
+                {
+                  id: 'cout-1',
+                  title: 'Shift Cash Removals',
+                  value: formatMoney(report.cash.cashOut),
+                },
               ],
             })
           }
@@ -5621,22 +6021,29 @@ function CashReport({
               tone: 'blue',
               summaryLabel: 'Physical Counted Cash',
               summaryValue: formatMoney(report.cash.countedCash),
-              items: report.cash.shiftLogs && report.cash.shiftLogs.length > 0
-                ? report.cash.shiftLogs.map((shift) => ({
-                    id: shift.id,
-                    title: shift.cashierName ? `Cashier: ${shift.cashierName}` : `Shift #${shift.id.slice(0, 8)}`,
-                    sku: `Shift #${shift.id.slice(0, 8)}`,
-                    category: shift.branchName ?? 'Main Branch',
-                    note: `Opened: ${shift.openedAt || 'N/A'} · Closed: ${shift.closedAt || 'Active'}`,
-                    value: formatMoney(shift.countedCash || '0'),
-                    subValue: `Expected: ${formatMoney(shift.expectedCash || '0')}`,
-                    statusTag: 'Counted Cash',
-                    statusTone: 'green',
-                    sortDate: shift.openedAt || shift.closedAt,
-                  }))
-                : [
-                    { id: 'ccount-1', title: 'Physical Counted Cash', value: formatMoney(report.cash.countedCash) },
-                  ],
+              items:
+                report.cash.shiftLogs && report.cash.shiftLogs.length > 0
+                  ? report.cash.shiftLogs.map((shift) => ({
+                      id: shift.id,
+                      title: shift.cashierName
+                        ? `Cashier: ${shift.cashierName}`
+                        : `Shift #${shift.id.slice(0, 8)}`,
+                      sku: `Shift #${shift.id.slice(0, 8)}`,
+                      category: shift.branchName ?? 'Main Branch',
+                      note: `Opened: ${shift.openedAt || 'N/A'} · Closed: ${shift.closedAt || 'Active'}`,
+                      value: formatMoney(shift.countedCash || '0'),
+                      subValue: `Expected: ${formatMoney(shift.expectedCash || '0')}`,
+                      statusTag: 'Counted Cash',
+                      statusTone: 'green',
+                      sortDate: shift.openedAt || shift.closedAt,
+                    }))
+                  : [
+                      {
+                        id: 'ccount-1',
+                        title: 'Physical Counted Cash',
+                        value: formatMoney(report.cash.countedCash),
+                      },
+                    ],
             })
           }
         />
@@ -5655,23 +6062,34 @@ function CashReport({
               tone: Number(report.cash.variance) === 0 ? 'brand' : 'red',
               summaryLabel: 'Total Shift Cash Discrepancy',
               summaryValue: formatMoney(report.cash.variance),
-              items: report.cash.shiftLogs && report.cash.shiftLogs.length > 0
-                ? report.cash.shiftLogs.map((shift) => ({
-                    id: shift.id,
-                    title: shift.cashierName ? `Cashier: ${shift.cashierName}` : `Shift #${shift.id.slice(0, 8)}`,
-                    sku: `Shift #${shift.id.slice(0, 8)}`,
-                    category: shift.branchName ?? 'Main Branch',
-                    note: `Opened: ${shift.openedAt || 'N/A'} · Closed: ${shift.closedAt || 'Active'}`,
-                    value: `Variance: ${formatMoney(shift.variance || '0')}`,
-                    subValue: `Counted: ${formatMoney(shift.countedCash || '0')} · Expected: ${formatMoney(shift.expectedCash || '0')}`,
-                    statusTag: Number(shift.variance || 0) === 0 ? 'Balanced' : 'Discrepancy',
-                    statusTone: Number(shift.variance || 0) === 0 ? 'green' : 'red',
-                    sortDate: shift.openedAt || shift.closedAt,
-                  }))
-                : [
-                    { id: 'v-1', title: 'Shifts Analyzed', value: `${report.cash.shifts} shifts (${report.cash.openShifts} open)` },
-                    { id: 'v-2', title: 'Total Discrepancy Variance', value: formatMoney(report.cash.variance) },
-                  ],
+              items:
+                report.cash.shiftLogs && report.cash.shiftLogs.length > 0
+                  ? report.cash.shiftLogs.map((shift) => ({
+                      id: shift.id,
+                      title: shift.cashierName
+                        ? `Cashier: ${shift.cashierName}`
+                        : `Shift #${shift.id.slice(0, 8)}`,
+                      sku: `Shift #${shift.id.slice(0, 8)}`,
+                      category: shift.branchName ?? 'Main Branch',
+                      note: `Opened: ${shift.openedAt || 'N/A'} · Closed: ${shift.closedAt || 'Active'}`,
+                      value: `Variance: ${formatMoney(shift.variance || '0')}`,
+                      subValue: `Counted: ${formatMoney(shift.countedCash || '0')} · Expected: ${formatMoney(shift.expectedCash || '0')}`,
+                      statusTag: Number(shift.variance || 0) === 0 ? 'Balanced' : 'Discrepancy',
+                      statusTone: Number(shift.variance || 0) === 0 ? 'green' : 'red',
+                      sortDate: shift.openedAt || shift.closedAt,
+                    }))
+                  : [
+                      {
+                        id: 'v-1',
+                        title: 'Shifts Analyzed',
+                        value: `${report.cash.shifts} shifts (${report.cash.openShifts} open)`,
+                      },
+                      {
+                        id: 'v-2',
+                        title: 'Total Discrepancy Variance',
+                        value: formatMoney(report.cash.variance),
+                      },
+                    ],
             })
           }
         />
@@ -5706,7 +6124,10 @@ function ReportsContent({
   const phone = width < 640;
   // Account for desktop sidebar so the report stays centered in the content pane.
   const sidebarOffset = width >= 768 ? 272 : 0;
-  const workspaceMaxWidth = Math.min(1480, Math.max(phone ? width - 24 : 720, width - sidebarOffset - 48));
+  const workspaceMaxWidth = Math.min(
+    1480,
+    Math.max(phone ? width - 24 : 720, width - sidebarOffset - 48),
+  );
   const branch = useBranchStore((state) => state.activeBranch);
   const { currentUser, session, loading: sessionLoading } = useSession();
   const { showAlert } = useIosAlert();
@@ -5738,7 +6159,9 @@ function ReportsContent({
   const [exportMenuVisible, setExportMenuVisible] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const [activeMetricDrilldown, setActiveMetricDrilldown] = useState<MetricDrilldownConfig | null>(null);
+  const [activeMetricDrilldown, setActiveMetricDrilldown] = useState<MetricDrilldownConfig | null>(
+    null,
+  );
 
   const handleOpenDetail = (config: MetricDrilldownConfig) => {
     setActiveMetricDrilldown(config);
@@ -5777,11 +6200,13 @@ function ReportsContent({
     queryKey: ['reports-workspace', period, branch?.id, range.from, range.to, session?.user?.id],
     enabled: !sessionLoading && Boolean(session?.access_token),
     queryFn: async () =>
-      requireReportsWorkspace(await api<ReportsWorkspace>(
-        `/reports/workspace?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(
-          range.to,
-        )}${branch?.id ? `&branchId=${branch.id}` : ''}`,
-      )),
+      requireReportsWorkspace(
+        await api<ReportsWorkspace>(
+          `/reports/workspace?from=${encodeURIComponent(range.from)}&to=${encodeURIComponent(
+            range.to,
+          )}${branch?.id ? `&branchId=${branch.id}` : ''}`,
+        ),
+      ),
   });
 
   const inventoryExportRef = useRef<(() => InventoryExportData) | null>(null);
@@ -5834,33 +6259,53 @@ function ReportsContent({
   const productsQuery = useQuery({
     queryKey: ['reports-products-list', branch?.id, session?.user?.id],
     enabled: !sessionLoading && Boolean(session?.access_token) && Boolean(branch?.id),
-    queryFn: () =>
-      api<any[]>(`/products?branchId=${branch!.id}&includeInactive=true&pageSize=250`),
+    queryFn: () => api<any[]>(`/products?branchId=${branch!.id}&includeInactive=true&pageSize=250`),
   });
 
   const inventoryItemsQuery = useQuery({
     queryKey: ['reports-inventory-items', branch?.id, session?.user?.id],
-    enabled: !sessionLoading && Boolean(session?.access_token) && Boolean(branch?.id) && section === 'inventory',
+    enabled:
+      !sessionLoading &&
+      Boolean(session?.access_token) &&
+      Boolean(branch?.id) &&
+      section === 'inventory',
     queryFn: () =>
       api<any>(`/inventory?branchId=${branch!.id}&pageSize=250`).catch(() => ({ data: [] })),
   });
 
   const inventoryMovementsQuery = useQuery({
     queryKey: ['reports-inventory-movements', branch?.id, session?.user?.id],
-    enabled: !sessionLoading && Boolean(session?.access_token) && Boolean(branch?.id) && section === 'inventory',
+    enabled:
+      !sessionLoading &&
+      Boolean(session?.access_token) &&
+      Boolean(branch?.id) &&
+      section === 'inventory',
     queryFn: () =>
-      api<any>(`/inventory/history?branchId=${branch!.id}&pageSize=250`).catch(() => ({ data: [] })),
+      api<any>(`/inventory/history?branchId=${branch!.id}&pageSize=250`).catch(() => ({
+        data: [],
+      })),
   });
 
   const productionProductsQuery = useQuery({
     queryKey: ['reports-production-products', branch?.id, session?.user?.id],
-    enabled: !sessionLoading && Boolean(session?.access_token) && Boolean(branch?.id) && section === 'inventory',
+    enabled:
+      !sessionLoading &&
+      Boolean(session?.access_token) &&
+      Boolean(branch?.id) &&
+      section === 'inventory',
     queryFn: () =>
       api<any[]>(`/inventory/production-products?branchId=${branch!.id}`).catch(() => []),
   });
 
   const productPerformanceQuery = useQuery({
-    queryKey: ['reports-product-performance', period, branch?.id, range.from, range.to, session?.user?.id],
+    queryKey: [
+      'reports-product-performance',
+      period,
+      branch?.id,
+      range.from,
+      range.to,
+      session?.user?.id,
+    ],
     enabled: !sessionLoading && Boolean(session?.access_token) && section === 'products',
     queryFn: () => {
       const fromDate = range.from.slice(0, 10);
@@ -5893,7 +6338,7 @@ function ReportsContent({
         subtitle={
           activeMetricDrilldown
             ? `${rangeLabel} · ${branch?.name ?? 'All accessible branches'}`
-            : branch?.name ?? 'All accessible branches'
+            : (branch?.name ?? 'All accessible branches')
         }
         showBack={!phone}
         backLabel="More"
@@ -5923,12 +6368,10 @@ function ReportsContent({
         >
           {!activeMetricDrilldown ? (
             <View className="gap-4">
-              <View className="rounded-3xl border border-slate-100 bg-white p-5 shadow-sm">
+              <View className="rounded-3xl bg-white p-5 shadow-sm">
                 <View className="flex-row flex-wrap items-start justify-between gap-4">
                   <View className="min-w-[220px] flex-1">
-                    <Text className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-400">
-                      Store Reports
-                    </Text>
+                    <Text className="text-[12px] font-bold text-slate-400">Store Reports</Text>
                     <Text className="mt-2 text-3xl font-semibold tracking-tight text-slate-900">
                       {visibleSections.find((item) => item.key === section)?.label ?? 'Reports'}
                     </Text>
@@ -5946,12 +6389,16 @@ function ReportsContent({
                       onPress={() => setPeriodPickerVisible(true)}
                       className="min-h-11 flex-1 flex-row items-center rounded-xl border border-slate-200 bg-slate-50 px-3 active:bg-slate-100"
                     >
-                      <Feather name="calendar" size={15} color="#1E5B3F" />
+                      <Feather name="calendar" size={15} color="#123B2A" />
                       <View className="ml-2 min-w-0 flex-1">
-                        <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Date range</Text>
-                        <Text numberOfLines={1} className="text-xs font-semibold text-slate-800">{rangeLabel}</Text>
+                        <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                          Date range
+                        </Text>
+                        <Text numberOfLines={1} className="text-xs font-semibold text-slate-800">
+                          {rangeLabel}
+                        </Text>
                       </View>
-                      <Feather name="chevron-down" size={16} color="#56625A" />
+                      <Feather name="chevron-down" size={16} color="#53655B" />
                     </Pressable>
                     <Pressable
                       accessibilityRole="button"
@@ -5969,7 +6416,6 @@ function ReportsContent({
                     </Pressable>
                   </View>
                 </View>
-
               </View>
 
               <Pressable
@@ -5980,15 +6426,17 @@ function ReportsContent({
                 className="min-h-12 flex-row items-center rounded-2xl border border-slate-200 bg-slate-50 px-4 active:bg-slate-100"
               >
                 <View className="h-8 w-8 items-center justify-center rounded-lg bg-brand-50">
-                  <Feather name={activeSection?.icon ?? 'bar-chart-2'} size={16} color="#1E5B3F" />
+                  <Feather name={activeSection?.icon ?? 'bar-chart-2'} size={16} color="#123B2A" />
                 </View>
                 <View className="ml-3 flex-1">
-                  <Text className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Report view</Text>
+                  <Text className="text-[12px] font-semibold tracking-normal text-slate-400">
+                    Report view
+                  </Text>
                   <Text className="mt-0.5 text-sm font-semibold text-slate-900">
                     {activeSection?.label ?? 'Reports'}
                   </Text>
                 </View>
-                <Feather name="chevron-down" size={18} color="#56625A" />
+                <Feather name="chevron-down" size={18} color="#53655B" />
               </Pressable>
             </View>
           ) : null}
@@ -6023,7 +6471,12 @@ function ReportsContent({
                     />
                   ) : null}
                   {section === 'sales' ? (
-                    <SalesReport report={query.data} from={range.from} to={range.to} onOpenDetail={handleOpenDetail} />
+                    <SalesReport
+                      report={query.data}
+                      from={range.from}
+                      to={range.to}
+                      onOpenDetail={handleOpenDetail}
+                    />
                   ) : null}
                   {section === 'products' ? (
                     productPerformanceQuery.isLoading ? (
@@ -6047,12 +6500,12 @@ function ReportsContent({
                       inventoryItems={
                         Array.isArray(inventoryItemsQuery.data)
                           ? inventoryItemsQuery.data
-                          : inventoryItemsQuery.data?.data ?? []
+                          : (inventoryItemsQuery.data?.data ?? [])
                       }
                       inventoryMovements={
                         Array.isArray(inventoryMovementsQuery.data)
                           ? inventoryMovementsQuery.data
-                          : inventoryMovementsQuery.data?.data ?? []
+                          : (inventoryMovementsQuery.data?.data ?? [])
                       }
                       productionProducts={productionProductsQuery.data ?? []}
                       isLoadingMovements={inventoryMovementsQuery.isLoading}
@@ -6088,18 +6541,73 @@ function ReportsContent({
         onRequestClose={() => setPeriodPickerVisible(false)}
       >
         <View className="flex-1 items-center justify-end bg-black/40 p-3 sm:justify-center sm:p-6">
-          <Pressable accessibilityRole="button" accessibilityLabel="Close date ranges" onPress={() => setPeriodPickerVisible(false)} className="absolute inset-0" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close date ranges"
+            onPress={() => setPeriodPickerVisible(false)}
+            className="absolute inset-0"
+          />
           <View className="z-10 w-full max-w-md rounded-3xl bg-white p-4 shadow-xl">
             <View className="mb-2 flex-row items-center justify-between px-1 py-2">
-              <View><Text className="text-base font-semibold text-slate-950">Date range</Text><Text className="mt-0.5 text-xs text-slate-500">Choose the reporting period.</Text></View>
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setPeriodPickerVisible(false)} className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"><Feather name="x" size={18} color="#3F4A43" /></Pressable>
+              <View>
+                <Text className="text-base font-semibold text-slate-950">Date range</Text>
+                <Text className="mt-0.5 text-xs text-slate-500">Choose the reporting period.</Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+                onPress={() => setPeriodPickerVisible(false)}
+                className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
+              >
+                <Feather name="x" size={18} color="#3F4A43" />
+              </Pressable>
             </View>
             <View className="gap-1">
-              {PERIOD_PRESETS.filter((item) => ['today', 'yesterday', '7d', '30d', 'this_month', 'last_month'].includes(item.key)).map((item) => {
+              {PERIOD_PRESETS.filter((item) =>
+                ['today', 'yesterday', '7d', '30d', 'this_month', 'last_month'].includes(item.key),
+              ).map((item) => {
                 const selected = item.key === period;
-                return <Pressable key={item.key} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setPeriod(item.key); setActiveMetricDrilldown(null); setPeriodPickerVisible(false); }} className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}><Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>{item.label}</Text>{selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}</Pressable>;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => {
+                      setPeriod(item.key);
+                      setActiveMetricDrilldown(null);
+                      setPeriodPickerVisible(false);
+                    }}
+                    className={`flex-row items-center justify-between rounded-2xl px-3 py-3 ${selected ? 'bg-brand-50' : 'active:bg-slate-50'}`}
+                  >
+                    <Text
+                      className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}
+                    >
+                      {item.label}
+                    </Text>
+                    {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
+                  </Pressable>
+                );
               })}
-              <Pressable accessibilityRole="button" onPress={() => { const active = period === 'custom' ? customRange : PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange; setDraftFrom(active.from); setDraftTo(active.to); setDateRangeError(''); setCalendarSession((value) => value + 1); setPeriodPickerVisible(false); setDateRangeVisible(true); }} className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3 active:bg-slate-50"><Feather name="calendar" size={16} color="#1E5B3F" /><Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text><Feather name="chevron-right" size={17} color="#56625A" /></Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  const active =
+                    period === 'custom'
+                      ? customRange
+                      : (PERIOD_PRESETS.find((p) => p.key === period)?.getRange() ?? customRange);
+                  setDraftFrom(active.from);
+                  setDraftTo(active.to);
+                  setDateRangeError('');
+                  setCalendarSession((value) => value + 1);
+                  setPeriodPickerVisible(false);
+                  setDateRangeVisible(true);
+                }}
+                className="mt-1 flex-row items-center rounded-2xl border border-slate-200 px-3 py-3 active:bg-slate-50"
+              >
+                <Feather name="calendar" size={16} color="#123B2A" />
+                <Text className="ml-3 flex-1 text-sm font-medium text-slate-800">Custom dates</Text>
+                <Feather name="chevron-right" size={17} color="#53655B" />
+              </Pressable>
             </View>
           </View>
         </View>
@@ -6122,7 +6630,9 @@ function ReportsContent({
             <View className="mb-2 flex-row items-center justify-between px-1 py-2">
               <View>
                 <Text className="text-base font-semibold text-slate-950">Choose report</Text>
-                <Text className="mt-0.5 text-xs text-slate-500">Switch to the report you need.</Text>
+                <Text className="mt-0.5 text-xs text-slate-500">
+                  Switch to the report you need.
+                </Text>
               </View>
               <Pressable
                 accessibilityRole="button"
@@ -6150,16 +6660,26 @@ function ReportsContent({
                       selected ? 'bg-brand-50' : 'active:bg-slate-50'
                     }`}
                   >
-                    <View className={`h-9 w-9 items-center justify-center rounded-xl ${selected ? 'bg-brand-700' : 'bg-slate-100'}`}>
-                      <Feather name={item.icon} size={17} color={selected ? '#FFFFFF' : '#56625A'} />
+                    <View
+                      className={`h-9 w-9 items-center justify-center rounded-xl ${selected ? 'bg-brand-700' : 'bg-slate-100'}`}
+                    >
+                      <Feather
+                        name={item.icon}
+                        size={17}
+                        color={selected ? '#FFFFFF' : '#53655B'}
+                      />
                     </View>
                     <View className="ml-3 flex-1">
-                      <Text className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}>
+                      <Text
+                        className={`text-sm ${selected ? 'font-semibold text-brand-900' : 'font-medium text-slate-800'}`}
+                      >
                         {item.label}
                       </Text>
-                      <Text numberOfLines={1} className="mt-0.5 text-xs text-slate-500">{item.description}</Text>
+                      <Text numberOfLines={1} className="mt-0.5 text-xs text-slate-500">
+                        {item.description}
+                      </Text>
                     </View>
-                    {selected ? <Feather name="check" size={17} color="#1E5B3F" /> : null}
+                    {selected ? <Feather name="check" size={17} color="#123B2A" /> : null}
                   </Pressable>
                 );
               })}
@@ -6201,7 +6721,7 @@ function ReportsContent({
                 onPress={() => setExportMenuVisible(false)}
                 className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
               >
-                <Feather name="x" size={16} color="#56625A" />
+                <Feather name="x" size={16} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-2">
@@ -6211,8 +6731,8 @@ function ReportsContent({
                 onPress={() => void handleWorkspaceExport('xlsx')}
                 className="min-h-12 flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-4 active:bg-slate-100"
               >
-                <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#E8F5EE]">
-                  <Feather name="file-text" size={16} color="#1E5B3F" />
+                <View className="h-9 w-9 items-center justify-center rounded-xl bg-slate-50">
+                  <Feather name="file-text" size={16} color="#123B2A" />
                 </View>
                 <View className="ml-3 min-w-0 flex-1">
                   <Text className="text-sm font-semibold text-slate-900">Excel Workbook</Text>
@@ -6220,7 +6740,7 @@ function ReportsContent({
                     Summary, Sales, Inventory, Purchasing, Profit, Cash
                   </Text>
                 </View>
-                <Feather name="download" size={16} color="#1E5B3F" />
+                <Feather name="download" size={16} color="#123B2A" />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -6228,8 +6748,8 @@ function ReportsContent({
                 onPress={() => void handleWorkspaceExport('pdf')}
                 className="min-h-12 flex-row items-center rounded-xl border border-slate-100 bg-slate-50 px-4 active:bg-slate-100"
               >
-                <View className="h-9 w-9 items-center justify-center rounded-xl bg-[#EAF4FB]">
-                  <Feather name="file" size={16} color="#1D6B8A" />
+                <View className="h-9 w-9 items-center justify-center rounded-xl bg-slate-50">
+                  <Feather name="file" size={16} color="#1B7048" />
                 </View>
                 <View className="ml-3 min-w-0 flex-1">
                   <Text className="text-sm font-semibold text-slate-900">PDF Report</Text>
@@ -6237,7 +6757,7 @@ function ReportsContent({
                     Printable multi-page business report
                   </Text>
                 </View>
-                <Feather name="download" size={16} color="#1D6B8A" />
+                <Feather name="download" size={16} color="#1B7048" />
               </Pressable>
             </View>
           </View>
@@ -6268,12 +6788,12 @@ function ReportsContent({
                   onPress={() => setDateRangeVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={16} color="#56625A" />
+                  <Feather name="x" size={16} color="#53655B" />
                 </Pressable>
               </View>
 
               <View>
-                <Text className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                <Text className="mb-2 text-xs font-medium tracking-normal text-slate-500">
                   Quick Presets
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -6295,7 +6815,9 @@ function ReportsContent({
                           isSel ? 'bg-brand-700' : 'bg-slate-50 active:bg-slate-100'
                         }`}
                       >
-                        <Text className={`text-xs font-semibold ${isSel ? 'text-white' : 'text-slate-700'}`}>
+                        <Text
+                          className={`text-xs font-semibold ${isSel ? 'text-white' : 'text-slate-700'}`}
+                        >
                           {p.label}
                         </Text>
                       </Pressable>
@@ -6305,7 +6827,7 @@ function ReportsContent({
               </View>
 
               <View>
-                <Text className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                <Text className="mb-2 text-xs font-medium tracking-normal text-slate-500">
                   Calendar
                 </Text>
                 <DateRangeCalendar
@@ -6358,7 +6880,6 @@ function ReportsContent({
           </View>
         </View>
       </Modal>
-
     </Screen>
   );
 }

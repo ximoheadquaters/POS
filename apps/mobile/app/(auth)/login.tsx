@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginInput } from '@ximo/shared';
 import { api, ApiError } from '@/lib/api';
+import { hasDefaultServer, storeCodesEnabled, storeConnection } from '@/lib/store-connection';
 import { supabase } from '@/lib/supabase';
 import { useSession } from '@/providers/session';
 import { BrandLogo } from '@/components/brand';
@@ -65,8 +67,8 @@ export default function LoginScreen() {
         error instanceof Error && error.message === 'SIGN_IN_TIMEOUT'
           ? 'Sign-in is taking too long. Check your connection and try again.'
           : error instanceof ApiError
-          ? error.message
-          : 'Could not reach the POS server. Check your connection and try again.',
+            ? error.message
+            : 'Could not reach the POS server. Check your connection and try again.',
       );
     }
   }
@@ -82,10 +84,16 @@ export default function LoginScreen() {
         method: 'POST',
         body: JSON.stringify({ email: getValues('email').trim() }),
       });
-      setRecoveryMessage('If this email has an account, check your inbox for password-reset instructions.');
+      setRecoveryMessage(
+        'If this email has an account, check your inbox for password-reset instructions.',
+      );
     } catch {
       setServerError('Could not request a password reset. Check your connection and try again.');
     }
+  }
+
+  if (storeCodesEnabled && !storeConnection && !hasDefaultServer) {
+    return <Redirect href="/(auth)/store" />;
   }
 
   return (
@@ -105,7 +113,7 @@ export default function LoginScreen() {
               </View>
               <Text className="text-2xl font-bold tracking-tight text-brand-900">Ximo POS</Text>
             </View>
-            <View className="rounded-3xl border border-slate-100 bg-white p-6 sm:p-8">
+            <View className="rounded-3xl bg-white p-6 sm:p-8">
               <Text
                 accessibilityRole="header"
                 className="text-2xl font-bold tracking-tight text-brand-900"
@@ -163,7 +171,11 @@ export default function LoginScreen() {
                         onPress={() => setPasswordVisible((visible) => !visible)}
                         className="h-9 w-9 items-center justify-center rounded-lg active:bg-slate-100"
                       >
-                        <Feather name={passwordVisible ? 'eye-off' : 'eye'} size={18} color="#56625A" />
+                        <Feather
+                          name={passwordVisible ? 'eye-off' : 'eye'}
+                          size={18}
+                          color="#53655B"
+                        />
                       </Pressable>
                     }
                   />
@@ -178,7 +190,10 @@ export default function LoginScreen() {
               ) : null}
               {recoveryMessage ? (
                 <View className="mb-4 rounded-xl bg-brand-50 p-3">
-                  <Text accessibilityLiveRegion="polite" className="text-sm leading-5 text-brand-800">
+                  <Text
+                    accessibilityLiveRegion="polite"
+                    className="text-sm leading-5 text-brand-800"
+                  >
                     {recoveryMessage}
                   </Text>
                 </View>
@@ -199,6 +214,22 @@ export default function LoginScreen() {
                 </View>
               </View>
             </View>
+            {storeCodesEnabled ? (
+              <View className="mt-5 flex-row flex-wrap items-center justify-center gap-x-3">
+                {storeConnection ? (
+                  <Text className="text-sm text-slate-500">Store: {storeConnection.code}</Text>
+                ) : null}
+                <Pressable
+                  accessibilityRole="button"
+                  className="min-h-11 justify-center"
+                  onPress={() => router.push('/(auth)/store')}
+                >
+                  <Text className="text-sm font-semibold text-brand-700">
+                    {storeConnection ? 'Change store' : 'Enter store code'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
             <Text className="mt-6 text-center text-xs leading-5 text-slate-400">
               Fast, clear checkout for every branch.
             </Text>

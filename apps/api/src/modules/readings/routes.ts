@@ -171,8 +171,11 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
     },
   );
 
-  /** Everything done in the business during a period. */
-  router.get('/activity', requirePermission('reports:view_tax'), async (request, response) => {
+  /**
+   * Everything done in a branch during a period. Records of the whole business have no branch, so
+   * their values are only for people who work in every branch.
+   */
+  router.get('/activity', requirePermission('audit:read'), async (request, response) => {
     const query = registerQuery.omit({ registerId: true }).parse(request.query);
     if (!request.authUser!.branches.some((branch) => branch.id === query.branchId)) {
       throw forbidden('BRANCH_ACCESS_DENIED', 'You do not have access to this branch');
@@ -181,14 +184,26 @@ export function readingsRouter(database: Database, invoiceSupplier?: InvoiceSupp
     const result = await database.query(
       `select to_char(al.created_at at time zone o.timezone,'YYYY-MM-DD HH24:MI:SS') as at,
         coalesce(p.display_name,'System') as "user",al.action,al.entity_type as record,
-        al.entity_id as "recordId",al.before_data as before,al.after_data as after
-       from audit_logs al join organizations o on o.id=al.organization_id
+        al.entity_id as "recordId",case when visible.whole then al.before_data end as before,
+        case when visible.whole then al.after_data end as after
+       from audit_logs al cross join lateral (
+         select al.branch_id is not null or not exists (
+           select 1 from branches b where b.organization_id=$1 and b.is_active
+             and not (b.id=any($5::uuid[]))
+         ) as whole
+       ) visible join organizations o on o.id=al.organization_id
        left join profiles p on p.id=al.actor_id
        where al.organization_id=$1 and (al.branch_id is null or al.branch_id=$2)
          and al.created_at >= $3::date::timestamp at time zone o.timezone
          and al.created_at < ($4::date+1)::timestamp at time zone o.timezone
        order by al.created_at limit 50000`,
-      [request.authUser!.organization.id, query.branchId, query.from, query.to],
+      [
+        request.authUser!.organization.id,
+        query.branchId,
+        query.from,
+        query.to,
+        request.authUser!.branches.map((branch) => branch.id),
+      ],
     );
     sendData(response, result.rows);
   });

@@ -1,27 +1,27 @@
 import { navigateOnce } from '@/lib/navigation';
-import { useEffect, useMemo, useState, type ComponentProps } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { convertRecipeQuantity } from '@ximo/shared';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
 import { useConnectivityStore } from '@/store/connectivity';
 import { AppSidebarProvider } from '@/components/app-sidebar';
-import { ExpandableSection, ErrorState, Header, LoadingState, OfflineState, Screen } from '@/components/ui';
+import {
+  ExpandableSection,
+  ErrorState,
+  Header,
+  LoadingState,
+  OfflineState,
+  Screen,
+} from '@/components/ui';
 import {
   formatCatalogUnitPrice,
   getRetailProductTypeBadges,
@@ -61,7 +61,7 @@ const STATUS_FILTERS: Array<{
   id: StatusFilterId;
   title: string;
   description: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   status: 'active' | 'inactive';
 }> = [
   {
@@ -84,7 +84,7 @@ const ROLE_FILTERS: Array<{
   id: RoleFilterId;
   title: string;
   description: string;
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
 }> = [
   {
     id: 'sellable',
@@ -139,7 +139,7 @@ function RecipeModal({
   onClose,
   allProducts,
 }: {
-  product: Product | null;
+  product: Product;
   onClose(): void;
   allProducts: Product[];
 }) {
@@ -184,8 +184,6 @@ function RecipeModal({
       );
     }
   }, [allProducts, recipeQuery.data]);
-
-  if (!product) return null;
 
   const availableIngredients = allProducts.filter(
     (p) =>
@@ -257,50 +255,50 @@ function RecipeModal({
   );
 
   return (
-    <Modal visible={Boolean(product)} animationType="fade" transparent>
-      <View className="flex-1 items-center justify-center bg-black/70 p-4 sm:p-6">
-        <View className="w-full max-w-lg max-h-[85%] rounded-3xl bg-slate-900 p-6 border border-slate-800 shadow-2xl">
-          <View className="flex-row items-center justify-between border-b border-slate-800 pb-4 mb-4">
+    <Modal visible animationType="fade" transparent>
+      <View className="flex-1 items-center justify-center bg-black/40 p-4 sm:p-6">
+        <View className="w-full max-w-lg max-h-[85%] rounded-3xl bg-white p-6 border border-slate-200 shadow-2xl">
+          <View className="flex-row items-center justify-between border-b border-slate-200 pb-4 mb-4">
             <View className="flex-row items-center">
-              <View className="h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 border border-emerald-500/20 mr-3">
-                <Feather name="coffee" size={20} color="#10B981" />
+              <View className="h-10 w-10 items-center justify-center rounded-xl bg-brand-50 border border-brand-100 mr-3">
+                <Feather name="coffee" size={20} color="#123B2A" />
               </View>
               <View>
-                <Text className="text-lg font-bold text-white">Recipe & BOM Template</Text>
-                <Text className="text-xs text-slate-400">
+                <Text className="text-lg font-bold text-slate-900">Recipe & BOM Template</Text>
+                <Text className="text-xs text-slate-500">
                   {product.name} ({formatMoney(product.sellingPrice)})
                 </Text>
               </View>
             </View>
             <Pressable
               onPress={onClose}
-              className="h-8 w-8 items-center justify-center rounded-full bg-slate-800"
+              className="h-8 w-8 items-center justify-center rounded-full bg-slate-100"
             >
-              <Feather name="x" size={18} color="#7A857D" />
+              <Feather name="x" size={18} color="#65756B" />
             </Pressable>
           </View>
 
           <ScrollView className="mb-4">
-            <Text className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            <Text className="text-xs font-semibold text-slate-500 tracking-normal mb-2">
               Add Raw Ingredient
             </Text>
-            <View className="mb-4 rounded-2xl bg-slate-800/80 p-4 border border-slate-700">
-              <Text className="text-xs font-medium text-slate-300 mb-2">
+            <View className="mb-4 rounded-2xl bg-slate-50 p-4 border border-slate-200">
+              <Text className="text-xs font-medium text-slate-700 mb-2">
                 Select Ingredient Product
               </Text>
               {availableIngredients.length > 3 ? (
-                <View className="mb-3 flex-row items-center rounded-xl bg-slate-900 px-3 h-9 border border-slate-700">
-                  <Feather name="search" size={13} color="#7A857D" />
+                <View className="mb-3 flex-row items-center rounded-xl bg-white px-3 h-9 border border-slate-200">
+                  <Feather name="search" size={13} color="#65756B" />
                   <TextInput
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                     placeholder="Filter ingredients..."
-                    placeholderTextColor="#56625A"
-                    className="ml-2 flex-1 text-xs text-white"
+                    placeholderTextColor="#53655B"
+                    className="ml-2 flex-1 text-xs text-slate-900"
                   />
                   {searchQuery ? (
                     <Pressable onPress={() => setSearchQuery('')}>
-                      <Feather name="x" size={13} color="#7A857D" />
+                      <Feather name="x" size={13} color="#65756B" />
                     </Pressable>
                   ) : null}
                 </View>
@@ -318,12 +316,12 @@ function RecipeModal({
                         }}
                         className={`px-3 py-2 rounded-xl border ${
                           selected
-                            ? 'bg-emerald-500/20 border-emerald-500'
-                            : 'bg-slate-800 border-slate-700'
+                            ? 'bg-brand-50 border-brand-700'
+                            : 'bg-slate-100 border-slate-200'
                         }`}
                       >
                         <Text
-                          className={`text-xs font-medium ${selected ? 'text-emerald-400' : 'text-slate-300'}`}
+                          className={`text-xs font-medium ${selected ? 'text-brand-700' : 'text-slate-700'}`}
                         >
                           {ing.name}
                         </Text>
@@ -334,7 +332,7 @@ function RecipeModal({
               </ScrollView>
 
               <View className="mb-3">
-                <Text className="text-xs font-medium text-slate-300 mb-1">Select Unit</Text>
+                <Text className="text-xs font-medium text-slate-700 mb-1">Select Unit</Text>
                 <View className="flex-row flex-wrap gap-1.5">
                   {unitOptions.map((u) => {
                     const selected = unitInput === u.code;
@@ -345,12 +343,12 @@ function RecipeModal({
                         onPress={() => setUnitInput(u.code)}
                         className={`rounded-lg border px-2.5 py-1.5 ${
                           selected
-                            ? 'bg-emerald-500/20 border-emerald-500'
-                            : 'bg-slate-800 border-slate-700'
+                            ? 'bg-brand-50 border-brand-700'
+                            : 'bg-slate-100 border-slate-200'
                         } ${!selectedIngredient ? 'opacity-40' : ''}`}
                       >
                         <Text
-                          className={`text-xs font-medium ${selected ? 'text-emerald-400' : 'text-slate-300'}`}
+                          className={`text-xs font-medium ${selected ? 'text-brand-700' : 'text-slate-700'}`}
                         >
                           {u.label}
                         </Text>
@@ -362,20 +360,20 @@ function RecipeModal({
 
               <View className="flex-row gap-3 items-center">
                 <View className="flex-1">
-                  <Text className="text-xs font-medium text-slate-300 mb-1">Quantity Required</Text>
+                  <Text className="text-xs font-medium text-slate-700 mb-1">Quantity Required</Text>
                   <TextInput
                     value={quantityInput}
                     onChangeText={setQuantityInput}
                     keyboardType="decimal-pad"
                     placeholder="e.g. 150"
-                    placeholderTextColor="#56625A"
-                    className="h-10 rounded-xl bg-slate-900 border border-slate-700 px-3 text-xs text-white"
+                    placeholderTextColor="#53655B"
+                    className="h-10 rounded-xl bg-white border border-slate-200 px-3 text-xs text-slate-900"
                   />
                 </View>
                 <Pressable
                   onPress={addItem}
                   disabled={!selectedIngredient}
-                  className={`mt-4 h-10 px-4 rounded-xl bg-emerald-600 items-center justify-center ${
+                  className={`mt-4 h-10 px-4 rounded-xl bg-brand-700 items-center justify-center ${
                     !selectedIngredient ? 'opacity-40' : ''
                   }`}
                 >
@@ -384,12 +382,12 @@ function RecipeModal({
               </View>
             </View>
 
-            <Text className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">
+            <Text className="text-xs font-semibold text-slate-500 tracking-normal mb-2">
               Recipe Ingredients ({items.length})
             </Text>
 
             {items.length === 0 ? (
-              <View className="rounded-2xl border border-dashed border-slate-800 p-6 items-center">
+              <View className="rounded-2xl border border-dashed border-slate-200 p-6 items-center">
                 <Text className="text-xs text-slate-500">
                   No ingredients added to this recipe yet.
                 </Text>
@@ -399,11 +397,13 @@ function RecipeModal({
                 {items.map((item) => (
                   <View
                     key={item.ingredientProductId}
-                    className="flex-row items-center justify-between rounded-xl bg-slate-800/50 p-3 border border-slate-800"
+                    className="flex-row items-center justify-between rounded-xl bg-slate-50 p-3 border border-slate-200"
                   >
                     <View className="flex-1">
-                      <Text className="text-xs font-medium text-white">{item.ingredientName}</Text>
-                      <Text className="text-[11px] text-slate-400">
+                      <Text className="text-xs font-medium text-slate-900">
+                        {item.ingredientName}
+                      </Text>
+                      <Text className="text-[12px] text-slate-500">
                         {item.quantityRequired} {item.unit}
                       </Text>
                     </View>
@@ -411,7 +411,7 @@ function RecipeModal({
                       onPress={() => removeItem(item.ingredientProductId)}
                       className="h-7 w-7 items-center justify-center rounded-lg bg-red-500/10"
                     >
-                      <Feather name="trash-2" size={14} color="#EF4444" />
+                      <Feather name="trash-2" size={14} color="#B91C1C" />
                     </Pressable>
                   </View>
                 ))}
@@ -419,11 +419,11 @@ function RecipeModal({
             )}
 
             {items.length > 0 ? (
-              <View className="mt-4 flex-row items-center justify-between rounded-2xl bg-emerald-950/40 p-4 border border-emerald-800/40">
-                <Text className="text-xs font-semibold text-emerald-300">
+              <View className="mt-4 flex-row items-center justify-between rounded-2xl bg-brand-50 p-4 border border-brand-100">
+                <Text className="text-xs font-semibold text-brand-700">
                   Estimated Ingredient Cost
                 </Text>
-                <Text className="text-sm font-bold text-emerald-400">
+                <Text className="text-sm font-bold text-brand-700">
                   {formatMoney(totalRecipeCost.toFixed(2))}
                 </Text>
               </View>
@@ -433,14 +433,14 @@ function RecipeModal({
           <View className="flex-row gap-3 pt-2">
             <Pressable
               onPress={onClose}
-              className="flex-1 h-12 rounded-xl border border-slate-700 bg-slate-800 items-center justify-center"
+              className="flex-1 h-12 rounded-xl border border-slate-200 bg-slate-100 items-center justify-center"
             >
-              <Text className="text-sm font-semibold text-slate-300">Cancel</Text>
+              <Text className="text-sm font-semibold text-slate-700">Cancel</Text>
             </Pressable>
             <Pressable
               onPress={() => saveMutation.mutate(items)}
               disabled={saveMutation.isPending}
-              className="flex-1 h-12 rounded-xl bg-emerald-600 items-center justify-center"
+              className="flex-1 h-12 rounded-xl bg-brand-700 items-center justify-center"
             >
               <Text className="text-sm font-semibold text-white">
                 {saveMutation.isPending ? 'Saving...' : 'Save Recipe (BOM)'}
@@ -625,7 +625,7 @@ function ProductsContent() {
                   className="items-center justify-center rounded-xl bg-brand-50 px-3 py-3"
                   onPress={() => navigateOnce('/catalogue')}
                 >
-                  <Feather name="folder" size={18} color="#1E5B3F" />
+                  <Feather name="folder" size={18} color="#123B2A" />
                 </Pressable>
               ) : null}
               {currentUser.modules.includes('barcode_scanner') ? (
@@ -635,7 +635,7 @@ function ProductsContent() {
                   className={`${phone ? 'h-11 w-11 px-0' : 'px-3 py-3'} items-center justify-center rounded-xl bg-brand-50`}
                   onPress={() => navigateOnce('/product-scan')}
                 >
-                  <Feather name="maximize" size={18} color="#1E5B3F" />
+                  <Feather name="maximize" size={18} color="#123B2A" />
                 </Pressable>
               ) : null}
               <Pressable
@@ -651,15 +651,15 @@ function ProductsContent() {
           ) : null
         }
       />
-      <View className={`border-b border-slate-100 bg-white ${phone ? 'gap-2 px-3 py-2' : 'gap-3 px-4 py-3'}`}>
-        <View className="min-h-11 flex-row items-center rounded-xl border border-slate-200 bg-slate-100 px-3">
-          <Feather name="search" size={17} color="#56625A" />
+      <View className={`${phone ? 'gap-2 px-3 py-2' : 'gap-3 px-4 py-3'}`}>
+        <View className="min-h-11 flex-row items-center rounded-2xl border-2 border-white bg-white px-3">
+          <Feather name="search" size={17} color="#53655B" />
           <TextInput
             value={search}
             onChangeText={setSearch}
             placeholder="Search name or SKU"
-            placeholderTextColor="#56625A"
-            selectionColor="#1E5B3F"
+            placeholderTextColor="#53655B"
+            selectionColor="#123B2A"
             style={{ outline: 'none' } as object}
             onSubmitEditing={(e: { preventDefault?: () => void }) => {
               e.preventDefault?.();
@@ -672,29 +672,31 @@ function ProductsContent() {
               accessibilityLabel="Clear Search"
               onPress={() => setSearch('')}
             >
-              <Feather name="x" size={16} color="#56625A" />
+              <Feather name="x" size={16} color="#53655B" />
             </Pressable>
           ) : null}
         </View>
 
-        {!phone ? <View className="flex-row flex-wrap gap-2">
-          {STATUS_FILTERS.map((filter) => (
-            <Pressable
-              key={filter.id}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: selectedFilterSet.has(filter.id) }}
-              onPress={() => toggleFilter(filter.id)}
-              className={`min-h-11 flex-row items-center gap-2 rounded-xl border px-3 ${selectedFilterSet.has(filter.id) ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'}`}
-            >
-              <Feather
-                name={selectedFilterSet.has(filter.id) ? 'check-square' : 'square'}
-                size={16}
-                color="#56625A"
-              />
-              <Text className="text-sm text-slate-700">{filter.title}</Text>
-            </Pressable>
-          ))}
-        </View> : null}
+        {!phone ? (
+          <View className="flex-row flex-wrap gap-2">
+            {STATUS_FILTERS.map((filter) => (
+              <Pressable
+                key={filter.id}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: selectedFilterSet.has(filter.id) }}
+                onPress={() => toggleFilter(filter.id)}
+                className={`min-h-11 flex-row items-center gap-2 rounded-xl px-3 hover:bg-brand-50 ${selectedFilterSet.has(filter.id) ? 'bg-brand-100' : 'bg-white'}`}
+              >
+                <Feather
+                  name={selectedFilterSet.has(filter.id) ? 'check-square' : 'square'}
+                  size={16}
+                  color="#53655B"
+                />
+                <Text className="text-sm text-slate-700">{filter.title}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View className="flex-row gap-2">
             {[
@@ -710,9 +712,11 @@ function ProductsContent() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: category === name }}
                 onPress={() => setCategory(name)}
-                className={`min-h-10 justify-center rounded-xl border ${phone ? 'px-2.5' : 'px-3'} ${category === name ? 'border-brand-200 bg-brand-50' : 'border-slate-200 bg-white'}`}
+                className={`min-h-10 justify-center rounded-full ${phone ? 'px-4' : 'px-5'} ${category === name ? 'bg-slate-900' : 'bg-slate-200 hover:bg-slate-300'}`}
               >
-                <Text className={`${phone ? 'text-[13px]' : 'text-sm'} text-slate-700`}>
+                <Text
+                  className={`${phone ? 'text-[13px]' : 'text-sm'} font-semibold ${category === name ? 'text-white' : 'text-slate-900'}`}
+                >
                   {name ?? 'Loaded categories'}
                 </Text>
               </Pressable>
@@ -726,7 +730,7 @@ function ProductsContent() {
           className="min-h-11 flex-row items-center justify-between rounded-xl border border-slate-200 bg-white px-3 active:bg-slate-50"
         >
           <View className="mr-2 min-w-0 flex-1 flex-row items-center gap-2">
-            <Feather name="filter" size={15} color="#1E5B3F" />
+            <Feather name="filter" size={15} color="#123B2A" />
             <Text
               numberOfLines={1}
               className={`flex-1 ${phone ? 'text-[13px]' : 'text-sm'} font-semibold text-slate-900`}
@@ -738,7 +742,7 @@ function ProductsContent() {
             <Text className="text-sm font-semibold text-brand-800">
               {query.isFetching ? '…' : visibleProducts.length}
             </Text>
-            <Feather name="chevron-down" size={16} color="#56625A" />
+            <Feather name="chevron-down" size={16} color="#53655B" />
           </View>
         </Pressable>
       </View>
@@ -802,7 +806,7 @@ function ProductsContent() {
             return (
               <View
                 className={`mb-1 rounded-2xl border bg-white p-3 md:p-4 ${
-                  item.status === 'active' ? 'border-slate-200' : 'border-slate-300 opacity-75'
+                  item.status === 'active' ? 'border-white' : 'border-slate-300 opacity-75'
                 }`}
               >
                 <Pressable
@@ -877,131 +881,131 @@ function ProductsContent() {
                     title="More details"
                     summary={item.isLowMargin ? 'Low margin - review pricing' : undefined}
                   >
-                  {/* Spec Metrics Row */}
-                  <View className="mt-3 flex-row flex-wrap items-center gap-3">
-                    <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-1.5">
-                      <Feather name="box" size={13} color="#56625A" />
-                      <Text className="ml-1.5 text-xs text-slate-600">
-                        {(item.unit ?? 'piece').toUpperCase()} · {stockInfo.label}
-                      </Text>
-                    </View>
-                    <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-1.5">
-                      <Feather name="dollar-sign" size={13} color="#56625A" />
-                      <Text className="ml-1.5 text-xs text-slate-600">
-                        Avg cost {formatMoney(item.averageCost)}
-                      </Text>
-                    </View>
-                    <View
-                      className={`flex-row items-center rounded-xl px-3 py-1.5 ${
-                        item.isLowMargin ? 'bg-red-50' : 'bg-brand-50'
-                      }`}
-                    >
-                      <Feather
-                        name={item.isLowMargin ? 'alert-circle' : 'pie-chart'}
-                        size={13}
-                        color={item.isLowMargin ? '#B91C1C' : '#1E5B3F'}
-                      />
-                      <Text
-                        className={`ml-1.5 text-xs font-medium ${
-                          item.isLowMargin ? 'text-red-700' : 'text-brand-800'
+                    {/* Spec Metrics Row */}
+                    <View className="mt-3 flex-row flex-wrap items-center gap-3">
+                      <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-1.5">
+                        <Feather name="box" size={13} color="#53655B" />
+                        <Text className="ml-1.5 text-xs text-slate-600">
+                          {(item.unit ?? 'piece').toUpperCase()} · {stockInfo.label}
+                        </Text>
+                      </View>
+                      <View className="flex-row items-center rounded-xl bg-slate-50 px-3 py-1.5">
+                        <Feather name="dollar-sign" size={13} color="#53655B" />
+                        <Text className="ml-1.5 text-xs text-slate-600">
+                          Avg cost {formatMoney(item.averageCost)}
+                        </Text>
+                      </View>
+                      <View
+                        className={`flex-row items-center rounded-xl px-3 py-1.5 ${
+                          item.isLowMargin ? 'bg-red-50' : 'bg-brand-50'
                         }`}
                       >
-                        Margin {item.grossMarginPercent ?? '0.00'}%
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Actions Footer */}
-                  {currentUser?.permissions.includes('products:manage') ? (
-                    <View className="mt-4 flex-row flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
-                      <View className="flex-row flex-wrap items-center gap-2">
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() =>
-                            navigateOnce({
-                              pathname: '/product-variants',
-                              params: {
-                                productId: item.id,
-                                name: item.name,
-                                baseUnit: item.unit ?? 'piece',
-                              },
-                            })
-                          }
-                          className="min-h-11 flex-row items-center justify-center rounded-xl bg-slate-100 px-3 active:bg-slate-200"
+                        <Feather
+                          name={item.isLowMargin ? 'alert-circle' : 'pie-chart'}
+                          size={13}
+                          color={item.isLowMargin ? '#B91C1C' : '#123B2A'}
+                        />
+                        <Text
+                          className={`ml-1.5 text-xs font-medium ${
+                            item.isLowMargin ? 'text-red-700' : 'text-brand-800'
+                          }`}
                         >
-                          <Feather name="copy" size={13} color="#3F4A43" />
-                          <Text className="ml-1.5 text-xs font-semibold text-slate-700">
-                            Variants
-                          </Text>
-                        </Pressable>
-
-                        {isFoodService && item.inventoryRole !== 'ingredient' ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            onPress={() => setEditingRecipeProduct(item)}
-                            className="min-h-11 flex-row items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 active:bg-emerald-100"
-                          >
-                            <Feather name="coffee" size={13} color="#059669" />
-                            <Text className="ml-1.5 text-xs font-semibold text-emerald-700">
-                              Recipe (BOM)
-                            </Text>
-                          </Pressable>
-                        ) : null}
+                          Margin {item.grossMarginPercent ?? '0.00'}%
+                        </Text>
                       </View>
+                    </View>
 
-                      <View className="flex-row items-center gap-2">
-                        {item.isLowMargin ? (
+                    {/* Actions Footer */}
+                    {currentUser?.permissions.includes('products:manage') ? (
+                      <View className="mt-4 flex-row flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+                        <View className="flex-row flex-wrap items-center gap-2">
                           <Pressable
                             accessibilityRole="button"
-                            accessibilityLabel={`Review suggested price for ${item.name}`}
                             onPress={() =>
                               navigateOnce({
-                                pathname: '/product-form',
+                                pathname: '/product-variants',
                                 params: {
-                                  id: item.id,
-                                  suggestedPrice: item.suggestedSellingPrice,
-                                  targetMargin: item.targetMarginPercent,
+                                  productId: item.id,
+                                  name: item.name,
+                                  baseUnit: item.unit ?? 'piece',
                                 },
                               })
                             }
-                            className="min-h-11 flex-row items-center justify-center rounded-xl bg-amber-50 px-3 active:bg-amber-100"
+                            className="min-h-11 flex-row items-center justify-center rounded-xl bg-slate-100 px-3 active:bg-slate-200"
                           >
-                            <Feather name="trending-up" size={13} color="#B45309" />
-                            <Text className="ml-1.5 text-xs font-semibold text-amber-800">
-                              Review {formatMoney(item.suggestedSellingPrice)}
+                            <Feather name="copy" size={13} color="#3F4A43" />
+                            <Text className="ml-1.5 text-xs font-semibold text-slate-700">
+                              Variants
                             </Text>
                           </Pressable>
-                        ) : null}
 
-                        <Pressable
-                          accessibilityRole="button"
-                          accessibilityLabel={
-                            item.status === 'active'
-                              ? `${item.name} is enabled. Tap to disable.`
-                              : `${item.name} is disabled. Tap to enable.`
-                          }
-                          disabled={statusMutation.isPending}
-                          onPress={() =>
-                            statusMutation.mutate({
-                              id: item.id,
-                              status: item.status === 'active' ? 'inactive' : 'active',
-                            })
-                          }
-                          className={`min-h-11 flex-row items-center justify-center rounded-xl px-3 ${
-                            item.status === 'active' ? 'bg-emerald-50' : 'bg-slate-100'
-                          }`}
-                        >
-                          <Text
-                            className={`text-xs font-semibold ${
-                              item.status === 'active' ? 'text-emerald-800' : 'text-slate-600'
+                          {isFoodService && item.inventoryRole !== 'ingredient' ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              onPress={() => setEditingRecipeProduct(item)}
+                              className="min-h-11 flex-row items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-3 active:bg-emerald-100"
+                            >
+                              <Feather name="coffee" size={13} color="#1B7048" />
+                              <Text className="ml-1.5 text-xs font-semibold text-emerald-700">
+                                Recipe (BOM)
+                              </Text>
+                            </Pressable>
+                          ) : null}
+                        </View>
+
+                        <View className="flex-row items-center gap-2">
+                          {item.isLowMargin ? (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Review suggested price for ${item.name}`}
+                              onPress={() =>
+                                navigateOnce({
+                                  pathname: '/product-form',
+                                  params: {
+                                    id: item.id,
+                                    suggestedPrice: item.suggestedSellingPrice,
+                                    targetMargin: item.targetMarginPercent,
+                                  },
+                                })
+                              }
+                              className="min-h-11 flex-row items-center justify-center rounded-xl bg-amber-50 px-3 active:bg-amber-100"
+                            >
+                              <Feather name="trending-up" size={13} color="#B45309" />
+                              <Text className="ml-1.5 text-xs font-semibold text-amber-800">
+                                Review {formatMoney(item.suggestedSellingPrice)}
+                              </Text>
+                            </Pressable>
+                          ) : null}
+
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel={
+                              item.status === 'active'
+                                ? `${item.name} is enabled. Tap to disable.`
+                                : `${item.name} is disabled. Tap to enable.`
+                            }
+                            disabled={statusMutation.isPending}
+                            onPress={() =>
+                              statusMutation.mutate({
+                                id: item.id,
+                                status: item.status === 'active' ? 'inactive' : 'active',
+                              })
+                            }
+                            className={`min-h-11 flex-row items-center justify-center rounded-xl px-3 ${
+                              item.status === 'active' ? 'bg-emerald-50' : 'bg-slate-100'
                             }`}
                           >
-                            {item.status === 'active' ? 'Enabled' : 'Disabled'}
-                          </Text>
-                        </Pressable>
+                            <Text
+                              className={`text-xs font-semibold ${
+                                item.status === 'active' ? 'text-emerald-800' : 'text-slate-600'
+                              }`}
+                            >
+                              {item.status === 'active' ? 'Enabled' : 'Disabled'}
+                            </Text>
+                          </Pressable>
+                        </View>
                       </View>
-                    </View>
-                  ) : null}
+                    ) : null}
                   </ExpandableSection>
                 </View>
               </View>
@@ -1031,7 +1035,7 @@ function ProductsContent() {
                 accessibilityLabel="Close"
                 onPress={() => setFilterOpen(false)}
               >
-                <Feather name="x" size={20} color="#56625A" />
+                <Feather name="x" size={20} color="#53655B" />
               </Pressable>
             </View>
             <View className="gap-1">
@@ -1041,12 +1045,12 @@ function ProductsContent() {
                 return (
                   <View key={filter.id}>
                     {showRoleHeading ? (
-                      <Text className="mb-1 mt-3 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <Text className="mb-1 mt-3 px-1 text-[12px] font-semibold tracking-normal text-slate-400">
                         Product Type
                       </Text>
                     ) : null}
                     {index === 0 ? (
-                      <Text className="mb-1 px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <Text className="mb-1 px-1 text-[12px] font-semibold tracking-normal text-slate-400">
                         Status
                       </Text>
                     ) : null}
@@ -1069,7 +1073,7 @@ function ProductsContent() {
                         <Feather
                           name={filter.icon}
                           size={17}
-                          color={selected ? '#1E5B3F' : '#56625A'}
+                          color={selected ? '#123B2A' : '#53655B'}
                         />
                         <View className="min-w-0 flex-1">
                           <Text
@@ -1108,8 +1112,9 @@ function ProductsContent() {
         </View>
       </Modal>
 
-      {isFoodService ? (
+      {isFoodService && editingRecipeProduct ? (
         <RecipeModal
+          key={editingRecipeProduct.id}
           product={editingRecipeProduct}
           onClose={() => setEditingRecipeProduct(null)}
           allProducts={products}

@@ -20,6 +20,10 @@ const envSchema = z
     SUPABASE_STORAGE_BUCKET: z.string().default('product-images'),
     PLATFORM_OWNER_INVITE_REDIRECT_URL: z.url(),
     LOG_LEVEL: z.string().default('info'),
+    /** The database's certificate on one line. With it, the server refuses an impostor. */
+    DATABASE_SSL_CA: z.string().default(''),
+    STORE_CODE: z.string().default(''),
+    APP_VERSION: z.string().default('dev'),
     INVOICE_SUPPLIER_NAME: z.string().default(''),
     INVOICE_SUPPLIER_ADDRESS: z.string().default(''),
     INVOICE_SUPPLIER_TIN: z.string().default(''),

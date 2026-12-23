@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/text';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { invoiceSettingsSchema } from '@ximo/shared';
 import { AppSidebarProvider } from '@/components/app-sidebar';
@@ -26,7 +27,7 @@ interface InvoiceSetup {
   }>;
 }
 
-const card = 'rounded-2xl border border-slate-200 bg-white p-3.5 pb-1';
+const card = 'rounded-2xl bg-white p-3.5 pb-1';
 
 function InvoiceSetupContent() {
   const queryClient = useQueryClient();
@@ -147,9 +148,7 @@ function InvoiceSetupContent() {
 
           {form.branches.map((branch) => (
             <View key={branch.id} className="gap-3">
-              <Text className="mt-1 text-[13px] font-bold uppercase text-slate-500">
-                {branch.name}
-              </Text>
+              <Text className="mt-1 text-[13px] font-bold text-slate-500">{branch.name}</Text>
               <View className={card}>
                 <Field
                   label="TIN branch code"

@@ -1,8 +1,10 @@
 import { useEffect } from 'react';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from '@/components/text';
 import { BrandLogo } from '@/components/brand';
 import { useSession } from '@/providers/session';
+import { storeCodesEnabled, storeConnection } from '@/lib/store-connection';
 import { useBranchStore } from '@/store/branch';
 
 export default function SplashScreen() {
@@ -17,7 +19,8 @@ export default function SplashScreen() {
 
   useEffect(() => {
     if (loading || !hydrated) return;
-    if (!session) router.replace('/(auth)/login');
+    if (!session && storeCodesEnabled && !storeConnection) router.replace('/(auth)/store');
+    else if (!session) router.replace('/(auth)/login');
     else if (currentUser?.mustChangePassword) router.replace('/change-password');
     else if (!currentUser || !activeBranch) router.replace('/branch-select');
     else router.replace('/(tabs)');

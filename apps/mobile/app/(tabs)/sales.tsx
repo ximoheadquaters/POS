@@ -1,13 +1,15 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { api } from '@/lib/api';
 import { formatDate, formatMoney } from '@/lib/format';
 import { liveDataQueryOptions } from '@/lib/live-data';
+import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
 import { useCartStore, type CartProduct } from '@/store/cart';
 import { useIosAlert } from '@/providers/ios-alert';
@@ -95,6 +97,8 @@ export default function SalesHistoryScreen() {
   const { width } = useWindowDimensions();
   const phone = width < 640;
   const branch = useBranchStore((state) => state.activeBranch);
+  const { currentUser } = useSession();
+  const canHold = currentUser?.modules.includes('held_sales') ?? false;
   const { showAlert } = useIosAlert();
   const queryClient = useQueryClient();
   const [receiptSearch, setReceiptSearch] = useState('');
@@ -229,7 +233,7 @@ export default function SalesHistoryScreen() {
               <Feather
                 name="check-circle"
                 size={15}
-                color={activeTab === 'completed' ? '#1E5B3F' : '#56625A'}
+                color={activeTab === 'completed' ? '#123B2A' : '#53655B'}
               />
               <Text
                 numberOfLines={1}
@@ -239,25 +243,27 @@ export default function SalesHistoryScreen() {
               </Text>
             </Pressable>
 
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setActiveTab('held')}
-              className={`min-h-11 ${phone ? 'min-w-28 px-2' : 'min-w-36 px-3'} flex-row items-center justify-center rounded-xl ${
-                activeTab === 'held' ? 'bg-white' : 'active:bg-slate-200/50'
-              }`}
-            >
-              <Feather
-                name="pause-circle"
-                size={15}
-                color={activeTab === 'held' ? '#D97706' : '#56625A'}
-              />
-              <Text
-                numberOfLines={1}
-                className={`ml-1.5 ${phone ? 'text-[13px]' : 'text-sm'} ${activeTab === 'held' ? 'font-bold text-slate-900' : 'font-medium text-slate-600'}`}
+            {canHold ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setActiveTab('held')}
+                className={`min-h-11 ${phone ? 'min-w-28 px-2' : 'min-w-36 px-3'} flex-row items-center justify-center rounded-xl ${
+                  activeTab === 'held' ? 'bg-white' : 'active:bg-slate-200/50'
+                }`}
               >
-                {phone ? `Held (${heldSales.length})` : `Held Sales (${heldSales.length})`}
-              </Text>
-            </Pressable>
+                <Feather
+                  name="pause-circle"
+                  size={15}
+                  color={activeTab === 'held' ? '#D97706' : '#53655B'}
+                />
+                <Text
+                  numberOfLines={1}
+                  className={`ml-1.5 ${phone ? 'text-[13px]' : 'text-sm'} ${activeTab === 'held' ? 'font-bold text-slate-900' : 'font-medium text-slate-600'}`}
+                >
+                  {phone ? `Held (${heldSales.length})` : `Held Sales (${heldSales.length})`}
+                </Text>
+              </Pressable>
+            ) : null}
 
             <Pressable
               accessibilityRole="button"
@@ -269,7 +275,7 @@ export default function SalesHistoryScreen() {
               <Feather
                 name="archive"
                 size={15}
-                color={activeTab === 'voided' ? '#B91C1C' : '#56625A'}
+                color={activeTab === 'voided' ? '#B91C1C' : '#53655B'}
               />
               <Text
                 numberOfLines={1}
@@ -283,15 +289,13 @@ export default function SalesHistoryScreen() {
       </View>
 
       {activeTab === 'completed' ? (
-        <View
-          className={`gap-2 border-b border-slate-200 bg-white ${phone ? 'px-3 py-2' : 'px-4 py-3'}`}
-        >
+        <View className={`gap-2 ${phone ? 'px-3 py-2' : 'px-4 py-3'}`}>
           <TextInput
             accessibilityLabel="Search loaded receipts"
             placeholder="Search loaded receipts or cashier"
             value={receiptSearch}
             onChangeText={setReceiptSearch}
-            className="min-h-11 rounded-xl border border-slate-200 px-3 text-sm text-slate-900"
+            className="min-h-12 rounded-2xl bg-white px-4 text-base text-slate-900"
           />
           <View className="flex-row flex-wrap gap-2">
             {(
@@ -306,11 +310,11 @@ export default function SalesHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityState={{ selected: receiptPeriod === option.key }}
                 onPress={() => setReceiptPeriod(option.key)}
-                className={`min-h-10 justify-center rounded-xl ${phone ? 'flex-1 px-2' : 'px-3'} ${receiptPeriod === option.key ? 'bg-brand-50' : 'bg-slate-50'}`}
+                className={`min-h-10 justify-center rounded-full ${phone ? 'flex-1 items-center px-2' : 'px-5'} ${receiptPeriod === option.key ? 'bg-slate-900' : 'bg-slate-200 hover:bg-slate-300'}`}
               >
                 <Text
                   numberOfLines={1}
-                  className={`${phone ? 'text-[13px]' : 'text-sm'} text-slate-700`}
+                  className={`${phone ? 'text-[13px]' : 'text-sm'} font-semibold ${receiptPeriod === option.key ? 'text-white' : 'text-slate-900'}`}
                 >
                   {option.label}
                 </Text>
@@ -363,13 +367,13 @@ export default function SalesHistoryScreen() {
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`View receipt ${item.receiptNumber}`}
-                className={`rounded-2xl border border-slate-100 bg-white active:border-brand-300 active:bg-brand-50 ${
+                className={`rounded-2xl bg-white active:border-brand-300 active:bg-brand-50 ${
                   phone ? 'p-3' : 'p-4'
                 }`}
                 onPress={() => navigateOnce(`/sale/${item.id}`)}
               >
                 <View className="flex-row justify-between">
-                  <Text className="font-bold text-slate-900">{item.receiptNumber}</Text>
+                  <Text className="text-base font-bold text-slate-900">{item.receiptNumber}</Text>
                   <Text className="text-lg font-semibold text-brand-700">
                     {formatMoney(item.total)}
                   </Text>
@@ -378,7 +382,7 @@ export default function SalesHistoryScreen() {
                   <Text className="mt-2 text-sm text-slate-500">{completedSaleDetails(item)}</Text>
                 ) : null}
                 <View className="mt-2 flex-row items-center justify-between">
-                  <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                  <Text className="text-xs font-semibold capitalize tracking-normal text-slate-400">
                     {completedSaleMeta(item)}
                   </Text>
                   <Text className="text-xs font-bold text-brand-700">View receipt ›</Text>
@@ -508,9 +512,7 @@ export default function SalesHistoryScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`View ${actionLabel.toLowerCase()} order ${item.receiptNumber}`}
                 onPress={() => navigateOnce(`/sale/${item.id}`)}
-                className={`rounded-2xl border border-slate-200 bg-white active:bg-slate-50 ${
-                  phone ? 'p-3' : 'p-4'
-                }`}
+                className={`rounded-2xl bg-white active:bg-slate-50 ${phone ? 'p-3' : 'p-4'}`}
               >
                 <View className="flex-row items-start justify-between gap-3">
                   <View className="flex-1">
@@ -519,9 +521,7 @@ export default function SalesHistoryScreen() {
                         className={`flex-row items-center gap-1 rounded-full px-2.5 py-1 ${badgeBg}`}
                       >
                         <Feather name={iconName} size={12} color={iconColor} />
-                        <Text className={`text-xs font-bold ${badgeText}`}>
-                          {actionLabel.toUpperCase()}
-                        </Text>
+                        <Text className={`text-xs font-bold ${badgeText}`}>{actionLabel}</Text>
                       </View>
                       <Text className="text-sm font-bold text-slate-900">{item.receiptNumber}</Text>
                     </View>

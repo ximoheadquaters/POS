@@ -1,4 +1,4 @@
-export type BusinessProfile = 'retail' | 'food_service' | 'hybrid' | string;
+export type BusinessProfile = 'retail' | 'cafe' | 'food_service' | 'hybrid' | string;
 
 export interface SectionSummaryInput {
   alternateUnitsCount?: number;

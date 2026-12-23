@@ -137,6 +137,13 @@ export class CheckoutService {
       if (previous.rows[0]) return { ...previous.rows[0], replayed: true };
 
       const context = await this.validateContext(transaction, actor, input);
+      const invoiceDetails = buildInvoiceDetails(context, context.buyer, this.invoiceSupplier);
+      const registered = issuesInvoices(invoiceDetails);
+      this.assertDevice(input, context, registered);
+      // An invoice issued offline is already with the customer, so stock and weekly limits can no
+      // longer stop it. What they would have stopped goes to the activity log instead.
+      const issuedOffline = Boolean(input.offline?.invoiceNumber);
+      const exceptions: string[] = [];
       const requested = mergeSaleLines(input.items);
       const holder = isStatutoryDiscount(input.discount?.type)
         ? (input.discount as Extract<CheckoutInput['discount'], { idNumber: string }>)
@@ -144,9 +151,7 @@ export class CheckoutService {
       if (holder && requested.every((item) => item.fullPrice)) {
         throw badRequest('DISCOUNT_ITEMS_REQUIRED', 'Choose at least one item for the discount');
       }
-      // An invoice issued offline is already with the customer, so stock can no longer stop it.
-      const allowNegative =
-        context.allow_negative_inventory || Boolean(input.offline?.invoiceNumber);
+      const allowNegative = context.allow_negative_inventory || issuedOffline;
 
       const rows: Array<{
         product: ProductRow;
@@ -235,7 +240,7 @@ export class CheckoutService {
           fullPrice: Boolean(item.fullPrice),
         });
       }
-      if (!allowNegative) {
+      if (!context.allow_negative_inventory) {
         const inventoryDemand = new Map<
           string,
           { name: string; requested: number; available: number; tracked: boolean }
@@ -263,6 +268,10 @@ export class CheckoutService {
         }
         for (const demand of inventoryDemand.values()) {
           if (demand.tracked && demand.requested > demand.available) {
+            if (issuedOffline) {
+              exceptions.push(`Not enough stock: ${demand.name}`);
+              continue;
+            }
             throw conflict(
               'INSUFFICIENT_INVENTORY',
               `${demand.name} has insufficient shared inventory`,
@@ -288,9 +297,17 @@ export class CheckoutService {
         throw badRequest('INVALID_DISCOUNT', 'Discount cannot exceed the sale total');
       }
       const cap = holder ? STATUTORY_DISCOUNTS[holder.type].weeklyCap : undefined;
-      // An invoice issued offline is already with the customer, so the limit can no longer stop it.
-      if (holder && cap && !input.offline?.invoiceNumber) {
-        await this.checkWeeklyCap(transaction, actor, holder, cap, amounts.discountTotal);
+      if (holder && cap) {
+        const over = await this.weeklyCapProblem(
+          transaction,
+          actor,
+          holder,
+          cap,
+          amounts.discountTotal,
+          input.offline?.issuedAt,
+        );
+        if (over && !issuedOffline) throw badRequest('WEEKLY_DISCOUNT_LIMIT', over);
+        if (over) exceptions.push('Over the weekly discount limit of the ID');
       }
       const finalTotal = amounts.total;
       const costTotal = rows.reduce(
@@ -322,13 +339,12 @@ export class CheckoutService {
         }
       }
 
-      const invoiceDetails = buildInvoiceDetails(context, context.buyer, this.invoiceSupplier);
       const receiptNumber = await this.nextReceiptNumber(
         transaction,
         actor,
         input,
         context,
-        issuesInvoices(invoiceDetails),
+        registered,
       );
       const child = input.discount?.type === 'solo_parent' ? input.discount : null;
       const sale = await transaction.query<{ id: string }>(
@@ -631,9 +647,27 @@ export class CheckoutService {
           input.branchId,
           actor.userId,
           saleId,
-          JSON.stringify({ receiptNumber, total: minorToMoney(finalTotal) }),
+          JSON.stringify({
+            receiptNumber,
+            total: minorToMoney(finalTotal),
+            ...(issuedOffline ? { issuedOffline: true } : {}),
+          }),
         ],
       );
+      if (exceptions.length) {
+        await transaction.query(
+          `insert into audit_logs (
+            organization_id, branch_id, actor_id, action, entity_type, entity_id, after_data
+           ) values ($1,$2,$3,'sale.offline_exception','sale',$4,$5::jsonb)`,
+          [
+            actor.organizationId,
+            input.branchId,
+            actor.userId,
+            saleId,
+            JSON.stringify({ receiptNumber, problems: exceptions.join('. ') }),
+          ],
+        );
+      }
       return {
         id: saleId,
         receiptNumber,
@@ -649,14 +683,40 @@ export class CheckoutService {
     });
   }
 
-  /** Some discounts have a most-per-week for each ID, counted Monday to Sunday in the shop's time zone. */
-  private async checkWeeklyCap(
+  /**
+   * A registered register serves one device, which can then number invoices while offline. After
+   * the register is moved it has no device until its next sale, so the old one can still sync.
+   */
+  private assertDevice(input: CheckoutInput, context: CheckoutContext, registered: boolean): void {
+    if (!registered) {
+      if (input.offline?.invoiceNumber) {
+        throw badRequest('INVALID_INVOICE_NUMBER', 'This register does not issue BIR invoices');
+      }
+      return;
+    }
+    if (!input.deviceId) {
+      throw badRequest('APP_UPDATE_REQUIRED', 'Update the app to sell on this register');
+    }
+    if (context.invoice_device_id && context.invoice_device_id !== input.deviceId) {
+      throw conflict(
+        'REGISTER_ON_ANOTHER_DEVICE',
+        'This register belongs to another device. Sell there, or move the register in Settings > Invoice & BIR details.',
+      );
+    }
+  }
+
+  /**
+   * Some discounts have a most-per-week for each ID, counted Monday to Sunday in the shop's time
+   * zone. Returns what is wrong, or null when the discount fits.
+   */
+  private async weeklyCapProblem(
     transaction: Queryable,
     actor: CheckoutActor,
     holder: { type: string; idNumber: string },
     cap: string,
     discount: bigint,
-  ): Promise<void> {
+    soldAt?: string,
+  ): Promise<string | null> {
     // "OSCA 77" and "osca-77" are the same ID.
     const idNumber = holder.idNumber.replace(/[^a-z0-9]/gi, '').toUpperCase();
     // Two registers selling to the same ID at once must not both pass the check.
@@ -668,25 +728,21 @@ export class CheckoutService {
        from sales s join organizations o on o.id = s.organization_id
        where s.organization_id = $1 and s.discount_kind = $2
          and upper(regexp_replace(s.discount_holder_id, '[^a-zA-Z0-9]', '', 'g')) = $3
-         and s.completed_at >= date_trunc('week', now() at time zone o.timezone)
-           at time zone o.timezone`,
-      [actor.organizationId, holder.type, idNumber],
+         and s.completed_at >= date_trunc('week',
+           coalesce($4::timestamptz, now()) at time zone o.timezone) at time zone o.timezone
+         and s.completed_at < (date_trunc('week',
+           coalesce($4::timestamptz, now()) at time zone o.timezone)
+           + interval '7 days') at time zone o.timezone`,
+      [actor.organizationId, holder.type, idNumber, soldAt ?? null],
     );
     const left = moneyToMinor(cap) - moneyToMinor(used.rows[0]?.used ?? '0');
-    if (discount > left) {
-      throw badRequest(
-        'WEEKLY_DISCOUNT_LIMIT',
-        left > 0n
-          ? `This ID can get ₱${minorToMoney(left)} more off this week. Remove some items from the discount.`
-          : 'This ID has used its discount for this week.',
-      );
-    }
+    if (discount <= left) return null;
+    return left > 0n
+      ? `This ID can get ₱${minorToMoney(left)} more off this week. Remove some items from the discount.`
+      : 'This ID has used its discount for this week.';
   }
 
-  /**
-   * The counter moves inside the sale's transaction, so a failed sale leaves no gap.
-   * A registered register serves one device, which can then number invoices while offline.
-   */
+  /** The counter moves inside the sale's transaction, so a failed sale leaves no gap. */
   private async nextReceiptNumber(
     transaction: Queryable,
     actor: CheckoutActor,
@@ -695,17 +751,6 @@ export class CheckoutService {
     registered: boolean,
   ): Promise<string> {
     const issued = input.offline?.invoiceNumber;
-    if (registered && !issued) {
-      if (!input.deviceId) {
-        throw badRequest('APP_UPDATE_REQUIRED', 'Update the app to sell on this register');
-      }
-      if (context.invoice_device_id && context.invoice_device_id !== input.deviceId) {
-        throw conflict(
-          'REGISTER_ON_ANOTHER_DEVICE',
-          'This register belongs to another device. Sell there, or move the register in Settings > Invoice & BIR details.',
-        );
-      }
-    }
     const register = await transaction.query<{ prefix: string; last_number: string }>(
       `select case when starts_with(code, $3::text || '-') then code
          else $3::text || '-' || code end || '-' as prefix,

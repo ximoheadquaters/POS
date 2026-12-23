@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { ApiError, api } from '@/lib/api';
@@ -55,8 +56,14 @@ export default function ChangePasswordScreen() {
 
   return (
     <Screen>
-      <KeyboardAvoidingView className="flex-1" behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerClassName="flex-grow justify-center px-5 py-8" keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView
+        className="flex-1"
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          contentContainerClassName="flex-grow justify-center px-5 py-8"
+          keyboardShouldPersistTaps="handled"
+        >
           <View className="mx-auto w-full max-w-xl">
             <View className="mb-5 rounded-3xl bg-brand-700 p-6">
               <BrandLogo size={56} />
@@ -65,19 +72,38 @@ export default function ChangePasswordScreen() {
                 Create a password you will use to sign in to Ximo POS.
               </Text>
             </View>
-            <View className="rounded-3xl border border-slate-100 bg-white p-5">
+            <View className="rounded-3xl bg-white p-5">
               <Text className="text-2xl font-black text-brand-900">Create Your Password</Text>
               <Text className="mb-5 mt-2 leading-6 text-slate-500">
                 Use at least 10 characters with uppercase, lowercase, and a number.
               </Text>
-              <Field label="New Password" autoCapitalize="none" autoComplete="new-password" secureTextEntry value={password} onChangeText={setPassword} />
-              <Field label="Confirm Password" autoCapitalize="none" autoComplete="new-password" secureTextEntry value={confirmation} onChangeText={setConfirmation} onSubmitEditing={submit} />
+              <Field
+                label="New Password"
+                autoCapitalize="none"
+                autoComplete="new-password"
+                secureTextEntry
+                value={password}
+                onChangeText={setPassword}
+              />
+              <Field
+                label="Confirm Password"
+                autoCapitalize="none"
+                autoComplete="new-password"
+                secureTextEntry
+                value={confirmation}
+                onChangeText={setConfirmation}
+                onSubmitEditing={submit}
+              />
               {error ? (
                 <View accessibilityRole="alert" className="mb-4 rounded-xl bg-red-50 p-3">
                   <Text className="text-sm leading-5 text-red-700">{error}</Text>
                 </View>
               ) : null}
-              <Button title={saving ? 'Saving...' : 'Save My Password'} disabled={saving} onPress={submit} />
+              <Button
+                title={saving ? 'Saving...' : 'Save My Password'}
+                disabled={saving}
+                onPress={submit}
+              />
               <View className="mt-3">
                 <Button title="Sign Out" variant="secondary" onPress={signOut} />
               </View>

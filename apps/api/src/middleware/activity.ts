@@ -66,19 +66,26 @@ const RULES: Array<{ method: RegExp; path: RegExp; action: string; entity: strin
   { method: /POST/, path: /^\/auth\/logout$/, action: 'user.signed_out', entity: 'user' },
 ];
 
+const BRANCH_TABLES: Partial<Record<string, string>> = {
+  customer: 'customers',
+  promotion: 'promotions',
+  register: 'registers',
+};
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Records the change before the reply is sent. A failed record never breaks finished work. */
 export function recordActivity(database: Queryable): RequestHandler {
   return (request, response, next) => {
+    // Express also accepts capital letters and a slash at the end, so the rules must too.
+    const path = request.path.toLowerCase().replace(/\/+$/, '');
     const rule = RULES.find(
       (item) =>
-        new RegExp(`^(${item.method.source})$`).test(request.method) &&
-        item.path.test(request.path),
+        new RegExp(`^(${item.method.source})$`).test(request.method) && item.path.test(path),
     );
     if (!rule) return next();
     // Routers shorten request.path while they handle a request, so take the ID from it now.
-    const pathId = request.path.split('/')[2];
+    const pathId = path.split('/')[2];
     const send = response.json.bind(response);
     response.json = (body: unknown) => {
       const user = request.authUser;
@@ -93,11 +100,17 @@ export function recordActivity(database: Queryable): RequestHandler {
         (id) => id && UUID.test(id),
       );
       const branchId = user.branches.find((branch) => branch.id === values.branchId)?.id;
+      // The branch of the record itself, because the request does not always name it.
+      const table = BRANCH_TABLES[rule.entity];
+      const branch = table
+        ? `coalesce((select t.branch_id from ${table} t
+             where t.id=$6::uuid and t.organization_id=$1::uuid),$2::uuid)`
+        : '$2::uuid';
       database
         .query(
           `insert into audit_logs (
             organization_id,branch_id,actor_id,action,entity_type,entity_id,after_data
-           ) values ($1,$2,$3,$4,$5,$6,$7::jsonb)`,
+           ) values ($1,${branch},$3,$4,$5,$6::uuid,$7::jsonb)`,
           [
             user.organization.id,
             branchId ?? null,
@@ -105,7 +118,8 @@ export function recordActivity(database: Queryable): RequestHandler {
             rule.action,
             rule.entity,
             entityId ?? null,
-            JSON.stringify(values),
+            // The database cannot store this character, and one must not hide a change.
+            JSON.stringify(values).replaceAll('\\u0000', ''),
           ],
         )
         .catch((error: unknown) => request.log?.error({ err: error }, 'activity was not recorded'))

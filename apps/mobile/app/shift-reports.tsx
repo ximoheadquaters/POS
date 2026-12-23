@@ -1,17 +1,11 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useMemo, useState } from 'react';
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  Text,
-  View,
-  useWindowDimensions,
-} from 'react-native';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { AppSidebarProvider } from '@/components/app-sidebar';
 import { DateRangeCalendar } from '@/components/date-range-calendar';
 import { ShiftTabs, Button, ErrorState, Header, LoadingState, Screen } from '@/components/ui';
@@ -138,7 +132,8 @@ function ShiftReportsContent() {
   const [draftFrom, setDraftFrom] = useState(defaultCustomRange.from);
   const [draftTo, setDraftTo] = useState(defaultCustomRange.to);
   const [dateRangeError, setDateRangeError] = useState('');
-  const isModuleEnabled = currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos');
+  const isModuleEnabled =
+    currentUser?.modules.includes('registers') || currentUser?.modules.includes('pos');
 
   const range = useMemo(() => {
     if (period === 'custom') {
@@ -199,8 +194,8 @@ function ShiftReportsContent() {
         fallbackHref="/reports"
       />
       <ShiftTabs active="history" />
-      <View className={`border-b border-slate-200 bg-white ${phone ? 'px-3 py-3' : 'p-4'}`}>
-        <Text className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
+      <View className={`${phone ? 'px-3 py-3' : 'p-4'}`}>
+        <Text className="mb-2 text-xs font-semibold tracking-normal text-slate-500">
           Date Range
         </Text>
         <Pressable
@@ -226,11 +221,11 @@ function ShiftReportsContent() {
             <Text className="text-sm font-semibold text-slate-950" numberOfLines={1}>
               {rangeLabel}
             </Text>
-            <Text className="mt-0.5 text-[11px] text-brand-800">
+            <Text className="mt-0.5 text-[12px] text-brand-800">
               Tap to pick dates on the calendar
             </Text>
           </View>
-          <Feather name="chevron-right" size={18} color="#1E5B3F" />
+          <Feather name="chevron-right" size={18} color="#123B2A" />
         </Pressable>
         <View className="mt-3 flex-row flex-wrap gap-1.5">
           {PERIOD_PRESETS.map((item) => {
@@ -287,7 +282,7 @@ function ShiftReportsContent() {
               onPress={() =>
                 navigateOnce({ pathname: '/shift-report/[id]', params: { id: item.id } })
               }
-              className="flex-row items-center rounded-2xl border border-slate-100 bg-white p-4"
+              className="flex-row items-center rounded-2xl bg-white p-4"
             >
               <View
                 className={`mr-3 h-11 w-11 items-center justify-center rounded-xl ${
@@ -297,7 +292,7 @@ function ShiftReportsContent() {
                 <Feather
                   name="monitor"
                   size={18}
-                  color={item.status === 'open' ? '#92400E' : '#1E5B3F'}
+                  color={item.status === 'open' ? '#92400E' : '#123B2A'}
                 />
               </View>
               <View className="flex-1">
@@ -310,7 +305,9 @@ function ShiftReportsContent() {
                 <Text className="mt-1 text-xs capitalize text-brand-700">{item.status}</Text>
               </View>
               <View className="items-end">
-                <Text className="font-semibold text-slate-900">{formatMoney(item.cashSales)}</Text>
+                <Text className="text-base font-semibold text-slate-900">
+                  {formatMoney(item.cashSales)}
+                </Text>
                 {item.status === 'closed' ? (
                   <Text
                     className={`mt-1 text-xs ${
@@ -350,12 +347,12 @@ function ShiftReportsContent() {
                   onPress={() => setDateRangeVisible(false)}
                   className="h-9 w-9 items-center justify-center rounded-full bg-slate-100"
                 >
-                  <Feather name="x" size={16} color="#56625A" />
+                  <Feather name="x" size={16} color="#53655B" />
                 </Pressable>
               </View>
 
               <View>
-                <Text className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                <Text className="mb-2 text-xs font-medium tracking-normal text-slate-500">
                   Quick Presets
                 </Text>
                 <View className="flex-row flex-wrap gap-2">
@@ -388,7 +385,7 @@ function ShiftReportsContent() {
               </View>
 
               <View>
-                <Text className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                <Text className="mb-2 text-xs font-medium tracking-normal text-slate-500">
                   Calendar
                 </Text>
                 <DateRangeCalendar

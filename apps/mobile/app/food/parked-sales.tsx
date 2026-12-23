@@ -1,8 +1,9 @@
 import React from 'react';
-import { View, Text, FlatList, Pressable, ActivityIndicator } from 'react-native';
+import { View, FlatList, Pressable, ActivityIndicator } from 'react-native';
+import { Text } from '@/components/text';
 import { router } from 'expo-router';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { useIosAlert } from '@/providers/ios-alert';
@@ -138,7 +139,7 @@ export default function ParkedSalesScreen() {
       <View className="flex-1 bg-slate-50 p-4">
         {isLoading ? (
           <View className="flex-1 items-center justify-center">
-            <ActivityIndicator size="large" color="#1E5B3F" />
+            <ActivityIndicator size="large" color="#123B2A" />
           </View>
         ) : (
           <FlatList
@@ -148,7 +149,7 @@ export default function ParkedSalesScreen() {
             onRefresh={refetch}
             contentContainerClassName="gap-3 pb-24"
             renderItem={({ item }) => (
-              <View className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+              <View className="rounded-2xl bg-white p-4 shadow-sm">
                 <View className="flex-row items-start justify-between">
                   <View className="min-w-0 flex-1 pr-3">
                     <View>
@@ -159,7 +160,7 @@ export default function ParkedSalesScreen() {
                         Order #{item.receiptNumber || item.id.substring(0, 8)}
                       </Text>
                       <View className="mt-1 self-start rounded-full bg-amber-100 px-2.5 py-0.5">
-                        <Text className="text-[10px] font-bold uppercase text-amber-800">Held</Text>
+                        <Text className="text-[12px] font-bold text-amber-800">Held</Text>
                       </View>
                     </View>
 
@@ -171,7 +172,9 @@ export default function ParkedSalesScreen() {
 
                     <Text className="mt-1 text-xs text-slate-500">
                       {item.customerName ? `Customer: ${item.customerName} · ` : ''}
-                      {item.itemCount ? `${item.itemCount} items · ` : ''}
+                      {item.itemCount
+                        ? `${item.itemCount} ${item.itemCount === 1 ? 'item' : 'items'} · `
+                        : ''}
                       Held at{' '}
                       {new Date(item.createdAt).toLocaleTimeString([], {
                         hour: '2-digit',

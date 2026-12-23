@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
+import { businessProfileSchema, type BusinessProfile } from '@ximo/shared';
 import type { AuthActions } from '../auth/types.js';
 import type { Database, Queryable } from '../database/types.js';
 import { conflict, unprocessable } from '../shared/errors.js';
@@ -15,7 +16,7 @@ export const provisionOrganizationRequestSchema = z.object({
   planCode: z.string(),
   subscriptionStatus: z.string(),
   currentPeriodEndsAt: z.iso.datetime({ offset: true }).optional(),
-  businessProfile: z.enum(['retail', 'food_service', 'hybrid']).default('retail'),
+  businessProfile: businessProfileSchema.default('retail'),
   ownerEmail: z.string(),
   ownerName: z.string().optional(),
   ownerUserId: z.uuid().optional(),
@@ -39,7 +40,7 @@ export interface ProvisionedOrganization {
   name: string;
   currency: string;
   timezone: string;
-  businessProfile: 'retail' | 'food_service' | 'hybrid';
+  businessProfile: BusinessProfile;
   planCode: string;
   planName: string;
   subscriptionStatus: string;
@@ -285,7 +286,7 @@ export class PlatformProvisioningService {
           name: string;
           currency: string;
           timezone: string;
-          businessProfile: 'retail' | 'food_service' | 'hybrid';
+          businessProfile: BusinessProfile;
         }>(
           `insert into organizations (id,name,slug,currency,timezone,business_profile)
            values ($1,$2,$3,$4,$5,$6)

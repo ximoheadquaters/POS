@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { appAlert } from '@/providers/ios-alert';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import { Text } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Permission } from '@ximo/shared';
@@ -104,16 +105,16 @@ function RoleDetailContent() {
       />
       <ScrollView contentContainerClassName="px-4 py-6 pb-12">
         <View className="w-full max-w-3xl self-center">
-          <View className="mb-6 flex-row items-start rounded-3xl border border-slate-200 bg-white p-5">
+          <View className="mb-6 flex-row items-start rounded-3xl bg-white p-5">
             <View className="mr-4 h-12 w-12 items-center justify-center rounded-2xl bg-brand-50">
-              <Feather name={role.code === 'owner' ? 'key' : 'shield'} size={21} color="#1E5B3F" />
+              <Feather name={role.code === 'owner' ? 'key' : 'shield'} size={21} color="#123B2A" />
             </View>
             <View className="flex-1">
               <View className="flex-row flex-wrap items-center">
                 <Text className="text-lg font-semibold text-slate-950">{role.name}</Text>
                 {!role.editable ? (
                   <View className="ml-2 rounded-full bg-slate-100 px-2 py-1">
-                    <Text className="text-[10px] font-medium uppercase text-slate-600">Locked</Text>
+                    <Text className="text-[12px] font-medium text-slate-600">Locked</Text>
                   </View>
                 ) : null}
               </View>
@@ -160,10 +161,7 @@ function RoleDetailContent() {
 
           <View className="gap-5">
             {PERMISSION_GROUPS.map((group) => (
-              <View
-                key={group.title}
-                className="overflow-hidden rounded-3xl border border-slate-200 bg-white"
-              >
+              <View key={group.title} className="overflow-hidden rounded-3xl bg-white">
                 <View className="border-b border-slate-100 p-5">
                   <Text className="font-semibold text-slate-950">{group.title}</Text>
                   <Text className="mt-1 text-sm leading-5 text-slate-500">{group.description}</Text>
@@ -205,7 +203,7 @@ function RoleDetailContent() {
           </View>
 
           {role.editable ? (
-            <View className="mt-6 rounded-3xl border border-slate-200 bg-white p-4">
+            <View className="mt-6 rounded-3xl bg-white p-4">
               <Pressable
                 accessibilityRole="button"
                 disabled={!dirty || mutation.isPending}

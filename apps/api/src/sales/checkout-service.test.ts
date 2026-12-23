@@ -455,6 +455,21 @@ describe('checkout transaction', () => {
       ).rejects.toMatchObject({ code: 'INVOICE_NUMBER_USED' });
     });
 
+    it('takes offline invoices only from the device and register that can issue them', async () => {
+      const offline = { issuedAt: '2026-12-15T01:00:00Z', invoiceNumber: 2 };
+      const database = registered();
+      await sell(database, 'bind', { deviceId: device });
+      await expect(sell(database, 'nobody', { offline })).rejects.toMatchObject({
+        code: 'APP_UPDATE_REQUIRED',
+      });
+      await expect(
+        sell(database, 'other', { deviceId: 'device-bbbb-2222', offline }),
+      ).rejects.toMatchObject({ code: 'REGISTER_ON_ANOTHER_DEVICE' });
+      await expect(
+        sell(new CheckoutDatabase(), 'unregistered', { deviceId: device, offline }),
+      ).rejects.toMatchObject({ code: 'INVALID_INVOICE_NUMBER' });
+    });
+
     it('records an offline invoice even when stock has run out', async () => {
       const database = registered();
       database.state.inventory = 1;

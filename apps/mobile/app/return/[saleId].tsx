@@ -1,10 +1,11 @@
 import { navigateOnce } from '@/lib/navigation';
 import { useState } from 'react';
-import { Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
+import { Modal, Platform, Pressable, View } from 'react-native';
+import { Text, TextInput } from '@/components/text';
 import { KeyboardSafeScrollView as ScrollView } from '@/components/keyboard-safe';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { api, ApiError } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { calculateReturnRefund } from '@/lib/return-refund';
@@ -179,7 +180,7 @@ function ReturnFormContent() {
         showBack
         backLabel="Receipt"
       />
-      <ScrollView contentContainerClassName="p-5 pb-10">
+      <ScrollView contentContainerClassName="mx-auto w-full max-w-[760px] p-5 pb-10">
         {!shift ? (
           <View className="mb-4 rounded-2xl bg-brand-50 p-4">
             <Text className="font-semibold text-brand-900">An open shift is required</Text>
@@ -204,9 +205,7 @@ function ReturnFormContent() {
             return (
               <View
                 key={item.id}
-                className={`rounded-2xl border border-slate-100 bg-white p-4 ${
-                  disabled ? 'opacity-60' : ''
-                }`}
+                className={`rounded-2xl bg-white p-4 ${disabled ? 'opacity-60' : ''}`}
               >
                 <View className="flex-row items-start justify-between">
                   <View className="flex-1 pr-3">
@@ -231,7 +230,7 @@ function ReturnFormContent() {
 
                 {remaining > 0 ? (
                   <View className="mt-4 flex-row items-center border-t border-slate-100 pt-3">
-                    <Text className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                    <Text className="text-xs font-semibold tracking-normal text-slate-400">
                       Return Qty:
                     </Text>
 
@@ -264,7 +263,7 @@ function ReturnFormContent() {
                         onPress={() => handleQuantityChange(item.id, currentQtyNum + 1, remaining)}
                         className="h-10 w-10 items-center justify-center rounded-xl bg-brand-100 active:bg-brand-200 disabled:opacity-30"
                       >
-                        <Feather name="plus" size={16} color="#1E5B3F" />
+                        <Feather name="plus" size={16} color="#123B2A" />
                       </Pressable>
 
                       <Pressable
@@ -303,7 +302,7 @@ function ReturnFormContent() {
                   : 'Mark as Damaged / Defective (Dispose)'}
               </Text>
             </View>
-            <Feather name="chevron-down" size={18} color="#56625A" />
+            <Feather name="chevron-down" size={18} color="#53655B" />
           </Pressable>
           <Text className="mt-2 text-xs text-slate-500">
             {restock
@@ -400,9 +399,9 @@ function ReturnFormContent() {
                 secureTextEntry
                 keyboardType="number-pad"
                 placeholder="Manager PIN (e.g. 1234)"
-                placeholderTextColor="#7A857D"
+                placeholderTextColor="#65756B"
                 autoFocus
-                className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-widest bg-slate-50"
+                className="min-h-12 rounded-xl border border-slate-300 text-center text-xl font-bold tracking-normal bg-slate-50"
               />
             </View>
 

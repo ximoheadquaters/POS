@@ -1,16 +1,18 @@
 import { useMemo, useState } from 'react';
-import { FlatList, Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, Pressable, View, useWindowDimensions } from 'react-native';
+import { Text } from '@/components/text';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { navigateOnce } from '@/lib/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather from '@/components/icon';
 import { useTaxedItems } from '@/lib/sale-total';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { Button, EmptyState, Field, Header, Screen } from '@/components/ui';
 import { QuantityInput } from '@/components/quantity-input';
 import { useIosAlert } from '@/providers/ios-alert';
+import { useSession } from '@/providers/session';
 import { useBranchStore } from '@/store/branch';
 import { useShiftStore } from '@/store/shift';
 import { evaluateCartPromotions, type PromotionRule } from '@/lib/promo-evaluator';
@@ -29,6 +31,7 @@ export default function CartScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const narrow = width < 420;
+  const { currentUser } = useSession();
   const queryClient = useQueryClient();
   const branch = useBranchStore((state) => state.activeBranch);
   const activeShift = useShiftStore((state) => state.activeShift);
@@ -81,6 +84,8 @@ export default function CartScreen() {
     enabled: Boolean(branch?.id),
   });
   const heldCount = heldSalesQuery.data?.length ?? 0;
+
+  const canHold = currentUser?.modules.includes('held_sales') ?? false;
 
   const holdMutation = useMutation({
     mutationFn: () =>
@@ -175,13 +180,13 @@ export default function CartScreen() {
         renderItem={({ item }) => {
           const hasPromo = activePromo?.appliedProductIds.has(item.product.id);
           return (
-            <View className="rounded-2xl border border-slate-100 bg-white p-4">
+            <View className="rounded-2xl bg-white p-4">
               <View className="flex-row">
                 <View className="flex-1">
                   <View className="flex-row items-center gap-1.5">
                     {item.product.isComboBundle ? (
                       <View className="rounded-md bg-brand-50 px-1.5 py-0.5">
-                        <Text className="text-[9px] font-bold uppercase text-brand-800">Combo</Text>
+                        <Text className="text-[12px] font-bold text-brand-800">Combo</Text>
                       </View>
                     ) : null}
                     <Text className="flex-1 font-bold text-slate-900" numberOfLines={2}>
@@ -197,8 +202,8 @@ export default function CartScreen() {
                   </Text>
                   {hasPromo && !item.product.isComboBundle ? (
                     <View className="mt-1.5 flex-row items-center gap-1 self-start rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5">
-                      <Feather name="trending-up" size={11} color="#047857" />
-                      <Text className="text-[11px] font-bold text-emerald-800">
+                      <Feather name="trending-up" size={11} color="#1B7048" />
+                      <Text className="text-[12px] font-bold text-emerald-800">
                         {activePromo?.name || 'Volume Discount Applied'}
                       </Text>
                     </View>
@@ -217,7 +222,9 @@ export default function CartScreen() {
                     </Text>
                   ) : null}
                 </View>
-                <Text className="font-bold text-slate-900">{formatMoney(cartLineTotal(item))}</Text>
+                <Text className="text-base font-bold text-slate-900">
+                  {formatMoney(cartLineTotal(item))}
+                </Text>
               </View>
               <View className="mt-4 flex-row flex-wrap items-center gap-2">
                 <Pressable
@@ -293,7 +300,7 @@ export default function CartScreen() {
             <Text className="text-sm text-slate-500">Subtotal {formatMoney(subtotal)}</Text>
             {activePromo ? (
               <View className="flex-row items-center gap-1">
-                <Feather name="trending-up" size={11} color="#047857" />
+                <Feather name="trending-up" size={11} color="#1B7048" />
                 <Text className="text-xs font-bold text-emerald-700">
                   {activePromo.name}: -{formatMoney(activePromo.discountMoney)}
                 </Text>
@@ -313,17 +320,19 @@ export default function CartScreen() {
         </View>
 
         <View className="flex-row items-center gap-2">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Open held sales${heldCount ? `, ${heldCount} saved` : ''}`}
-            onPress={() => navigateOnce('/food/parked-sales')}
-            className={`min-h-11 flex-row items-center justify-center rounded-xl border border-amber-200 bg-amber-50 active:bg-amber-100 ${narrow ? 'px-2' : 'px-3'}`}
-          >
-            <Feather name="pause-circle" size={16} color="#B45309" />
-            <Text className="ml-1 text-xs font-bold text-amber-900">
-              Held{heldCount > 0 ? ` (${heldCount})` : ''}
-            </Text>
-          </Pressable>
+          {canHold || heldCount > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Open held sales${heldCount ? `, ${heldCount} saved` : ''}`}
+              onPress={() => navigateOnce('/food/parked-sales')}
+              className={`min-h-11 flex-row items-center justify-center rounded-xl border border-amber-200 bg-amber-50 active:bg-amber-100 ${narrow ? 'px-2' : 'px-3'}`}
+            >
+              <Feather name="pause-circle" size={16} color="#B45309" />
+              <Text className="ml-1 text-xs font-bold text-amber-900">
+                Held{heldCount > 0 ? ` (${heldCount})` : ''}
+              </Text>
+            </Pressable>
+          ) : null}
           <View className="flex-1">
             <Button
               title={narrow ? 'Pay' : 'Continue to payment'}

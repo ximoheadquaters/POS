@@ -1,4 +1,5 @@
 import type { QueryResultRow } from 'pg';
+import { MODULE_CODES } from '@ximo/shared';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../../app.js';
@@ -11,6 +12,7 @@ const ORGANIZATION_ID = '11111111-1111-4111-8111-111111111111';
 class PlatformDatabase implements Database {
   public readonly calls: Array<{ text: string; values?: readonly unknown[] }> = [];
   public override: { enabled: boolean; reason: string } | null = null;
+  private requestedModule = 'inventory';
   public subscription: {
     planCode: string;
     status: string;
@@ -79,6 +81,12 @@ class PlatformDatabase implements Database {
         } as unknown as T,
       ]);
     }
+    if (text.includes('select m.id,m.code from modules m')) {
+      return result(MODULE_CODES.map((code) => ({ id: `id-${code}`, code }) as unknown as T));
+    }
+    if (text.includes('select m.code,om.enabled from organization_modules')) return result([]);
+    if (text.startsWith('update organizations set business_profile=$2')) return result([]);
+    if (text.includes('from unnest(')) return result([]);
     if (text === 'select id from plans where code=$1 and is_active') {
       return result(
         values?.[0] === 'business'
@@ -106,6 +114,7 @@ class PlatformDatabase implements Database {
       ]);
     }
     if (text === 'select id from modules where code=$1') {
+      this.requestedModule = values?.[0] as string;
       return result(
         values?.[0] === 'inventory' || values?.[0] === 'receipt_printer'
           ? [{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' } as unknown as T]
@@ -126,6 +135,20 @@ class PlatformDatabase implements Database {
       const removed = this.override;
       this.override = null;
       return result(removed ? [{ ...removed } as unknown as T] : []);
+    }
+    // EntitlementService works out the effective modules with these two queries.
+    if (text.includes('join lateral') && !text.includes('enabledModuleCount')) {
+      const codes = new Set(['inventory']);
+      if (this.override?.enabled) codes.add(this.requestedModule);
+      if (this.override && !this.override.enabled) codes.delete(this.requestedModule);
+      return result([...codes].map((code) => ({ code }) as unknown as T));
+    }
+    if (text.includes('and om.enabled = false')) {
+      return result(
+        this.override && !this.override.enabled
+          ? [{ code: this.requestedModule } as unknown as T]
+          : [],
+      );
     }
     if (text.includes('select m.code,m.name,m.description')) {
       const moduleCode = (values?.[1] as string | undefined) ?? 'inventory';
@@ -298,6 +321,71 @@ describe('Platform API', () => {
       call.text.includes("'organization.business_profile.updated'"),
     );
     expect(auditCall).toBeDefined();
+  });
+
+  describe('client setup', () => {
+    const save = (database: PlatformDatabase, token: string, body: object) =>
+      request(platformApp(database))
+        .put(`/api/v1/platform/organizations/${ORGANIZATION_ID}/setup`)
+        .set('authorization', `Bearer ${token}`)
+        .send(body);
+
+    it('saves the business type and a choice for every module', async () => {
+      const generated = createPlatformToken();
+      const database = new PlatformDatabase(generated.tokenHash);
+      await save(database, generated.token, {
+        businessProfile: 'cafe',
+        enabledModules: ['reports', 'inventory', 'held_sales'],
+      }).expect(200);
+
+      const profile = database.calls.find((call) =>
+        call.text.startsWith('update organizations set business_profile=$2'),
+      );
+      expect(profile?.values).toEqual([ORGANIZATION_ID, 'cafe']);
+      const choices = database.calls.find((call) => call.text.includes('from unnest('));
+      const ids = choices?.values?.[1] as string[];
+      const enabled = choices?.values?.[2] as boolean[];
+      expect(ids).toHaveLength(MODULE_CODES.length);
+      expect(ids.filter((_, index) => enabled[index]).sort()).toEqual(
+        [
+          'audit',
+          'dashboard',
+          'held_sales',
+          'inventory',
+          'pos',
+          'products',
+          'registers',
+          'reports',
+          'returns',
+        ].map((code) => `id-${code}`),
+      );
+      expect(database.calls.some((call) => call.text.includes('organization.setup.saved'))).toBe(
+        true,
+      );
+    });
+
+    it.each([
+      ['a feature that is not built', ['tables'], 'MODULE_NOT_AVAILABLE'],
+      ['a feature without the one it needs', ['purchasing'], 'MODULE_DEPENDENCY_MISSING'],
+    ])('refuses %s and saves nothing', async (_name, enabledModules, code) => {
+      const generated = createPlatformToken();
+      const database = new PlatformDatabase(generated.tokenHash);
+      const response = await save(database, generated.token, {
+        businessProfile: 'cafe',
+        enabledModules,
+      }).expect(422);
+      expect(response.body.error.code).toBe(code);
+      expect(database.calls.some((call) => call.text.includes('from unnest('))).toBe(false);
+    });
+
+    it('needs write access', async () => {
+      const generated = createPlatformToken();
+      const database = new PlatformDatabase(generated.tokenHash, ['platform:read']);
+      await save(database, generated.token, {
+        businessProfile: 'cafe',
+        enabledModules: [],
+      }).expect(403);
+    });
   });
 
   it('enables an optional hardware module that is not included in the plan', async () => {

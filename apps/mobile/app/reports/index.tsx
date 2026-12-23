@@ -1,7 +1,8 @@
-import { useMemo, useState, type ComponentProps } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import { Text } from '@/components/text';
 import { useQuery } from '@tanstack/react-query';
-import Feather from '@expo/vector-icons/Feather';
+import Feather, { type IconName } from '@/components/icon';
 import type { Href } from 'expo-router';
 import { api } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
@@ -50,14 +51,14 @@ type Card = {
   value: string;
   note?: string;
   noteTone?: 'good' | 'warn' | 'muted';
-  icon: ComponentProps<typeof Feather>['name'];
+  icon: IconName;
   tone: 'green' | 'blue' | 'amber';
 };
 
 const toneStyles = {
-  green: { bg: 'bg-brand-50', ink: '#1E5B3F' },
-  blue: { bg: 'bg-blue-50', ink: '#1D4ED8' },
-  amber: { bg: 'bg-amber-50', ink: '#B45309' },
+  green: { bg: 'bg-brand-50', ink: '#123B2A' },
+  blue: { bg: 'bg-brand-50', ink: '#123B2A' },
+  amber: { bg: 'bg-brand-50', ink: '#123B2A' },
 } as const;
 
 /** Owner-friendly reports hub: one plain-language card per report, each opening the full table. */
@@ -206,7 +207,7 @@ export default function ReportsHubScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${card.title}: ${card.value}`}
                 onPress={() => navigateOnce(`/reports/${card.id}` as Href)}
-                className="min-h-[72px] flex-row items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3.5 active:bg-slate-100"
+                className="min-h-[72px] flex-row items-center gap-3 rounded-2xl bg-white p-3.5 active:bg-slate-100"
               >
                 <View className={`h-10 w-10 items-center justify-center rounded-xl ${tone.bg}`}>
                   <Feather name={card.icon} size={19} color={tone.ink} />

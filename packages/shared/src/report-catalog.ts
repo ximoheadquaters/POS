@@ -25,7 +25,7 @@ export interface ReportDefinition {
   dataSources: string[];
   requiredModules: string[];
   requiredCapabilities: Permission[];
-  allowedBusinessProfiles: Array<'retail' | 'food_service' | 'hybrid'>;
+  allowedBusinessProfiles: Array<'retail' | 'cafe' | 'food_service' | 'hybrid'>;
   availableFilters: string[];
   availableGroupings: string[];
   availableSorting: string[];
@@ -54,7 +54,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['sales', 'sale_items', 'returns', 'return_items', 'payments', 'branch_inventory', 'purchase_orders', 'register_shifts'],
     requiredModules: ['dashboard'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId', 'cashierId', 'paymentMethod'],
     availableGroupings: ['day', 'branch', 'category', 'paymentMethod'],
     availableSorting: ['highestRevenue', 'lowestRevenue', 'quantitySold', 'alphabetical'],
@@ -80,7 +80,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['sales', 'sale_items', 'returns', 'return_items', 'payments'],
     requiredModules: ['dashboard'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId'],
     availableGroupings: ['product', 'category', 'branch'],
     availableSorting: ['highestRevenue', 'lowestRevenue', 'quantitySold'],
@@ -106,7 +106,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['sale_items', 'sales', 'products', 'product_variants', 'categories'],
     requiredModules: ['dashboard'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId', 'categoryId'],
     availableGroupings: ['product', 'category', 'sellingUnit'],
     availableSorting: ['highestRevenue', 'lowestRevenue', 'quantitySold', 'alphabetical'],
@@ -132,7 +132,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['branch_inventory', 'products', 'categories', 'inventory_movements', 'sale_items', 'sales'],
     requiredModules: ['inventory'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['branchId', 'categoryId'],
     availableGroupings: ['category', 'branch', 'status'],
     availableSorting: ['highestValue', 'lowestValue', 'quantity', 'alphabetical'],
@@ -158,7 +158,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['purchase_orders', 'purchase_order_items', 'stock_receipts', 'stock_receipt_items', 'purchase_returns', 'supplier_invoices', 'supplier_payments'],
     requiredModules: ['purchasing'],
     requiredCapabilities: ['reports:read', 'purchasing:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId', 'supplierId'],
     availableGroupings: ['supplier', 'status'],
     availableSorting: ['highestValue', 'lowestValue', 'alphabetical', 'status'],
@@ -184,7 +184,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['sales', 'sale_items', 'returns', 'return_items', 'products', 'branch_inventory'],
     requiredModules: ['dashboard'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId'],
     availableGroupings: ['day', 'branch', 'product', 'category'],
     availableSorting: ['highestRevenue', 'highestProfit', 'lowestMargin'],
@@ -210,7 +210,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['production_batches', 'production_batch_items', 'product_recipes', 'inventory_movements'],
     requiredModules: ['recipes'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['food_service', 'hybrid'],
+    allowedBusinessProfiles: ['cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId'],
     availableGroupings: ['recipe', 'ingredient'],
     availableSorting: ['highestCost', 'lowestYield', 'latest'],
@@ -236,7 +236,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['register_shifts', 'cash_movements', 'sales', 'payments', 'returns'],
     requiredModules: ['registers'],
     requiredCapabilities: ['reports:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId', 'cashierId', 'status'],
     availableGroupings: ['cashier', 'register', 'day', 'status'],
     availableSorting: ['latest', 'largestVariance', 'cashier'],
@@ -262,7 +262,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     dataSources: ['sales', 'returns', 'inventory_movements', 'cash_movements', 'audit_logs'],
     requiredModules: ['audit'],
     requiredCapabilities: ['reports:read', 'audit:read'],
-    allowedBusinessProfiles: ['retail', 'food_service', 'hybrid'],
+    allowedBusinessProfiles: ['retail', 'cafe', 'food_service', 'hybrid'],
     availableFilters: ['dateRange', 'branchId', 'employeeId', 'eventType'],
     availableGroupings: ['eventType', 'employee', 'day', 'branch'],
     availableSorting: ['latest', 'oldest', 'highestValue'],

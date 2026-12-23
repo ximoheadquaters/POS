@@ -1,6 +1,14 @@
-import React, { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import Feather from '@expo/vector-icons/Feather';
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '@/components/text';
+import Feather from '@/components/icon';
 
 export type AlertType = 'success' | 'error' | 'warning' | 'info';
 
@@ -52,11 +60,7 @@ function inferAlertType(title: string, message?: string): AlertType {
 }
 
 /** Modal drop-in for React Native `Alert.alert(...)`. */
-export function appAlert(
-  title: string,
-  message?: string,
-  buttons?: AlertButton[],
-): void {
+export function appAlert(title: string, message?: string, buttons?: AlertButton[]): void {
   if (!alertBridge) {
     console.warn('[appAlert] Alert provider is not mounted yet:', title, message);
     return;
@@ -171,10 +175,10 @@ export function IosAlertProvider({ children }: { children: ReactNode }) {
       : [{ text: 'OK', style: 'default' as const }];
 
   const iconDetails = {
-    success: { name: 'check-circle' as const, bg: 'bg-emerald-100', color: '#059669' },
+    success: { name: 'check-circle' as const, bg: 'bg-emerald-100', color: '#1B7048' },
     error: { name: 'alert-circle' as const, bg: 'bg-rose-100', color: '#E11D48' },
     warning: { name: 'alert-triangle' as const, bg: 'bg-amber-100', color: '#D97706' },
-    info: { name: 'info' as const, bg: 'bg-brand-100', color: '#1E5B3F' },
+    info: { name: 'info' as const, bg: 'bg-brand-100', color: '#123B2A' },
   }[type];
 
   return (
